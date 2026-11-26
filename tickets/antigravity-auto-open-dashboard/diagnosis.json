@@ -1,17 +1,17 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "5830c2f63911c4d32c904558a7d3c9816116ae4e",
+  "produced_at_sha": "aa3219042470e656c11a7f833836d7491f220aab",
   "stem": "antigravity-auto-open-dashboard",
-  "attempt": 0,
-  "terminal": "gate_failed",
-  "stage": "review",
+  "attempt": 1,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "The ticket cannot pass review as written. README.md line 128 lists the Antigravity plugin bundle files without `rules/AGENTS.md`, and README.md is not in `## Scope fence`, so the implementer was not allowed to fix it.",
-    "Amend the ticket: add README.md to `## Scope fence` and Scope in. Require that the line 128 file list, which ends `skills/clutch-*/SKILL.md`, also name `rules/AGENTS.md`, the file that opens the dashboard on the tickets tab after an interactive chat drafts a ticket.",
-    "Keep the rest of the diff. Review found that clutch/antigravity.py, root rules/AGENTS.md, clutch/docs/host-contract.md and the three test files met every acceptance criterion, and the Verification command passed all 26 tests.",
-    "Before re-running, check that no other document still lists the old 7-file plugin bundle, such as `docs/how-clutch-works.md` or `clutch/docs/host-*.md`. Fence any you find in the same amendment. README.md was missed because the ticket did not fence every document its change made stale."
+    "The ticket's fence leaves out README.md, and the README goes stale without it. README.md:128 lists the plugin files (plugin.json, mcp_config.json, hooks.json, assets/logo.png, skills/clutch-*/SKILL.md). Adding rules/AGENTS.md makes that list wrong, and the fence blocks the fix.",
+    "Revise the ticket: add README.md to `## Scope fence` and `## Context`. Add a Scope-in item that puts `rules/AGENTS.md` into the README.md:128 file list and says it opens the dashboard on the tickets tab after a ticket is drafted.",
+    "Add an acceptance criterion that README.md `## Antigravity plugin` names rules/AGENTS.md. It sits alongside criterion 4's host-contract.md doc check.",
+    "The implementation on the branch already passes all 26 tests in the Verification command, so keep it. Once the fence is fixed, the next attempt only needs the README.md line-128 edit plus the existing diff."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
