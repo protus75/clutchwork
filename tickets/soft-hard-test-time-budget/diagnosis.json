@@ -1,20 +1,23 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "0526449d15f7b84b3ddd3c16ce3d2e54cd11285c",
+  "produced_at_sha": "8d70ace7c32b8d55173766a8787d0d2e62591492",
   "stem": "soft-hard-test-time-budget",
-  "attempt": 0,
-  "terminal": "gate_failed",
-  "stage": "check",
-  "verdict": "abandon-human",
+  "attempt": 1,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "reject",
   "lessons": [
-    "Root cause: version skew in the engine, not a defect in the diff. The running engine's clutch/stages.py calls read_results from main's clutch/testreport.py, which accepts only schema_version 2 (testreport.py:72-75). The candidate's -p clutch.testreport writes schema 3.",
-    "Main's read_results raises ResultsInvalid on schema 3. So both unit and integration got 'Missing or invalid results file' even though pytest passed (325 passed, ruff ok). Every attempt hits this while Check runs main's engine code.",
-    "A human must choose how to land it. Options: run Check for this ticket with the candidate's engine code, or merge the reader and writer bump by hand. The ticket's Definition of rejected forbids a dual-path schema 2/3 reader, so a staged split can't fix this either.",
-    "Fix the class upstream in clutch: Check reading a results file that the candidate's own clutch package wrote must use a reader from the same version (or pin the plugin to the engine's version). Otherwise any testreport schema bump fails self-hosted Check."
+    "Premise confirmed: Check runs the engine's own clutch/stages.py, which calls the engine's clutch/testreport.py read_results. That reader requires schema_version 2 and exactly the keys {schema_version, tests, seconds}. Any new key or a schema 3 written by the candidate's -p clutch.testreport fails",
+    "Retrying cannot pass. The ticket bans a dual-path reader, so the schema 3 bump cannot get through Check while main's reader is schema-2-only. The diff itself was sound: unit verification passed 64 tests, and checks.json shows pytest passing before 'Missing or invalid results file'.",
+    "Re-author as a sequence: (1) a P0 engine prerequisite so Check reads candidate results with the candidate's reader, or a landing procedure the owner authorizes; (2) this ticket, listing (1) in ## Depends on. Per CLAUDE.md, file (1) as an orchestration cause with ## Runs before naming this ticket.",
+    "Alternatively, split the schema 3 change (elapsed field, read_results) into its own ticket that lands once a reader-skew fix is merged. The config, stages, covgate and testguard budget work then depends on it. The ban on comparing against result.seconds stays.",
+    "Separate problem: the integration verification skipped all 93 tests under the disk-I/O policy. The re-authored ticket's ## Verification needs integration commands that actually run tests/integration/test_testreport.py and test_host_mechanical.py, or acceptance criteria 2–5 go unproven."
   ],
   "mechanical": null,
-  "trimmed_lessons": [],
+  "trimmed_lessons": [
+    0
+  ],
   "spec_version": "1.11",
   "provider": "claude",
   "model": "claude-opus-5-5"
