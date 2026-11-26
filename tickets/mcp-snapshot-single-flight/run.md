@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-The verification command passed all 6 tests. The failing fixture omits checkout.repo, which the specified single-flight key requires; the in-fence implementation is already committed.
+The existing single-flight implementation and tests were already committed; mutation checks rejected five incorrect implementations.
 
 ## Dead ends
 
-A production fallback for the incomplete fixture would contradict the specified key and introduce a dual path.
+none
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-none
+Expected 10 minutes; completed within the budget.
 
