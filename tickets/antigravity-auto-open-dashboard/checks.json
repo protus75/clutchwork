@@ -1,0 +1,154 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "5830c2f63911c4d32c904558a7d3c9816116ae4e",
+  "stem": "antigravity-auto-open-dashboard",
+  "passed": true,
+  "changed_files": [
+    "clutch/antigravity.py",
+    "clutch/docs/host-contract.md",
+    "rules/AGENTS.md",
+    "tests/integration/test_antigravity_plugin.py",
+    "tests/unit/test_antigravity_bundle.py",
+    "tests/unit/test_antigravity_plugin.py"
+  ],
+  "inserted_lines": 37,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 22.285519,
+        "passed": 2479,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.8362252580700442,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2984150339616463,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.2851871729362756,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0681178939412348
+        }
+      },
+      "coverage": {
+        "percent": 78.97542790716318,
+        "files": {
+          "clutch/antigravity.py": 98.3739837398374
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 13.866225,
+        "passed": 325,
+        "failed": 0,
+        "skipped": 3292,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.112830486963503,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3490578400087543,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.342936745902989,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0920454919687472,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0047535980120301
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_antigravity_bundle.py",
+        "tests/unit/test_antigravity_plugin.py",
+        "tests/unit/test_release_audit_070_gates.py",
+        "tests/unit/test_release_plugin_bundle.py",
+        "tests/unit/test_mcp_auto_project.py",
+        "tests/integration/test_antigravity_bundle.py",
+        "tests/integration/test_antigravity_plugin.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_antigravity_bundle.py tests/unit/test_antigravity_plugin.py tests/unit/test_release_audit_070_gates.py tests/unit/test_release_plugin_bundle.py tests/unit/test_mcp_auto_project.py tests/integration/test_antigravity_bundle.py tests/integration/test_antigravity_plugin.py\nbringing up nodes...\nbringing up nodes...\n\n..........................                                               [100%]\n26 passed in 1.55s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 5.774168
+    }
+  ]
+}
