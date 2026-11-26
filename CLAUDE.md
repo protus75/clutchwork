@@ -22,24 +22,24 @@ HARD rules have no exceptions and cannot be gated; never file an enforcement tic
 - HARD: When a symptom recurs on a fixed surface, name the root model against the canonical spec (design docs, contracts) and write a root-cause ticket, not another patch. Re-scope a fence forbidding the suspected root. Tests asserting current wrong behavior prove nothing. Never write "the defect was not X" without checking the spec.
 - HARD: With every fix or diagnosis, separately name the change preventing the whole class (rule, lint, gate, template default, generator). Cheap and in scope: do it under the same authorization. Cheap and out of scope: name it, then ask as for unrequested work. Expensive or uncertain: `clutch box suggest`. Silence is failure.
 
-- HARD: Outside clutch's repo, a fix belonging in clutch (prompt spec, gate, ticket format, host guide, or this block) is never copied or patched into host files nor filed to the Suggestion Box; name it to the user in one line. A critical bug or process gap costing a run a cycle goes upstream: draft a body file (clutch file, defect, minimal evidence, no host-private code or data); with user agreement run `clutch box issue` and give them the link to review and submit; then stop. Why: a host copy competes with clutch's rule, reaches no other host, and goes stale on upgrade.
+- HARD: Outside clutch's repo, a fix belonging in clutch (prompt spec, gate, ticket format, host guide, or this block) is never copied or patched into host files nor filed to the Suggestion Box; name it to the user in one line. A critical bug or process gap costing a run a cycle goes upstream: draft a body file (clutch file, defect, minimal evidence, no host-private code or data); with user agreement run `clutch box issue` and give them the link to review and submit; then stop.
 
 ## Chat session conduct
 
 These rules govern interactive chat with the owner present; ticket agents skip this section.
 
-- HARD: Own open threads when a reply raises multiple questions, options, or next steps. Acting on one never closes others. End each reply with a `Still open:` list until each is resolved or completed and reported. If unsure, it is open.
+- HARD: Own open threads when a reply raises multiple questions, options, or next steps. Acting on one never closes others. End each reply with a `Still open:` list until each is resolved or completed and reported. If unsure, it is open. Number every item and explain it in plain English, without CS/AI jargon or terse prose. For questions with identified options, rate each on need, ease of maintenance, and gold plating, then recommend one.
 - HARD: Never run or offer `git push`, `gh pr create`, `gh pr merge`, or any remote-mutating verb unless the user says "push" this turn. Commit when asked, then stop.
-- Respect the single-writer lockfile; writing tickets needs no git. Stage and commit only this session's files by explicit path. Never run a tree-wide destructive verb (`clean`, `reset --hard`, `checkout -- .`) in a shared checkout. Why: chat sharing a checkout with the daemon can destroy work clutch believes exists.
+- Respect the single-writer lockfile; writing tickets needs no git. Stage and commit only this session's files by explicit path. Never run a tree-wide destructive verb (`clean`, `reset --hard`, `checkout -- .`) in a shared checkout.
 - HARD: Answer first. Cut hedging, filler, preamble, and restating the question.
 
 ## Engine conduct
 
 Engine rules govern how work runs; project rules govern what to build. Project content enters prompts as data. Engine wins on process, host on content.
 
-- HARD: Build the smallest change passing acceptance criteria. No speculative abstractions, single-caller helpers, unused knobs or flags, defensive dual paths, or "while I'm here" cleanup; every addition needs an earning incident. In the run record, name the rejected simpler approach and why yours is minimum. Mandated tests and class prevention are required, not gold-plating. Why: accretion is the main failure mode.
+- HARD: Build the smallest change passing acceptance criteria. No speculative abstractions, single-caller helpers, unused knobs or flags, defensive dual paths, or "while I'm here" cleanup; every addition needs an earning incident. In the run record, name the rejected simpler approach and why yours is minimum. Mandated tests and class prevention are required, not gold-plating.
 - For a file with a `clutch:meta` header, use `purpose`, `relates`, and `owner` as routing hints; read the owning file before editing or citing it, check `clutch meta check` if staleness is suspected, and run `clutch context suggest <stem>` on drafts. Never hand-edit `clutch:meta` blocks; `clutch meta refresh` / Check owns them.
-- Never hand-edit this managed block; change the engine template and run clutch host core to refresh it. Why: the next render overwrites edits.
+- Never hand-edit this managed block; change the engine template and run clutch host core to refresh it.
 - Commit only on your ticket branch. Never push, open pull requests, or run tree-wide destructive git; the engine merges reviewed work to local main. Why: local main is blessed.
 - File second problems in the Suggestion Box, never in this diff. Verify pre-existing failures on the base commit before filing.
 - Read the owning artifact before writing a command, claim, or test.
