@@ -125,7 +125,7 @@ For a feature, ask the chat agent to plan it and turn the plan into tickets, the
 
 ## Antigravity plugin
 
-The ClutchWork Antigravity plugin is a thin wrapper (`plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.png`, and `skills/clutch-*/SKILL.md`) that exposes ClutchWork's MCP tools, live interactive dashboard, and supervising skills in Antigravity. No per-host `clutchwork` dependency is required, and `hooks.json` automatically tracks the active Antigravity workspace.
+The ClutchWork Antigravity plugin is a thin wrapper (`plugin.json`, `mcp_config.json`, `hooks.json`, `assets/logo.png`, `rules/AGENTS.md`, and `skills/clutch-*/SKILL.md`) that exposes ClutchWork's MCP tools, live interactive dashboard, and supervising skills in Antigravity. After an interactive chat drafts and lints a ticket, the rule opens the dashboard on the tickets tab. No per-host `clutchwork` dependency is required, and `hooks.json` automatically tracks the active Antigravity workspace.
 
 ### Prerequisites and installation
 

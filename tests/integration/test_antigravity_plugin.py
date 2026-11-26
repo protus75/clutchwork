@@ -5,8 +5,8 @@
 # purpose: Checks that the packaged Antigravity plugin logo, skill kinds and tool names, and the host documentation match their production owners.
 # relates: [clutch/antigravity.py, clutch/ask.py, clutch/mcp.py, tests/fakes.py]
 # owner: engine
-# verified: 5e56ddef
-# hash: 968811d79b47afa06df1ab539c25016ccb4a64e0078f9653a5d7dc98516ca995
+# verified: 033e0d64
+# hash: 68b82d2411428c81694d9addb5dc8fc1f74395a39424cc527477b5304084b2ab
 
 import re
 from pathlib import Path
@@ -26,6 +26,8 @@ def test_logo_and_registered_tools():
     fs.write(antigravity.DEFAULT_LOGO_PATH, logo)
     antigravity.install_plugin(plugin_dir=Path("/plugin"), fs=fs, logo_bytes=None, version_str="1")
     assert fs.read_bytes(Path("/plugin/assets/logo.png")) == logo
+    assert set(re.findall(r"clutch_[a-z_]+", antigravity.PLUGIN_RULES)) == {"clutch_open_dashboard"}
+    assert set(re.findall(r"clutch_[a-z_]+", antigravity.PLUGIN_RULES)) <= set(mcp.TOOLS)
     for skill in antigravity.SKILLS.values():
         assert set(re.findall(r'kind: "([^"]+)"', skill)) <= set(ask.KINDS)
         assert set(re.findall(r"clutch_[a-z_]+", skill)) <= set(mcp.TOOLS)

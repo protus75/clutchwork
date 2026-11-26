@@ -5,8 +5,8 @@
 # purpose: Unit tests for the Antigravity plugin and workspace skill install, default paths, doctor drift findings, and the `clutch host antigravity` CLI dispatch.
 # relates: [clutch/__main__.py, clutch/antigravity.py, clutch/doctor.py, tests/fakes.py]
 # owner: engine
-# verified: c07897c9
-# hash: 52bc14e85f3773ec814c303646bf53551258e8a3abf68871ce794f92067974cc
+# verified: 033e0d64
+# hash: dd36aa1e6d160d2f7e43477c518c1c3529134247a66d94e455712e1e3c4312de
 
 import json
 from pathlib import Path
@@ -41,7 +41,11 @@ def test_bundle_and_skills(tmp_path):
     assert json.loads(fs.files[target / "mcp_config.json"]) == {"mcpServers": {"clutchwork": {"command": "/venv/python", "args": ["-m", "clutch", "mcp", "serve"]}}}
     assert fs.files[target / "assets/logo.png"] == b"logo"
     assert json.loads(fs.files[target / "hooks.json"]) == ag.hooks_config("/venv/python")
-    assert len(paths) == 7
+    assert len(paths) == 8
+    rules = fs.files[target / "rules/AGENTS.md"].decode()
+    assert not rules.startswith("---")
+    assert "clutch_open_dashboard" in rules and "tickets" in rules
+    assert fs.files[target / "rules/AGENTS.md"] == ag.portable_bundle_files(version_str="1.2", logo_bytes=b"logo")["rules/AGENTS.md"]
     for name, kind in [("clutch-drain-loop", "drain-loop"), ("clutch-plan-drain", "plan-ticket-drain"), ("clutch-plan-serve", "plan-ticket-serve")]:
         text = fs.files[target / "skills" / name / "SKILL.md"].decode()
         assert text.startswith("---\n")
@@ -51,7 +55,7 @@ def test_bundle_and_skills(tmp_path):
         assert f'kind: "{kind}"' in text and "clutch_prompt" in text
         assert "clutch_wait_event" in text and "clutch_open_dashboard" in text
         assert ("invoke_subagent" in text) == (name != "clutch-drain-loop")
-    assert not any(p.name in {"CLAUDE.md", "AGENTS.md", "config.json"} for p in paths)
+    assert not any(p.relative_to(target).as_posix() in {"CLAUDE.md", "AGENTS.md", "config.json"} for p in paths)
     workspace = FakeFileSystem()
     assert ag.install_workspace_skills(repo=tmp_path, fs=workspace) == sorted(tmp_path / ".agents/skills" / name / "SKILL.md" for name in ag.SKILLS)
     assert len(workspace.files) == 3

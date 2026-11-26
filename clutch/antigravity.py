@@ -28,6 +28,15 @@ DEFAULT_LOGO_PATH = Path(__file__).parent / "assets" / "logo.png"
 SUGGESTED_PROMPTS = ["Open the ClutchWork dashboard", "Supervise the Clutch queue (drain-loop)", "Run docs/roadmap.md unattended with serve"]
 
 
+PLUGIN_RULES = """# ClutchWork dashboard
+
+In an interactive Antigravity chat, after drafting and linting a new ticket at
+`tickets/<stem>/ticket.md`, call `clutch_open_dashboard` with the repository's
+absolute path as `repo` and `tab: "tickets"`. Skip this in non-interactive runs
+and ticket worktrees.
+"""
+
+
 def _skill(name, description, kind, tools):
     return f'''---
 name: {name}
@@ -88,6 +97,7 @@ def portable_bundle_files(*, version_str: str | None = None, logo_bytes: bytes) 
         "mcp_config.json": (json.dumps(portable_mcp_config(), indent=2) + "\n").encode(),
         "hooks.json": (json.dumps(portable_hooks_config(), indent=2) + "\n").encode(),
         "assets/logo.png": logo_bytes,
+        "rules/AGENTS.md": PLUGIN_RULES.encode(),
         **{f"skills/{name}/SKILL.md": text.encode() for name, text in SKILLS.items()},
     }
 
@@ -100,6 +110,7 @@ def install_plugin(
         plugin_dir / "mcp_config.json": (json.dumps(mcp_config(executable), indent=2) + "\n").encode(),
         plugin_dir / "hooks.json": (json.dumps(hooks_config(executable), indent=2) + "\n").encode(),
         plugin_dir / "assets/logo.png": fs.read_bytes(logo_path) if logo_bytes is None else logo_bytes,
+        plugin_dir / "rules/AGENTS.md": PLUGIN_RULES.encode(),
         **{plugin_dir / "skills" / name / "SKILL.md": text.encode() for name, text in SKILLS.items()},
     }
     for path, data in files.items():
@@ -169,7 +180,7 @@ def verify_plugin(plugin_dir: Path, *, fs: FileSystem, dir_exists=None, executab
         findings.append(finding)
     elif not (dir_exists or Path.is_dir)(plugin_dir):
         findings.append("plugin directory is missing")
-    for path in [plugin_dir / "assets/logo.png", *(plugin_dir / "skills" / name / "SKILL.md" for name in SKILLS)]:
+    for path in [plugin_dir / "assets/logo.png", plugin_dir / "rules/AGENTS.md", *(plugin_dir / "skills" / name / "SKILL.md" for name in SKILLS)]:
         try:
             if not fs.read_bytes(path):
                 raise ValueError("empty")
