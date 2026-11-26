@@ -5,8 +5,8 @@
 # purpose: Tests that `view status` renders its sections, tombstones, Suggestion Box, scorecard, provenance and verdict decisions from journal and box reads that write nothing.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/daemon.py, clutch/effects.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py]
 # owner: clutch/status.py
-# verified: ff6ac88d
-# hash: 6b4815782c908c93871a47b81349bdfcf63a3e4fac41917a7dacae05e66ec1cc
+# verified: b7a3f626
+# hash: 5c0e3733d36e462f221209b9bedd866102f3e88479de1f21457c1fdff6554f37
 
 import asyncio
 import re
@@ -292,6 +292,8 @@ def test_stale_verdict_is_visible_in_status_and_snapshot(tmp_path):
     assert "Verdict decisions:\n- request-1: confirm draft: stale -- hold changed\n" in output
     ctx = observe.Context(c.repo, c.config.state_dir, c.repo / "config.yaml", None, c.git, ENV)
     snap = observe.snapshot(ctx)
-    assert snap["verdictDecisions"] == [{"request_id": "request-1", "verb": "confirm", "stem": "draft", "decision": "stale", "reason": "hold changed"}]
+    assert snap["verdictDecisions"] == [
+        {"request_id": "request-1", "verb": "confirm", "stem": "draft", "decision": "stale", "reason": "hold changed", "display": "confirm draft: stale -- hold changed"}
+    ]
     assert snap["verdictDecisionsHelp"] == "verdict.decisions"
     assert snap["verdictDecisionsHelp"] in snap["help"]

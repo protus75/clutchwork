@@ -80,8 +80,8 @@ function render(snap) {
 		return row;
 	});
 	const decisions = snap.verdictDecisions.map(d => {
-		const row = el('div', 'status', `${d.request_id}: ${d.verb} ${d.stem}: ${d.decision} -- ${d.reason}`);
-		row.title = snap.help[snap.verdictDecisionsHelp].text;
+		const row = el('div', 'decision-row', d.display);
+		row.title = [d.request_id, snap.help[snap.verdictDecisionsHelp].text].filter(Boolean).join('\n');
 		return row;
 	});
 	list.replaceChildren(...decisions, ...rows);

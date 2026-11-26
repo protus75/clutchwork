@@ -64,6 +64,15 @@ body {
 	flex: none;
 }
 
+.decision-row {
+	color: inherit;
+	border-left: 3px solid var(--clutch-blocked);
+	background: rgba(234, 92, 0, 0.12);
+	padding: 4px 8px;
+	margin: 4px 4px 6px;
+	white-space: normal;
+}
+
 .status {
 	margin-left: 8px;
 	color: var(--vscode-descriptionForeground, var(--color-text-secondary, #71717a));

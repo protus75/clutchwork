@@ -245,12 +245,18 @@ def project(events: Iterable[Event], *, alive: bool = True, box=None, policy=Non
     messages = box.messages() if box is not None else []
     unresolved_ids = {m.id for m in messages if m.resolution is None}
     resolved_stems = set()
+    resolved_verbs = set()
     decisions = []
     for e in reversed(events):
         if e.type != EventType.SIGNAL:
             continue
         if e.ticket is not None and e.body.get("signal") in {"draft_confirmed", "reject_verdict"}:
             resolved_stems.add(e.ticket)
+        if e.body.get("kind") == "control_decision" and not e.body.get("stem"):
+            if e.body.get("decision") == "accepted" and e.body.get("verb"):
+                resolved_verbs.add(e.body["verb"])
+            elif e.body.get("verb") in resolved_verbs:
+                continue
         if e.body.get("kind") == "control_decision" and e.body.get("decision") in {"stale", "rejected"} and e.body.get("stem") not in resolved_stems:
             decisions.append((e.body["request_id"], e.body["verb"] or "", e.body.get("stem") or "", e.body["decision"], e.body["reason"]))
 

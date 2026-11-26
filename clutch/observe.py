@@ -774,6 +774,11 @@ def prompt_pick(config, root, stems, box_ids):
     }
 
 
+def _format_verdict_decision(verb, stem, decision, reason) -> str:
+    target = " ".join(p for p in (verb, stem) if p) or "control request"
+    return f"{target}: {decision} -- {reason}"
+
+
 def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
     state = ctx.state
     help, help_pick_items = help_payload()
@@ -1060,7 +1065,7 @@ def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
         ],
         "counts": counts,
         "runningStem": running[0] if running else None,
-        "verdictDecisions": [dict(zip(("request_id", "verb", "stem", "decision", "reason"), row)) for row in project(history).verdict_decisions],
+        "verdictDecisions": [{**dict(zip(("request_id", "verb", "stem", "decision", "reason"), row)), "display": _format_verdict_decision(*row[1:])} for row in project(history).verdict_decisions],
         "verdictDecisionsHelp": "verdict.decisions",
         "verdictCommands": {verb: ["ticket", verb, "--extension"] for verb in ("confirm", "reject")},
         "stateDir": str(state.resolve()),

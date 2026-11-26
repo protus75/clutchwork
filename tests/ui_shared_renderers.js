@@ -24,6 +24,10 @@ const snap = {counts:{}, help:{engine:{text:'engine'}, commit:{text:'commit'}, s
 const tickets = createTicketsView({header,list,host,renderGraph}); tickets.render(snap);
 list.children[0].events.mouseenter(); list.children[0].events.click(); list.children[0].events.dblclick();
 assert(calls.some(x => x[0] === 'file' && x[1] === 'alpha.md')); assert.equal(tickets.getFocus(),'alpha'); assert(calls.some(x => x[0] === 'context' && x[1] === 'alpha'));
+const decision = {request_id:'abcdef012345', display:'kill: stale -- lifecycle changed'};
+tickets.render({...snap, verdictDecisions:[decision], verdictDecisionsHelp:'verdict', help:{...snap.help, verdict:{text:'decision help'}}});
+assert.equal(list.children[0].className, 'decision-row'); assert.equal(list.children[0].textContent, decision.display); assert(!list.children[0].textContent.includes(decision.request_id)); assert.equal(list.children[0].title, 'abcdef012345\ndecision help');
+const css = require('fs').readFileSync(require('path').join(__dirname, '../vscode-clutchwork/media/view.css'), 'utf8'); assert(/\.decision-row\s*\{[^}]*white-space:\s*normal\s*;/.test(css));
 tickets.render({}); header.children[1].events.click({preventDefault(){}}); assert(calls.some(x => x[0] === 'help' && x[1] === undefined));
 const detail = new Node(); const dv = createDetailView({detail,host});
 const drow = {...row, help:{section:'section',status:'status'}, detail:[{heading:null,text:'details'}], next:[]}; dv.render({...snap, rows:[drow],runningStem:'alpha'});
