@@ -67,6 +67,7 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
  for(const [kind,path] of [['engine_start','M4 2v12l9-6L4 2zm1.5 2.7L10.4 8l-4.9 3.3V4.7z'],['engine_stop','M3 3h10v10H3V3zm1.5 1.5v7h7v-7h-7z'],['preflight_start','M15 1c-5 0-8 2-10 6L2 8 1 11l4-1 1 1-1 4 3-1 1-3c4-2 6-5 6-10zM10 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z']]) assert.equal(steps[kinds.indexOf(kind)].children[0].children[0].d,path);
  for(const step of steps.slice(0,-1)) { assert(all(step,n=>n.tag==='svg').length); assert(find(step,'alpha')); assert(find(step,'step')); assert(find(step,'now')); assert(!step.textContent.includes('unknown step kind')); }
  assert(all(steps.at(-1),n=>n.tag==='svg').length); assert(steps.at(-1).textContent.includes('unknown step kind unknown'));
+ section('stats').open=true; section('stats').dispatch('toggle'); await tick();
  assert(calls.some(x=>x.name==='clutch_app_stats'&&x.arguments.window==='7d'&&x.arguments.tree===true));
  const statsWindow=section('stats').children[1].children[0], settingsWindow=find(section('settings'),'Stats window').parent.children[1];
  statsWindow.value='30d'; statsWindow.dispatch('change'); await tick();

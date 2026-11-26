@@ -11,15 +11,29 @@ export async function createDashboardApp(options = {}) {
   let snap, focus, explicitRepo = "", fileOpen = true, inFlight = 0, connected = false;
   const waiting = [];
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
-  const button = (label, action) => { const n = el("button", label); n.addEventListener("click", () => Promise.resolve(action()).catch(showError)); return n; };
+  const button = (label, action) => { const n = el("button", label); n.addEventListener("click", () => { clearNotice(); Promise.resolve(action()).catch(showError); }); return n; };
   const notice = el("div", "", "notice");
-  function showError(error) { notice.textContent = error?.message || String(error); }
+  notice.hidden = true;
+  function clearNotice() { notice.replaceChildren(); notice.hidden = true; notice.className = "notice"; }
+  function showError(error) {
+    notice.className = "notice"; notice.hidden = false; notice.setAttribute("role", "alert");
+    const content = el("div", undefined, "notice-content");
+    content.append(el("strong", `⚠ ${error?.code || "Error"}`), el("div", error?.message || String(error)));
+    if (error?.pavedRoad) content.append(el("div", error.pavedRoad));
+    notice.replaceChildren(content, button("Dismiss", clearNotice));
+  }
+  function loading(repo) {
+    snap = undefined; focus = undefined; ticketsView.setPinned(undefined);
+    for (const node of [ticketsHeader, ticketsList, detail, actions, steps, boxHeader, boxList, boxActions, stats, help]) node.replaceChildren();
+    notice.className = "notice notice-loading"; notice.hidden = false; notice.setAttribute("role", "status"); notice.textContent = `Loading ${repo || "active project"}...`;
+  }
   async function callTool(name, args = {}) {
+    const repo = explicitRepo;
     if (inFlight >= 4) await new Promise(resolve => waiting.push(resolve));
     else inFlight++;
     try {
-      const result = await app.callServerTool({ name, arguments: { ...args, ...(explicitRepo ? { repo: explicitRepo } : {}) } });
-      if (result.isError) { const error = new Error(result.structuredContent?.message || result.content?.[0]?.text || "Tool failed"); error.code = result.structuredContent?.code; throw error; }
+      const result = await app.callServerTool({ name, arguments: { ...args, ...(repo ? { repo } : {}) } });
+      if (result.isError) { const error = new Error(result.structuredContent?.message || result.content?.[0]?.text || "Tool failed"); error.code = result.structuredContent?.code; error.pavedRoad = result.structuredContent?.paved_road; throw error; }
       return result.structuredContent;
     } finally { if (waiting.length) waiting.shift()(); else inFlight--; }
   }
@@ -29,10 +43,10 @@ export async function createDashboardApp(options = {}) {
     const uri = `file://${absolute.split("/").map(encodeURIComponent).join("/")}`;
     try {
       const result = await app.request({ method: "com.google.antigravity/toggle-aux-pane", params: { tabType: "fileView", uri } }, z.object({}).passthrough());
-      if (result?.isError) { fileOpen = false; notice.textContent = "File opening is unavailable in this host."; }
+      if (result?.isError) { fileOpen = false; showError("File opening is unavailable in this host."); }
     } catch (error) {
       if (error.code !== -32601) throw error;
-      fileOpen = false; notice.textContent = "File opening is unavailable in this host.";
+      fileOpen = false; showError("File opening is unavailable in this host.");
     }
   }
   async function sendPrompt(kind, stems = [], background = false) {
@@ -62,9 +76,10 @@ export async function createDashboardApp(options = {}) {
   const iconPaths = { play: "M4 2v12l9-6z", stop: "M3 3h10v10H3z", refresh: "M8 1a7 7 0 1 0 7 7h-2a5 5 0 1 1-1-3L9 5v2h6V1l-2 2A7 7 0 0 0 8 1z", gear: "M7 1h2l1 2 2-1 2 2-1 2 2 1v2l-2 1 1 2-2 2-2-1-1 2H7l-1-2-2 1-2-2 1-2-2-1V7l2-1-1-2 2-2 2 1zm1 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", folder: "M1 3h5l2 2h7v8H1z", warning: "M8 1 0 15h16zm-1 5h2v4H7zm0 5h2v2H7z" };
   const iconButton = (label, icon, action) => { const n = button(label, action); n.prepend(svgIcon(iconPaths[icon])); return n; };
   const repoInput = el("input"); repoInput.placeholder = "Repository path";
-  const repoButton = button("Load repository", () => { explicitRepo = repoInput.value.trim(); repoOpen = false; return refresh(); });
+  const repoButton = button("Load repository", () => { explicitRepo = repoInput.value.trim(); repoOpen = false; loading(explicitRepo); return refresh({ force: true, loading: true }); });
   const repoSwitcher = el("div", undefined, "repo-switcher"); repoSwitcher.append(repoInput, repoButton);
   let repoOpen = false, boxInitialized = false, hydrated = false, refreshing = false, timer;
+  let refreshGen = 0, statsGen = 0;
   let refreshSeconds = 15, playAction = "drain", recentRepos = [];
   const toolbar = el("header", undefined, "top-bar"), promptBar = el("details", undefined, "agent-actions");
   const ticketsHeader = el("div", undefined, "view-header"), ticketsList = el("div"), actions = el("div", undefined, "toolbar"), detail = el("div");
@@ -72,7 +87,7 @@ export async function createDashboardApp(options = {}) {
   const windowSelect = el("select"); for (const w of ["24h", "7d", "30d", "20t"]) { const o = el("option", w); o.value = w; windowSelect.append(o); } windowSelect.value = "7d";
   const sections = {}, bodies = {}; let dragged;
   for (const [key, name, opened] of [["details", "Details", true], ["steps", "Recent Steps", true], ["tickets", "Tickets", true], ["box", "Suggestion Box", false], ["stats", "Stats", false], ["settings", "Settings", false], ["help", "Help & Lifecycle", false]]) {
-    const section = el("details", undefined, "sidebar-section"), summary = el("summary"), body = el("div", undefined, "section-body"), resizer = el("div", undefined, "section-resizer"), controls = el("span", undefined, "section-controls"); section.dataset.section = key; section.open = opened; section.addEventListener("toggle", () => { if (hydrated) persist(); });
+    const section = el("details", undefined, "sidebar-section"), summary = el("summary"), body = el("div", undefined, "section-body"), resizer = el("div", undefined, "section-resizer"), controls = el("span", undefined, "section-controls"); section.dataset.section = key; section.open = opened; section.addEventListener("toggle", () => { if (hydrated) { persist(); if (key === "stats") { if (section.open) loadStats().catch(showError); else statsGen++; } } });
     for (const [label, direction] of [["▲", -1], ["▼", 1]]) { const move = el("button", label); move.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); const siblings = Array.from(root.children).filter(n => n.className === "sidebar-section"); const target = siblings[siblings.indexOf(section) + direction]; if (target) root.insertBefore(section, direction < 0 ? target : target.nextSibling); persist(); }); controls.append(move); }
     summary.draggable = true; summary.addEventListener("dragstart", () => { dragged = section; }); summary.addEventListener("dragover", e => e.preventDefault()); summary.addEventListener("drop", e => { e.preventDefault(); if (dragged && dragged !== section) { const siblings = Array.from(root.children); root.insertBefore(dragged, siblings.indexOf(dragged) < siblings.indexOf(section) ? section.nextSibling : section); } dragged = undefined; persist(); });
     resizer.addEventListener("pointerdown", e => { e.preventDefault(); const previousSelection = document.body.style.userSelect; document.body.style.userSelect = "none"; resizer.setPointerCapture?.(e.pointerId); const start = e.clientY, height = body.getBoundingClientRect().height; const move = e => { body.style.height = `${Math.max(60, height + e.clientY - start)}px`; }; const up = () => { document.body.style.userSelect = previousSelection; window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); persist(); }; window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); });
@@ -84,16 +99,16 @@ export async function createDashboardApp(options = {}) {
     for (const [key, section] of Object.entries(sections)) { state.open[key] = section.open; if (bodies[key].style.height) state.heights[key] = parseFloat(bodies[key].style.height); }
     callTool("clutch_app_ui_state", { action: "set", state }).catch(showError);
   }
-  function schedule() { if (timer) clearInterval(timer); timer = refreshSeconds ? setInterval(() => refresh(), refreshSeconds * 1000) : undefined; }
+  function schedule() { if (timer) clearInterval(timer); timer = refreshSeconds ? setInterval(() => refresh({ poll: true }), refreshSeconds * 1000) : undefined; }
   const settings = el("div", undefined, "settings-group"), configInputs = {}, dirtyConfig = new Set();
   function control(label, type, value, change) { const row = el("label", undefined, "settings-row"), input = el(type === "select" ? "select" : "input"); row.append(el("span", label), input); if (type === "select") for (const v of value) { const option = el("option", v); option.value = v; input.append(option); } else input.type = type; if (change) input.addEventListener("change", () => change(input)); settings.append(row); return input; }
   const refreshInput = control("Refresh seconds", "number", null, n => { refreshSeconds = Math.max(0, Math.round(Number(n.value)) || 0); n.value = refreshSeconds; schedule(); persist(); });
   refreshInput.step = 1;
-  const statsInput = control("Stats window", "select", ["24h", "7d", "30d", "20t"], n => { windowSelect.value = n.value; persist(); loadStats().catch(showError); });
-  windowSelect.addEventListener("change", () => { statsInput.value = windowSelect.value; persist(); loadStats().catch(showError); });
-  const playInput = control("Default play action", "select", ["drain", "serve"], n => { playAction = n.value; persist(); refresh(); });
+  const statsInput = control("Stats window", "select", ["24h", "7d", "30d", "20t"], n => { windowSelect.value = n.value; persist(); if (sections.stats.open) loadStats().catch(showError); else statsGen++; });
+  windowSelect.addEventListener("change", () => { statsInput.value = windowSelect.value; persist(); if (sections.stats.open) loadStats().catch(showError); else statsGen++; });
+  const playInput = control("Default play action", "select", ["drain", "serve"], n => { playAction = n.value; persist(); refresh({ force: true }); });
   for (const [key, label, type] of [["retro.enabled", "Retro enabled", "checkbox"], ["retro.merges.enabled", "Retro merges enabled", "checkbox"], ["retro.merges.every", "Retro merges every", "number"], ["retro.settled.enabled", "Retro settled enabled", "checkbox"], ["retro.settled.every", "Retro settled every", "number"], ["retro.spikes.enabled", "Retro spikes enabled", "checkbox"], ["retro.spikes.count", "Retro spikes count", "number"], ["scheduler.parallel.enabled", "Parallel enabled", "checkbox"], ["scheduler.parallel.max_runs", "Parallel max runs", "number"]]) { const input = configInputs[key] = control(label, type); for (const event of ["input", "change"]) input.addEventListener(event, () => dirtyConfig.add(key)); }
-  settings.append(button("Save config.yaml", async () => { const updates = {}; for (const [path, input] of Object.entries(configInputs)) { const parts = path.split("."); let target = updates; for (const part of parts.slice(0, -1)) target = target[part] ||= {}; target[parts.at(-1)] = input.type === "checkbox" ? input.checked : Number(input.value); } await callTool("clutch_app_config", { action: "set", updates }); dirtyConfig.clear(); await refresh(); }), button("Open config.yaml", () => openFile(snap?.configPath)));
+  settings.append(button("Save config.yaml", async () => { const updates = {}; for (const [path, input] of Object.entries(configInputs)) { const parts = path.split("."); let target = updates; for (const part of parts.slice(0, -1)) target = target[part] ||= {}; target[parts.at(-1)] = input.type === "checkbox" ? input.checked : Number(input.value); } await callTool("clutch_app_config", { action: "set", updates }); dirtyConfig.clear(); await refresh({ force: true }); }), button("Open config.yaml", () => openFile(snap?.configPath)));
   bodies.settings.append(settings);
   bodies.tickets.append(ticketsHeader, ticketsList); bodies.details.append(detail, actions); bodies.steps.append(steps);
   bodies.box.append(boxHeader, boxList, boxActions); bodies.stats.append(windowSelect, stats); bodies.help.append(help);
@@ -104,7 +119,7 @@ export async function createDashboardApp(options = {}) {
   window.addEventListener("keydown", e => { if (e.key === "Escape") { closeMenu(); ticketsView.setPinned(undefined); } });
   function showMenu(e) { e.preventDefault(); menu.replaceChildren(); menu.hidden = false; menu.style.left = `${e.clientX}px`; menu.style.top = `${e.clientY}px`; }
   function menuItem(parent, label, action) { parent.append(button(label, async () => { closeMenu(); await action(); })); }
-  const mutate = async (name, args) => { await callTool(name, args); await refresh(); };
+  const mutate = async (name, args) => { await callTool(name, args); await refresh({ force: true }); };
   const ticketEntries = new WeakMap(), boxEntries = new WeakMap();
   function ticketContext(node, row) {
     const first = !ticketEntries.has(node); ticketEntries.set(node, { row }); if (!first) return;
@@ -115,7 +130,7 @@ export async function createDashboardApp(options = {}) {
       groups[0].push(() => menuItem(menu, "Open ticket.md", () => openFile(row.path)));
       if (row.menu.clutchRunsBefore === "on") groups[1].push(() => { const sub = el("div", undefined, "submenu"); sub.hidden = true; const toggle = button("Run before...", () => { sub.hidden = !sub.hidden; }); menu.append(toggle, sub); const selected = new Set(row.runsBeforeChoices.filter(c => c.picked).map(c => c.label)); for (const choice of row.runsBeforeChoices) { const label = el("label"), input = el("input"); input.type = "checkbox"; input.checked = choice.picked; input.addEventListener("change", () => { if (input.checked) selected.add(choice.label); else selected.delete(choice.label); }); label.append(input, el("span", choice.label)); sub.append(label); } menuItem(sub, "Set runs before", () => mutate("clutch_ticket_order", { stem: row.stem, runs_before: [...selected] })); });
       if (row.menu.clutchPriority === "on") groups[1].push(() => { const sub = el("div", undefined, "submenu"); sub.hidden = true; menu.append(button("Set priority...", () => { sub.hidden = !sub.hidden; }), sub); for (const choice of row.priorityChoices) menuItem(sub, choice.label, () => mutate("clutch_ticket_order", { stem: row.stem, priority: choice.label })); });
-      if (row.menu.clutchLint === "on") groups[1].push(() => menuItem(menu, "Lint", async () => { const result = await callTool("clutch_ticket_lint", { stems: [row.stem] }); notice.textContent = `${result.valid}/${result.total} valid`; }));
+      if (row.menu.clutchLint === "on") groups[1].push(() => menuItem(menu, "Lint", async () => { const result = await callTool("clutch_ticket_lint", { stems: [row.stem] }); notice.className = "notice notice-loading"; notice.hidden = false; notice.textContent = `${result.valid}/${result.total} valid`; }));
       for (const [label, key, tool] of [["Confirm (keep)", "clutchConfirm", "clutch_app_ticket_confirm"], ["Reject (kill)", "clutchReject", "clutch_app_ticket_reject"]]) if (row.menu[key] === "on") groups[2].push(() => menuItem(menu, label, () => mutate(tool, { stem: row.stem })));
       if (app.getHostCapabilities()?.message) for (const [kind, key] of [["diagnose", "clutchAskDiagnose"], ["review", "clutchAskReview"], ["drafts", "clutchAskDrafts"]]) if (row.menu[key] === "on") groups[3].push(() => menuItem(menu, `Ask Agent: ${kind}`, () => sendPrompt(kind, kind === "drafts" ? [] : [row.stem])));
       let previous = false; for (const group of groups) if (group.length) { if (previous) menu.append(el("hr", undefined, "menu-sep")); group.forEach(render => render()); previous = true; }
@@ -141,14 +156,14 @@ export async function createDashboardApp(options = {}) {
     const row = focus?.kind === "ticket" ? snap.rows.find(r => r.stem === focus.id) : undefined;
     actions.replaceChildren(); boxActions.replaceChildren();
     if (row) {
-      const mutate = async (name, args) => { await callTool(name, args); await refresh(); };
+      const mutate = async (name, args) => { await callTool(name, args); await refresh({ force: true }); };
       for (const [label, key, name] of [["Confirm", "clutchConfirm", "clutch_app_ticket_confirm"], ["Reject", "clutchReject", "clutch_app_ticket_reject"]]) if (row.menu[key] === "on") actions.append(button(label, () => mutate(name, { stem: row.stem })));
       if (row.menu.clutchPriority === "on") { const choice = el("select"); for (const item of row.priorityChoices) { const o = el("option", item.label); o.value = item.label; choice.append(o); } choice.value = row.priority; actions.append(choice, button("Set priority", () => mutate("clutch_ticket_order", { stem: row.stem, priority: choice.value }))); }
       if (row.menu.clutchRunsBefore === "on") { const choice = el("select"); choice.multiple = true; for (const item of row.runsBeforeChoices) { const o = el("option", item.label); o.value = item.label; o.selected = item.picked; choice.append(o); } actions.append(choice, button("Set runs before", () => mutate("clutch_ticket_order", { stem: row.stem, runs_before: Array.from(choice.selectedOptions, o => o.value) }))); }
     }
     if ((snap.boxCounts?.pending ?? 0) > 0) boxActions.append(button("Bulk Triage", () => mutate("clutch_box_triage", { ids: [] })));
     const ids = boxView.getSelected(); const selected = ids.map(id => snap.box.find(r => r.id === id)).filter(Boolean);
-    for (const [label, key, tool] of [["Triage", "clutchTriage", "clutch_box_triage"], ["Dismiss", "clutchDismiss", "clutch_box_dismiss"]]) if (selected.length && selected.every(r => r.menu[key] === "on")) boxActions.append(button(label, async () => { await callTool(tool, { ids }); await refresh(); }));
+    for (const [label, key, tool] of [["Triage", "clutchTriage", "clutch_box_triage"], ["Dismiss", "clutchDismiss", "clutch_box_dismiss"]]) if (selected.length && selected.every(r => r.menu[key] === "on")) boxActions.append(button(label, async () => { await callTool(tool, { ids }); await refresh({ force: true }); }));
   }
   function statsRow(row) {
     const node = el(row.children.length ? "details" : "div", undefined, "stats-row");
@@ -157,7 +172,13 @@ export async function createDashboardApp(options = {}) {
     if (row.children.length) { node.append(line); for (const child of row.children) node.append(statsRow(child)); }
     return node;
   }
-  async function loadStats() { const result = await callTool("clutch_app_stats", { window: windowSelect.value, tree: true }); stats.replaceChildren(...result.tree.map(statsRow)); }
+  async function loadStats() {
+    const generation = refreshGen, request = ++statsGen, window = windowSelect.value;
+    try {
+      const result = await callTool("clutch_app_stats", { window, tree: true });
+      if (generation === refreshGen && request === statsGen && sections.stats.open && window === windowSelect.value) stats.replaceChildren(...result.tree.map(statsRow));
+    } catch (error) { if (generation === refreshGen && request === statsGen) throw error; }
+  }
   const shapes = { meta: "M3 1h7l3 3v11H3z", review_visual: "M1 4h3l1-2h6l1 2h3v9H1zm7 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", resolve: "M2 3h9L9 1l1-1 4 4-4 4-1-1 2-2H2zm12 10H5l2 2-1 1-4-4 4-4 1 1-2 2h9z", acceptance: "M8 1 15 4v4c0 4-3 6-7 7C4 14 1 12 1 8V4zm-1 9 5-5-1-1-4 4-2-2-1 1z", preflight: "M15 1c-5 0-8 2-10 6L2 8 1 11l4-1 1 1-1 4 3-1 1-3c4-2 6-5 6-10zM10 4a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z", retro_check: "M2 2h12v12H2zm2 4v6h8V6z", requisition_review: "M8 1 1 4v2h14V4zM3 7h2v5H3zm4 0h2v5H7zm4 0h2v5h-2zM1 13h14v2H1z", stage: "M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1zm-1 10h2v2H7zm1-8c3 0 4 3 1 5v2H7V7c2-1 2-2 1-2S7 6 7 6H5c0-2 1-3 3-3z", author: "M2 11 11 2l3 3-9 9-3 1z", implement: "M5 3 0 8l5 5 1-2-3-3 3-3zm6 0-1 2 3 3-3 3 1 2 5-5z", review: "M0 8c4-7 12-7 16 0-4 7-12 7-16 0zm8-3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z", diagnose: "M6 1a5 5 0 1 0 3 9l4 4 2-2-4-4A5 5 0 0 0 6 1z", rework: "M2 1l4 4-1 2 7 7 2-2-7-7 1-2-3-2 1 3-2 1z", retro: "M8 1a7 7 0 1 1-6 10h2a5 5 0 1 0 0-6l2 2H1V2l2 2a7 7 0 0 1 5-3zm-1 3h2v4l3 2-1 1-4-2z", check: "M1 2h3v3H1zm5 0h9v2H6zM1 7h3v3H1zm5 0h9v2H6zM1 12h3v3H1zm5 0h9v2H6z", merge: "M3 1a2 2 0 1 0 1 4v5a2 2 0 1 0 2 0V9c0-2 5-2 5-5a2 2 0 1 0-2 0c0 2-2 2-3 3V5a2 2 0 0 0-3-4z", triage: "M1 2h14v12H1zm2 2v5h3l1 2h2l1-2h3V4z", engine_start: "M4 2v12l9-6L4 2zm1.5 2.7L10.4 8l-4.9 3.3V4.7z", engine_stop: "M3 3h10v10H3V3zm1.5 1.5v7h7v-7h-7z", engine_lost: iconPaths.warning };
   const stepIcons = {}; for (const [name, path] of Object.entries(shapes)) { if (name.startsWith("engine_")) stepIcons[name] = [path, name === "engine_lost" ? "warning" : name === "engine_start" ? "passed" : "failed"]; else for (const [suffix, color] of [["start", "muted"], ["ok", "passed"], ["failed", "failed"]]) stepIcons[`${name}_${suffix}`] = [path, color]; }
   function stepRow(step) {
@@ -165,23 +186,25 @@ export async function createDashboardApp(options = {}) {
     row.append(svgIcon(...(known || [iconPaths.warning, "warning"])), el("span", step.timeDisplay, "step-time")); if (step.stem) row.append(el("span", step.stem, "step-stem"));
     row.append(el("span", known ? step.text : `cannot draw the clutch snapshot: unknown step kind ${step.kind}`, "step-text")); return row;
   }
-  async function refresh() {
-    if (refreshing) return; refreshing = true;
+  async function refresh({ poll = false, force = false, loading: isLoading = false } = {}) {
+    if (refreshing && !force) return;
+    if (!poll && !isLoading) clearNotice();
+    const generation = ++refreshGen; refreshing = true;
     try {
-      const [data, ping] = await Promise.all([callTool("clutch_app_snapshot"), callTool("clutch_engine_control", { action: "ping" })]); const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
+      const [data, ping] = await Promise.all([callTool("clutch_app_snapshot"), callTool("clutch_engine_control", { action: "ping" })]); if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
       if (snap.root) recentRepos = [snap.root, ...recentRepos.filter(path => path !== snap.root)].slice(0, 10);
       const running = ping.engine && snap.engine;
-      notice.textContent = ""; repoInput.value = explicitRepo || snap.root || "";
+      if (notice.className === "notice notice-loading") clearNotice(); repoInput.value = explicitRepo || snap.root || "";
       toolbar.replaceChildren(el("span", `Engine: ${running ? "running" : "stopped"}`));
-      if (!running) for (const mode of playAction === "serve" ? ["serve", "drain"] : ["drain", "serve"]) toolbar.append(iconButton(mode === "drain" ? "Drain" : "Serve", "play", async () => { await callTool("clutch_engine_start", { mode }); await refresh(); }));
-      if (running) toolbar.append(iconButton("Stop", "stop", async () => { await callTool("clutch_engine_control", { action: "stop" }); await refresh(); }));
-      for (const [label, icon, action] of [["Refresh", "refresh", refresh], ["Open config.yaml", "gear", () => openFile(snap?.configPath)]]) { const control = iconButton("", icon, action); control.title = label; control.setAttribute("aria-label", label); toolbar.append(control); }
+      if (!running) for (const mode of playAction === "serve" ? ["serve", "drain"] : ["drain", "serve"]) toolbar.append(iconButton(mode === "drain" ? "Drain" : "Serve", "play", async () => { await callTool("clutch_engine_start", { mode }); await refresh({ force: true }); }));
+      if (running) toolbar.append(iconButton("Stop", "stop", async () => { await callTool("clutch_engine_control", { action: "stop" }); await refresh({ force: true }); }));
+      for (const [label, icon, action] of [["Refresh", "refresh", () => refresh({ force: true })], ["Open config.yaml", "gear", () => openFile(snap?.configPath)]]) { const control = iconButton("", icon, action); control.title = label; control.setAttribute("aria-label", label); toolbar.append(control); }
       const repoSelect = el("select", undefined, "repo-select"); repoSelect.setAttribute("aria-label", "Switch repository");
       const auto = el("option", snap.root ? `Auto: ${snap.root.replace(/\/+$/, "").split("/").pop()}` : "Auto (active project)"); auto.value = ""; repoSelect.append(auto);
       for (const path of recentRepos) { const option = el("option", path.replace(/\/+$/, "").split("/").pop() || path); option.value = path; option.title = path; repoSelect.append(option); }
       const other = el("option", "Other path..."); other.value = "__other__"; repoSelect.append(other);
       repoSelect.value = explicitRepo; repoSelect.title = explicitRepo || snap.root || "";
-      repoSelect.addEventListener("change", () => { if (repoSelect.value === "__other__") { repoOpen = true; repoSwitcher.hidden = false; } else { explicitRepo = repoSelect.value; repoOpen = false; repoSwitcher.hidden = true; refresh(); } });
+      repoSelect.addEventListener("change", () => { if (repoSelect.value === "__other__") { repoOpen = true; repoSwitcher.hidden = false; } else { explicitRepo = repoSelect.value; repoOpen = false; repoSwitcher.hidden = true; loading(explicitRepo); refresh({ force: true, loading: true }); } });
       toolbar.append(repoSelect);
       repoSwitcher.hidden = !!snap.root && !repoOpen;
       if (!boxInitialized) { sections.box.open = snap.boxCounts.pending > 0; boxInitialized = true; }
@@ -200,9 +223,10 @@ export async function createDashboardApp(options = {}) {
         help.append(row);
       }
       const config = await callTool("clutch_app_config", { action: "get" });
+      if (generation !== refreshGen) return;
       for (const [path, input] of Object.entries(configInputs)) { if (dirtyConfig.has(path)) continue; const value = path.split(".").reduce((v, k) => v?.[k], config); if (input.type === "checkbox") input.checked = !!value; else input.value = value; }
-      await loadStats();
-    } catch (error) { if (error.code !== "invalid_repo" || explicitRepo || snap) showError(error); } finally { refreshing = false; }
+      if (sections.stats.open) await loadStats();
+    } catch (error) { if (generation === refreshGen && (error.code !== "invalid_repo" || explicitRepo || snap || isLoading)) showError(error); } finally { if (generation === refreshGen) refreshing = false; }
   }
   function renderPrompts() {
     promptBar.replaceChildren(); promptBar.hidden = !app.getHostCapabilities()?.message; if (promptBar.hidden) return;
@@ -211,16 +235,16 @@ export async function createDashboardApp(options = {}) {
     for (const [name, kind] of [["Supervise Drain Loop", "drain-loop"], ["Run Roadmap (Drain)", "plan-ticket-drain"], ["Run Roadmap (Serve)", "plan-ticket-serve"], ["Diagnose Ticket", "diagnose"], ["Review Drafts", "drafts"]]) promptBar.append(button(name, () => { const stem = focus?.kind === "ticket" ? focus.id : ""; if (kind === "diagnose" && !stem) { showError("Select a ticket to diagnose."); return; } return sendPrompt(kind, stem && kind === "diagnose" ? [stem] : [], background.checked); }));
   }
   const applyContext = context => { if (context?.theme) applyDocumentTheme(context.theme); if (context?.styles?.variables) applyHostStyleVariables(context.styles.variables); };
-  app.ontoolinput = params => { if (typeof params?.arguments?.repo === "string") { explicitRepo = params.arguments.repo; repoInput.value = explicitRepo; if (connected) refresh(); } options.ontoolinput?.(params); };
-  app.ontoolresult = result => { if (result?.structuredContent?.repo) { repoInput.value = result.structuredContent.repo; notice.textContent = ""; if (connected) refresh(); } options.ontoolresult?.(result); };
+  app.ontoolinput = params => { if (typeof params?.arguments?.repo === "string") { const changed = explicitRepo !== params.arguments.repo; explicitRepo = params.arguments.repo; repoInput.value = explicitRepo; if (connected) { if (changed) loading(explicitRepo); refresh({ force: true, loading: changed }); } } options.ontoolinput?.(params); };
+  app.ontoolresult = result => { if (result?.structuredContent?.repo) { repoInput.value = result.structuredContent.repo; if (connected) refresh({ force: true }); } options.ontoolresult?.(result); };
   app.onhostcontextchanged = context => { applyContext(context); renderPrompts(); options.onhostcontextchanged?.(context); };
   await app.connect(); connected = true; applyContext(app.getHostContext()); renderPrompts();
   const state = await callTool("clutch_app_ui_state", { action: "get" });
   recentRepos = state.recentRepos || [];
   for (const key of state.order || []) if (sections[key]) root.insertBefore(sections[key], menu);
   for (const [key, section] of Object.entries(sections)) { if (typeof state.open?.[key] === "boolean") section.open = state.open[key]; if (state.heights?.[key] != null) bodies[key].style.height = `${state.heights[key]}px`; }
-  boxInitialized = state.saved?.includes("box") || false; refreshSeconds = state.refreshSeconds ?? 15; playAction = state.playAction || "drain"; windowSelect.value = state.statsWindow || "7d"; refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction; hydrated = true; schedule(); await refresh();
-  window.addEventListener("focus", () => refresh());
+  boxInitialized = state.saved?.includes("box") || false; refreshSeconds = state.refreshSeconds ?? 15; playAction = state.playAction || "drain"; windowSelect.value = state.statsWindow || "7d"; refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction; hydrated = true; schedule(); await refresh({ force: true });
+  window.addEventListener("focus", () => refresh({ poll: true }));
   return app;
 }
 if (typeof document !== "undefined" && !globalThis.__CLUTCH_DASHBOARD_NO_AUTOBOOT__) createDashboardApp();
