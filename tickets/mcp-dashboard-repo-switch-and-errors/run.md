@@ -4,7 +4,7 @@ ok
 
 ## Surprises / judgment calls
 
-The carried regression reported defect on the merge base and pass on the branch. The final verification command passed; targeted mutations were detected.
+Initial boot still suppresses invalid_repo; an explicit Auto switch now displays it.
 
 ## Dead ends
 
