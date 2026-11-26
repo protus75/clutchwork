@@ -1,14 +1,14 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-The event is signaled while holding the registry lock so completion and slot removal are observed together.
+The verification command passed all 6 tests. The failing fixture omits checkout.repo, which the specified single-flight key requires; the in-fence implementation is already committed.
 
 ## Dead ends
 
-none
+A production fallback for the incomplete fixture would contradict the specified key and introduce a dual path.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 10 minutes; completed within the ticket budget.
+none
 
