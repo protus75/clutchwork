@@ -9,8 +9,11 @@ kind: feature
 none
 
 ## Context
+- clutch/mcp.py::Snapshot
+- clutch/mcp.py::TOOLS
 - clutch/mcp.py::ClutchMCPServer
 - clutch/mcp.py::serve_stdio
+- clutch/mcp.py::_json
 - tests/unit/test_mcp_app_dashboard.py
 
 ## Goal / Why
@@ -30,10 +33,10 @@ Prevent concurrent duplicate `observe.snapshot` calls from piling up in `ClutchM
 ## Scope in / Scope out
 In scope:
 - In `clutch/mcp.py::ClutchMCPServer`:
-  - Add a per-server `threading.Lock` and in-flight registry keyed by `(str(checkout.repo), bool(args.all_merged))`.
-  - Wrap `observe.snapshot` in `call_tool` for `clutch_snapshot` and `clutch_app_snapshot` with single-flight coalescing: the leader thread inserts an in-flight entry (`threading.Event`, result/exception holder), runs `observe.snapshot` outside the lock, removes the entry in a `finally` block under the lock, and sets the `Event` so all waiters wake up and receive the same result or re-raise the same exception.
+  - Add a per-server `threading.Lock` and in-flight registry keyed by `(str(checkout.repo), bool(args.all_merged))` (both `clutch_snapshot` and `clutch_app_snapshot` use `Snapshot` in `TOOLS`, which exposes `all_merged: bool = False`).
+  - Wrap only the `observe.snapshot(ctx, merged_limit=None if args.all_merged else cfg.snapshot_merged_limit)` call inside the `if name in {"clutch_snapshot", "clutch_app_snapshot"}:` branch of `call_tool`, after `self.checkout(args.repo)` returns `(checkout, ctx)`: the leader thread inserts an in-flight entry (`threading.Event`, result/exception holder), runs `observe.snapshot` outside the lock, removes the entry in a `finally` block under the lock, and sets the `Event` so all waiters wake up and receive the leader's returned snapshot object (which `_json(value)` serializes into fresh dicts/lists without mutating) or re-raise the same exception.
   - Ensure `observe.snapshot` runs outside the lock so different `(repo, all_merged)` keys execute concurrently without blocking each other.
-- Add `tests/unit/test_mcp_snapshot_single_flight.py` (new unit test file using `tmp_path` and monkeypatched `observe.snapshot` + `threading.Event` barriers) covering all five behaviors:
+- Add `tests/unit/test_mcp_snapshot_single_flight.py` (new unit test file using `tmp_path` and monkeypatched `server.checkout` + `observe.snapshot` + `threading.Event` barriers) covering all four behaviors:
   1. Concurrent callers for the same `(repo, all_merged)` (including `clutch_app_snapshot` + `clutch_snapshot`) call `observe.snapshot` once and both return the snapshot.
   2. Concurrent callers for different `repo` paths or different `all_merged` flags run independently without waiting on each other and each invoke `observe.snapshot`.
   3. A sequential call after an in-flight call finishes invokes `observe.snapshot` fresh (no result caching).
