@@ -1,0 +1,174 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "a12227c1aa18990731f8173c10390e5b60b4c503",
+  "stem": "snapshot-step-session-perf",
+  "passed": true,
+  "changed_files": [
+    "clutch/observe.py",
+    "tests/regress_snapshot_step_session_perf.py",
+    "tests/unit/test_observe_step_session_perf.py"
+  ],
+  "inserted_lines": 173,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regress_snapshot_step_session_perf.py"
+        ],
+        "head_sha": "a12227c1aa18990731f8173c10390e5b60b4c503",
+        "base_sha": "ee5f6e2bf487cb0d34e474c5224ca016cb034da7",
+        "overlay_paths": [
+          "tests/regress_snapshot_step_session_perf.py"
+        ],
+        "evidence_paths": [
+          "tickets/snapshot-step-session-perf/evidence/snapshot-perf-evidence.txt"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/snapshot-step-session-perf\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/snapshot-step-session-perf\nInstalled 31 packages in 28ms\n"
+        }
+      }
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 23.057057,
+        "passed": 2459,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.9829438620363362,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3409424080746248,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.1608880379935727,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.028487830015365,
+          "tests/unit/test_evidence_scoped_key.py::test_scoped_key_evidence": 1.00831389403902,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[nonzero]": 1.0005279370234348
+        }
+      },
+      "coverage": {
+        "percent": 78.93066602394151,
+        "files": {
+          "clutch/observe.py": 67.53381893860562
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 13.425713,
+        "passed": 325,
+        "failed": 0,
+        "skipped": 3292,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.9574759810348041,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3382614890579134,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.2052728770649992,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.016902861010749,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0032883830135688
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_observe_step_session_perf.py",
+        "tests/unit/test_observe_step_session.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_observe_step_session_perf.py tests/unit/test_observe_step_session.py\nbringing up nodes...\nbringing up nodes...\n\n...                                                                      [100%]\n3 passed in 1.32s\n",
+      "base_red": false,
+      "seconds": 5.53772
+    }
+  ]
+}
