@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "7e89ed5f6482b622fd0b82bb2335741bec0aa8ca",
+  "stem": "mcp-snapshot-single-flight",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "reject",
+  "lessons": [
+    "Check failed in tests/unit/test_mcp_tools.py::test_invalid_wait_and_snapshot_limit (line 278). Its fake checkout is SimpleNamespace(config=cfg, fs=...) with no `repo`, so the new key (str(checkout.repo), bool(args.all_merged)) raises AttributeError on clutch_snapshot.",
+    "The ticket's Scope in requires keying on str(checkout.repo), and that forces an edit to tests/unit/test_mcp_tools.py, which is outside the Scope fence. The ticket cannot pass as written. Add tests/unit/test_mcp_tools.py to ## Scope fence and ## Context.",
+    "Once it is fenced, the next attempt adds repo=tmp_path to the SimpleNamespace checkout in test_invalid_wait_and_snapshot_limit and keeps limits == [9]. Do not swap in getattr(checkout, 'repo', ...) as a fallback: the 'No dual-path code' rule in CLAUDE.md forbids it.",
+    "Before rerunning, grep tests/ for other fakes of `server.checkout` that call clutch_snapshot or clutch_app_snapshot with a checkout that has no repo, and fence those files too. Then run the full unit suite, not only the ## Verification files."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
