@@ -1,18 +1,18 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-Final verification passed 64 unit tests; all 93 selected integration tests were skipped by the existing harness. Strict schema validation and budget boundary tests prevent recurrence of the old timing contract.
+The unit verification passed 64 tests; the integration verification exited successfully but skipped all 93 tests under the repository’s disk-I/O policy.
 
 ## Dead ends
 
-A mutation exposed a weak slow-test-name assertion; the assertion was corrected and the mutation was caught. Keeping only a hard timer was rejected because it would continue blocking passing checks above the soft limit.
+The prior Check failure is caused by version skew: main’s results reader accepts only schema 2, while the candidate plugin writes schema 3.
 
 ## Second problems filed
 
-- box-001185-15db5248: The historical entry in docs/roadmap.md still says the local test launcher loads the old unit time budget.
+none
 
 ## Resolved engine/model
 
@@ -22,5 +22,5 @@ A mutation exposed a weak slow-test-name assertion; the assertion was corrected 
 
 ## Predicted vs actual
 
-Ticket estimate: 25 minutes; actual duration not measured.
+Ticket budget: 25 minutes expected, 50 minutes stuck; elapsed time was not measured.
 
