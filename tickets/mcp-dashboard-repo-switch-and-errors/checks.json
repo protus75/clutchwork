@@ -1,0 +1,174 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "5a8e4e83c00bc73189ea03d6bae720c46fac4708",
+  "stem": "mcp-dashboard-repo-switch-and-errors",
+  "passed": true,
+  "changed_files": [
+    "clutch/ui/app.js",
+    "clutch/ui/dashboard.css",
+    "tests/integration/test_mcp_app_dashboard.py",
+    "tests/mcp_app_dashboard.js",
+    "tests/mcp_app_dashboard_switch_errors.js",
+    "tests/regress_mcp_dashboard_switch_errors.py"
+  ],
+  "inserted_lines": 194,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regress_mcp_dashboard_switch_errors.py"
+        ],
+        "head_sha": "5a8e4e83c00bc73189ea03d6bae720c46fac4708",
+        "base_sha": "a1016b9afb9a0fad3ad8948fb48c9085f4fceaa0",
+        "overlay_paths": [
+          "tests/mcp_app_dashboard_switch_errors.js",
+          "tests/regress_mcp_dashboard_switch_errors.py"
+        ],
+        "evidence_paths": [
+          "tickets/mcp-dashboard-repo-switch-and-errors/evidence/dashboard-ux-evidence.txt"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-repo-switch-and-errors\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-repo-switch-and-errors\nInstalled 31 packages in 20ms\nAssertionError [ERR_ASSERTION]: collapsed stats must not fetch\n    at /home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-repo-switch-and-errors/tests/mcp_app_dashboard_switch_errors.js:55:9 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 1,\n  expected: 0,\n  operator: '==',\n  diff: 'simple'\n}\n\n"
+        }
+      }
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 21.057277,
+        "passed": 2459,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.917549638019409,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2471887219580822,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.1892676610150374,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.1200311640277505,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.00666488497518,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.004721125937067
+        }
+      },
+      "coverage": {
+        "percent": 78.93066602394151,
+        "files": {}
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 13.476624,
+        "passed": 325,
+        "failed": 0,
+        "skipped": 3292,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8332073469646275,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.146654938987922,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.1356929480098188,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0035918219364248
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_mcp_app_dashboard.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_mcp_app_dashboard.py\nbringing up nodes...\nbringing up nodes...\n\n.                                                                        [100%]\n1 passed in 1.57s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 5.66215
+    }
+  ]
+}
