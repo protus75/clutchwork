@@ -67,11 +67,12 @@ def _line(value):
 
 async def fill(config, root, fs, tracked, sha, spec, ask, paths=()):
     findings = meta.check(config, root, fs, tracked, sha, paths)
-    rejected = [(p, reason) for p, reason in findings if reason == "malformed"]
-    targets = {p for p, reason in findings if reason in {"missing", "empty_purpose"}}
+    mismatched = {p for p, reason in findings if reason == "kind_mismatch"}
+    rejected = [(p, reason) for p, reason in findings if reason in {"malformed", "kind_mismatch"}]
+    targets = {p for p, reason in findings if reason in {"missing", "empty_purpose"}} - mismatched
     kinds = dict(meta._files(config, tracked, paths))
     written = []
-    for path in sorted({p for p, reason in findings if reason == "drifted"} - targets):
+    for path in sorted({p for p, reason in findings if reason == "drifted"} - targets - mismatched):
         text = fs.read_bytes(root / path).decode()
         suffix = Path(path).suffix
         fields, body, offset = meta.parse(text, suffix)

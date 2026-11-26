@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 KEYS = ("schema", "kind", "purpose", "relates", "owner", "verified", "hash")
-KINDS = {"doc", "guide", "spec", "test", "fixture", "plan"}
+KINDS = {"doc", "guide", "spec", "test", "fixture", "plan", "rule"}
 
 
 class Malformed(ValueError):
@@ -167,6 +167,9 @@ def refresh(config, root, fs, tracked, sha, paths=()):
         except Malformed:
             malformed.append(path)
             continue
+        if fields is not None and {fields["kind"], kind} == {"rule", "spec"}:
+            malformed.append(path)
+            continue
         fields, generated_relates = generated(fields, body, path, kind, tracked, sha)
         result, _ = compose(fields, body, offset, suffix, trim=generated_relates)
         if result != text:
@@ -177,7 +180,7 @@ def refresh(config, root, fs, tracked, sha, paths=()):
 
 def check(config, root, fs, tracked, sha, paths=()):
     findings = []
-    for path, _ in _files(config, tracked, paths):
+    for path, expected_kind in _files(config, tracked, paths):
         text = fs.read_bytes(root / path).decode()
         try:
             fields, body, _ = parse(text, Path(path).suffix)
@@ -187,6 +190,8 @@ def check(config, root, fs, tracked, sha, paths=()):
         if fields is None:
             findings.append((path, "missing"))
         else:
+            if {fields["kind"], expected_kind} == {"rule", "spec"}:
+                findings.append((path, "kind_mismatch"))
             if not fields["purpose"]:
                 findings.append((path, "empty_purpose"))
             if fields["hash"] != digest(body):

@@ -1759,7 +1759,8 @@ async def check_meta(ctx, ticket) -> list[Finding]:
         ask = metafill.make_ask(ctx.driver, spec, worktree, len(ctx.driver.journal.read()))
         filled, _ = await metafill.fill(ctx.config, worktree, ctx.fs, tracked, sha, spec, ask, files)
     drift_only = {path for path, reason in before if reason == "drifted"} - {path for path, reason in before if reason in {"missing", "empty_purpose"}}
-    remaining = [path for path in files if path not in drift_only or path not in filled]
+    mismatched = {path for path, reason in before if reason == "kind_mismatch"}
+    remaining = [path for path in files if path not in mismatched and (path not in drift_only or path not in filled)]
     changed, malformed = meta.refresh(ctx.config, worktree, ctx.fs, tracked, sha, remaining) if remaining else ([], [])
     changed = sorted(set(filled) | set(changed))
     after = set(meta.check(ctx.config, worktree, ctx.fs, tracked, sha, files))
@@ -1767,12 +1768,13 @@ async def check_meta(ctx, ticket) -> list[Finding]:
         await ctx.git.commit(worktree, f"clutch({ticket.stem}): meta", only=changed)
     roads = {
         "malformed": "fix or remove the block so it has the schema and six keys with a valid kind",
+        "kind_mismatch": "a document cannot mix kind: rule and kind: spec; align its kind or move it under the matching meta.paths root",
         "empty_purpose": "run clutch meta fill {path} or write the one-line purpose",
         "purpose_unverified": "reread the purpose against the new content and rerun clutch meta fill {path} if it is stale",
     }
     findings = []
     for path in files:
-        reason = "malformed" if path in malformed else "empty_purpose" if (path, "empty_purpose") in after else None
+        reason = "malformed" if path in malformed else "kind_mismatch" if (path, "kind_mismatch") in after else "empty_purpose" if (path, "empty_purpose") in after else None
         if reason:
             findings.append(Finding(code="meta_drift", path=path, message=f"{path}: {reason}", paved_road=roads[reason].format(path=path)))
     return findings

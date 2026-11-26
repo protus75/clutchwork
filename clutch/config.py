@@ -282,7 +282,7 @@ class Evidence(StrictModel):
     warn_gb: Count = 20
 
 
-MetaKind = Literal["doc", "guide", "spec", "test", "fixture", "plan"]
+MetaKind = Literal["doc", "guide", "spec", "test", "fixture", "plan", "rule"]
 
 
 class MetaPath(StrictModel):
