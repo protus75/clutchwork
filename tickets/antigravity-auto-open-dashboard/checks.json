@@ -1,10 +1,11 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "5830c2f63911c4d32c904558a7d3c9816116ae4e",
+  "produced_at_sha": "e4db9207191c6adebd5cd2c7c4b48aa9731e85aa",
   "stem": "antigravity-auto-open-dashboard",
   "passed": true,
   "changed_files": [
+    "README.md",
     "clutch/antigravity.py",
     "clutch/docs/host-contract.md",
     "rules/AGENTS.md",
@@ -12,7 +13,7 @@
     "tests/unit/test_antigravity_bundle.py",
     "tests/unit/test_antigravity_plugin.py"
   ],
-  "inserted_lines": 37,
+  "inserted_lines": 38,
   "bypassed": [],
   "reports": [
     {
@@ -81,15 +82,17 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 22.285519,
+        "seconds": 21.776226,
         "passed": 2479,
         "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.8362252580700442,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2984150339616463,
-          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.2851871729362756,
-          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0681178939412348
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.032568169932347,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.335083439014852,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3015652910107747,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.1923410360468552,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.138266299967654,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0894314669421874
         }
       },
       "coverage": {
@@ -105,16 +108,16 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 13.866225,
+        "seconds": 13.833379,
         "passed": 325,
         "failed": 0,
         "skipped": 3292,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.112830486963503,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3490578400087543,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.342936745902989,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0920454919687472,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0047535980120301
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.0767569539602846,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3795567950000986,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.2289987039985135,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0872824569814838,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0042893160134554
         }
       }
     },
@@ -146,9 +149,9 @@
         "tests/integration/test_antigravity_plugin.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/unit/test_antigravity_bundle.py tests/unit/test_antigravity_plugin.py tests/unit/test_release_audit_070_gates.py tests/unit/test_release_plugin_bundle.py tests/unit/test_mcp_auto_project.py tests/integration/test_antigravity_bundle.py tests/integration/test_antigravity_plugin.py\nbringing up nodes...\nbringing up nodes...\n\n..........................                                               [100%]\n26 passed in 1.55s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "tail": "$ uv run pytest -q tests/unit/test_antigravity_bundle.py tests/unit/test_antigravity_plugin.py tests/unit/test_release_audit_070_gates.py tests/unit/test_release_plugin_bundle.py tests/unit/test_mcp_auto_project.py tests/integration/test_antigravity_bundle.py tests/integration/test_antigravity_plugin.py\nbringing up nodes...\nbringing up nodes...\n\n..........................                                               [100%]\n26 passed in 1.61s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 5.774168
+      "seconds": 5.828551
     }
   ]
 }
