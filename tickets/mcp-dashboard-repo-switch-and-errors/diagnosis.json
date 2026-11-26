@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "5a8e4e83c00bc73189ea03d6bae720c46fac4708",
+  "stem": "mcp-dashboard-repo-switch-and-errors",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "retry",
+  "lessons": [
+    "Fix clutch/ui/app.js catch path near line 229: an Auto switch (explicitRepo = \"\") runs loading(), which sets snap = undefined, so `error.code !== \"invalid_repo\" || explicitRepo || snap` hides invalid_repo and the 'Loading active project...' notice stays up forever.",
+    "On a refresh failure, never leave the loading notice up. If the error is suppressed while the notice is still in loading state, call showError(error) or clearNotice(). Keep the boot-time invalid_repo suppression unchanged so a first boot with no active repo stays quiet.",
+    "Add an assertion to tests/mcp_app_dashboard_switch_errors.js: switch repoSelect to Auto, have clutch_app_snapshot fail with code invalid_repo, then assert .notice no longer shows the Loading text (it shows the error or is hidden).",
+    "Keep the rest of the branch: the switch, refresh, lazy stats and banner changes passed review, and the carried regression reported defect on the base and pass on the branch. Rerun ./dev.py test tests/integration/test_mcp_app_dashboard.py after the fix."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
