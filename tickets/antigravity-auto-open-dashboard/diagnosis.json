@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "5830c2f63911c4d32c904558a7d3c9816116ae4e",
+  "stem": "antigravity-auto-open-dashboard",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "reject",
+  "lessons": [
+    "The ticket cannot pass review as written. README.md line 128 lists the Antigravity plugin bundle files without `rules/AGENTS.md`, and README.md is not in `## Scope fence`, so the implementer was not allowed to fix it.",
+    "Amend the ticket: add README.md to `## Scope fence` and Scope in. Require that the line 128 file list, which ends `skills/clutch-*/SKILL.md`, also name `rules/AGENTS.md`, the file that opens the dashboard on the tickets tab after an interactive chat drafts a ticket.",
+    "Keep the rest of the diff. Review found that clutch/antigravity.py, root rules/AGENTS.md, clutch/docs/host-contract.md and the three test files met every acceptance criterion, and the Verification command passed all 26 tests.",
+    "Before re-running, check that no other document still lists the old 7-file plugin bundle, such as `docs/how-clutch-works.md` or `clutch/docs/host-*.md`. Fence any you find in the same amendment. README.md was missed because the ticket did not fence every document its change made stale."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
