@@ -1,0 +1,172 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "0526449d15f7b84b3ddd3c16ce3d2e54cd11285c",
+  "stem": "soft-hard-test-time-budget",
+  "passed": false,
+  "changed_files": [
+    "clutch/config.py",
+    "clutch/covgate.py",
+    "clutch/docs/host-contract.md",
+    "clutch/stages.py",
+    "clutch/testguard.py",
+    "clutch/testreport.py",
+    "config.yaml",
+    "docs/how-clutch-works.md",
+    "test-gate.toml",
+    "tests/integration/test_covgate.py",
+    "tests/integration/test_host_contract.py",
+    "tests/integration/test_host_mechanical.py",
+    "tests/integration/test_testguard.py",
+    "tests/integration/test_testreport.py",
+    "tests/unit/test_check_flake_declined_release.py",
+    "tests/unit/test_check_rerun_failed_only.py",
+    "tests/unit/test_check_time_budget.py",
+    "tests/unit/test_host_check_selection.py",
+    "tests/unit/test_stages_flake_coverage.py",
+    "tests/unit/test_testreport_reader.py"
+  ],
+  "inserted_lines": 256,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "fail",
+      "findings": [
+        {
+          "code": "unit",
+          "path": ".clutch/results/unit.json",
+          "line": null,
+          "message": "Missing or invalid results file: .clutch/results/unit.json",
+          "paved_road": "make the command write it via -p clutch.testreport --clutch-results .clutch/results/unit.json",
+          "kind": null,
+          "unit": null
+        }
+      ],
+      "autofix_applied": false
+    },
+    {
+      "code": "integration",
+      "verdict": "fail",
+      "findings": [
+        {
+          "code": "integration",
+          "path": ".clutch/results/integration.json",
+          "line": null,
+          "message": "Missing or invalid results file: .clutch/results/integration.json",
+          "paved_road": "make the command write it via -p clutch.testreport --clutch-results .clutch/results/integration.json",
+          "kind": null,
+          "unit": null
+        }
+      ],
+      "autofix_applied": false
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_check_time_budget.py",
+        "tests/unit/test_check_timing.py",
+        "tests/unit/test_testreport_reader.py",
+        "tests/unit/test_check_flake_declined_release.py",
+        "tests/unit/test_check_rerun_failed_only.py",
+        "tests/unit/test_host_check_selection.py",
+        "tests/unit/test_stages_flake_coverage.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_check_time_budget.py tests/unit/test_check_timing.py tests/unit/test_testreport_reader.py tests/unit/test_check_flake_declined_release.py tests/unit/test_check_rerun_failed_only.py tests/unit/test_host_check_selection.py tests/unit/test_stages_flake_coverage.py\nbringing up nodes...\nbringing up nodes...\n\n................................................................         [100%]\n64 passed in 1.59s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 6.0803
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_testreport.py",
+        "tests/integration/test_host_mechanical.py",
+        "tests/integration/test_host_contract.py",
+        "tests/integration/test_covgate.py",
+        "tests/integration/test_testguard.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_testreport.py tests/integration/test_host_mechanical.py tests/integration/test_host_contract.py tests/integration/test_covgate.py tests/integration/test_testguard.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 77%]\nsssssssssssssssssssss                                                    [100%]\n93 skipped in 1.52s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 5.925961
+    }
+  ]
+}
