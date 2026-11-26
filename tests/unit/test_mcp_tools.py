@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: 13fb8abf
-# hash: 71b6ce32e72d05bc4c82d9c8b35915d47f5a44a98bbe9dab963dc6c462a9029c
+# verified: 38fbe4ee
+# hash: f2b13589d80d2536ac29e3f58d52a0185258d8fca84e36db80ead6c293a781f9
 from types import SimpleNamespace
 
 import pytest
@@ -277,7 +277,7 @@ def test_context_suggest_shared(tmp_path):
 
 def test_invalid_wait_and_snapshot_limit(tmp_path, monkeypatch):
     cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=9)
-    checkout = SimpleNamespace(config=cfg, fs=SimpleNamespace(read_bytes=None, size=None))
+    checkout = SimpleNamespace(config=cfg, fs=SimpleNamespace(read_bytes=None, size=None), repo=tmp_path)
     server = mcp.ClutchMCPServer(last_repo_path=tmp_path / "last-repo", ui_state_path=tmp_path / "ui-state.json", default_cwd=tmp_path)
     monkeypatch.setattr(server, "checkout", lambda repo: (checkout, "ctx"))
     limits = []

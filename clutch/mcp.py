@@ -313,6 +313,8 @@ class ClutchMCPServer:
         self.ui_state_path = (
             ui_state_path if ui_state_path is not None else (Path(self.env["XDG_CONFIG_HOME"]) if self.env.get("XDG_CONFIG_HOME") else Path.home() / ".config") / "clutch" / "dashboard-state.json"
         )
+        self._snapshot_lock = threading.Lock()
+        self._snapshots = {}
         self.client_supports_roots = False
         self.roots: list[Path] = []
         self.clock = clock or (lambda: datetime.now(UTC))
@@ -463,7 +465,27 @@ class ClutchMCPServer:
             }
             return value, f"ClutchWork dashboard ready for {checkout.repo}."
         if name in {"clutch_snapshot", "clutch_app_snapshot"}:
-            value = observe.snapshot(ctx, merged_limit=None if args.all_merged else cfg.snapshot_merged_limit)
+            key = (str(checkout.repo), bool(args.all_merged))
+            with self._snapshot_lock:
+                flight = self._snapshots.get(key)
+                leader = flight is None
+                if leader:
+                    flight = {"event": threading.Event()}
+                    self._snapshots[key] = flight
+            if leader:
+                try:
+                    flight["value"] = observe.snapshot(ctx, merged_limit=None if args.all_merged else cfg.snapshot_merged_limit)
+                except BaseException as exc:
+                    flight["error"] = exc
+                finally:
+                    with self._snapshot_lock:
+                        del self._snapshots[key]
+                        flight["event"].set()
+            else:
+                flight["event"].wait()
+            if "error" in flight:
+                raise flight["error"]
+            value = flight["value"]
         elif name == "clutch_status":
             from clutch.__main__ import _status
             from clutch.status import render
