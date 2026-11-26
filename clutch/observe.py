@@ -11,7 +11,7 @@ from importlib.metadata import metadata
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Literal, get_args
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from clutch import ask
 from clutch.box import BOX_DIR
@@ -251,9 +251,9 @@ def drain_processes(ctx, rows: list[tuple[int, int, str]]) -> list[int]:
     return sorted(pids, key=lambda pid: started(ctx, pid))
 
 
-def _open_calls(evidence: Path, stem: str):
+def _open_calls(evidence: Path, stem: str, entries=None):
     records = []
-    for directory in (evidence / "calls").glob("*"):
+    for directory in entries if entries is not None else (evidence / "calls").glob("*"):
         if not unquote(directory.name).startswith(f"llm/{stem}/") or (directory / "end.json").exists():
             continue
         try:
@@ -271,9 +271,12 @@ def _session(record):
     return {"provider": record["provider"]["name"], "id": value} if value else None
 
 
-def step_session(evidence: Path, stem: str, surface: str, attempt: int, run_seq: int):
+def step_session(evidence: Path, stem: str, surface: str, attempt: int, run_seq: int, entries=None):
     records = []
-    for directory in (evidence / "calls").glob("*"):
+    prefix = quote(f"llm/{stem}/{run_seq}/{surface}/{attempt}/", safe="")
+    for directory in entries if entries is not None else (evidence / "calls").glob("*"):
+        if not directory.name.startswith(prefix):
+            continue
         try:
             record = json.loads((directory / "start.json").read_text())
             if (record.get("stem"), record.get("surface"), record.get("attempt"), record.get("run_seq")) == (stem, surface, attempt, run_seq):
@@ -880,10 +883,11 @@ def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
     rows = [{**base(stem, "blocked", "invalid: " + why, "invalid"), "goal": ""} for stem, why in sorted(invalid.items()) if to(stem) not in CLOSED and stem not in running]
     rows += [base(t.stem, "blocked", *why_blocked(t)) for t in reversed(blocked)]
     rows += [base(t.stem, "queued", *why_queued(t)) for t in reversed(queued)]
+    call_entries = list((state / "evidence" / "calls").glob("*"))
     for stem in running:
         step, began, _ = current_step(log, stem, last[stem]["ts"])
         row = base(stem, "running", f"running: {step}" + (f" for {ago(began)}" if began else ""), "running")
-        calls = [entry for entry in _open_calls(state / "evidence", stem) if _session(entry[2])]
+        calls = [entry for entry in _open_calls(state / "evidence", stem, call_entries) if _session(entry[2])]
         if calls:
             row["sessionId"] = _session(max(calls, key=lambda item: item[:2])[2])["id"]
         rows.append(row)
@@ -1003,7 +1007,7 @@ def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
         attempt = step.pop("attempt", None)
         run_seq = step.pop("run_seq", None)
         if step.get("stem") is not None and surface is not None and attempt is not None and run_seq is not None:
-            session = step_session(state / "evidence", step["stem"], surface, attempt, run_seq)
+            session = step_session(state / "evidence", step["stem"], surface, attempt, run_seq, call_entries)
             if session:
                 step["session"] = session
                 step["contextValue"] = "session"
