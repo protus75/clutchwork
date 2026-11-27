@@ -5,8 +5,8 @@
 # purpose: Unit tests that Check's host-results step releases a quarantined flaky test only on a passing observation after its report was declined or its fix ticket merged, journaling one flake_released signal
 # relates: [clutch/config.py, clutch/daemon.py, clutch/journal.py, clutch/stages.py, tests/git_fake.py, tests/unit/test_flake_declined_release.py]
 # owner: engine
-# verified: 97f3403f
-# hash: fdcac8a39ee45082ed180318f7592c17a0b34b78b728d201feceb5acd2d8b064
+# verified: 8cedb72b
+# hash: edb1d12fbd00d4f6cc272270380a88770afc5d81135371c287b399a92c3b6840
 
 import asyncio
 import json
@@ -49,7 +49,7 @@ def test_check_release(tmp_path, monkeypatch, resolution, merged, observation, r
 
     async def execute(argv, **kwargs):
         outcomes = {test: observation} if observation else {"tests/other.py::test_y": "passed"}
-        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 2, "tests": outcomes, "seconds": dict.fromkeys(outcomes, 0.1)}))
+        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": outcomes, "seconds": dict.fromkeys(outcomes, 0.1)}))
         return (1 if observation == "failed" else 0), "", ""
 
     ctx = NS(

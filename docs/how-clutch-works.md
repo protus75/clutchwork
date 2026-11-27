@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 7d8a073a
-hash: 975b2bfda44a3e39f6dc0ce09a5da9d2d2430f6c1cf7ede327917b14f33d3035
+verified: 8cedb72b
+hash: 30bab7200475939e1c90d6a2291c7ea39720c5470ac083353624c1cb92a07acc
 -->
 # How ClutchWork works
 
@@ -908,10 +908,10 @@ The block carries only process rules that hold for every host; codebase rules be
 - `engine serve`, `engine drain` and `engine run` refuse to start when a committed routed conduct block is stale; `host doctor` reports this as a `core` row.
 - `host doctor` checks a host's setup without changing anything and warns when evidence exceeds `evidence.warn_gb`.
 - The `clutch.testreport` pytest plugin accepts `--clutch-results PATH` and writes JSON with
-  `schema_version: 2`, a `tests` map from pytest node IDs to `passed`, `failed`, or `skipped`,
-  and a matching `seconds` map of finite nonnegative floats. The reader accepts schemas 2 and 3 and refuses schema 1.
+  `schema_version: 3`, a `tests` map from pytest node IDs to `passed`, `failed`, or `skipped`,
+  a matching `seconds` map, and session wall-clock `elapsed` in finite nonnegative seconds. The reader accepts only schema 3.
 - The `clutch.testguard` unit-run pytest plugin blocks process and network IO during test phases
-  and enforces the `test-gate.toml` unit time budget (60 seconds by default).
+  throughout setup, call, and teardown.
 - A host provides `config.yaml`, its conduct files, and its tickets. `clutch/docs/host-contract.md` is
   the full host-facing contract; Python hosts can use its `## Python host test setup`.
 - A clutch defect found in a host is named to the user in chat, never filed to the host Suggestion Box. Critical bugs and qualifying process gaps go upstream as a link `clutch box issue` prints for a person to review and submit; see [Reporting a clutch problem upstream](../clutch/docs/host-running.md#reporting-a-clutch-problem-upstream).

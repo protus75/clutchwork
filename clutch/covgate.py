@@ -21,7 +21,6 @@ class Gate:
     repository: float
     packages: dict[str, float]
     files: dict[str, float]
-    budget_seconds: float
     repository_explicit: bool
 
 
@@ -39,9 +38,9 @@ def parse_gate(text: str) -> Gate:
                 raise GateInvalid(f"{key}.{name}" if key else name, "unknown key")
         return value
 
-    def number(value, key, *, budget=False):
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or (value <= 0 if budget else not 0 <= value <= 100):
-            raise GateInvalid(key, "expected a positive number" if budget else "expected a number from 0 to 100")
+    def number(value, key):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 100:
+            raise GateInvalid(key, "expected a number from 0 to 100")
         return value
 
     def paths(value, key):
@@ -58,18 +57,16 @@ def parse_gate(text: str) -> Gate:
             result[path] = number(threshold, dotted)
         return result
 
-    table(data, "", {"coverage", "unit"})
+    table(data, "", {"coverage"})
     coverage = table(data.get("coverage", {}), "coverage", {"default", "repository", "packages", "files"})
     if "default" not in coverage:
         raise GateInvalid("coverage.default", "required")
     default = number(coverage["default"], "coverage.default")
-    unit = table(data.get("unit", {}), "unit", {"budget_seconds"})
     return Gate(
         default,
         number(coverage.get("repository", default), "coverage.repository"),
         paths(coverage.get("packages", {}), "coverage.packages"),
         paths(coverage.get("files", {}), "coverage.files"),
-        number(unit.get("budget_seconds", 60), "unit.budget_seconds", budget=True),
         "repository" in coverage,
     )
 

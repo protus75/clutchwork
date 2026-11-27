@@ -4,8 +4,8 @@
 # purpose: test host check selection
 # relates: [clutch/daemon.py, clutch/gates.py, clutch/mergequeue.py, clutch/stages.py]
 # owner: engine
-# verified: 0a308920
-# hash: df63927fcfbe7450ec900da7f2e980d0b0e451ed276322e4e773ca2df864bbc5
+# verified: 8cedb72b
+# hash: fee59cf5ad80e189907308aa3fbc7dfb5275d7cdf9832807509f12d976be4827
 import asyncio
 import json
 from datetime import datetime
@@ -73,7 +73,7 @@ def test_queue_selection_and_invalid_designation(monkeypatch):
 @pytest.mark.parametrize("rc", [0, 1])
 def test_invalid_coverage(tmp_path, monkeypatch, rc):
     async def execute(argv, **kwargs):
-        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 2, "tests": {"a": "passed"}, "seconds": {"a": 1.0}}))
+        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": {"a": "passed"}, "seconds": {"a": 1.0}}))
         return rc, "output", ""
 
     monkeypatch.setattr(daemon, "storm_producer", lambda **kw: None)
@@ -87,7 +87,7 @@ def test_invalid_coverage(tmp_path, monkeypatch, rc):
         exec_=NS(run=execute),
         driver=NS(clock=lambda: datetime(2020, 1, 1), spool=NS(write=lambda *args: None), redactor=NS(scrub=lambda value: value), journal=NS(read=lambda: [])),
     )
-    entry = NS(results="results.json", coverage="coverage.json", argv=["test"], code="tests", slow_test_seconds=1.0, slow_test_limit=1)
+    entry = NS(results="results.json", coverage="coverage.json", argv=["test"], code="tests", slow_test_seconds=1.0, slow_test_limit=1, soft_budget_seconds=None, hard_budget_seconds=None)
     report = asyncio.run(stages._check_host_results(ctx, NS(stem="ticket", stuck_minutes=1), entry, 2, 1, []))
     assert report.verdict == "fail"
     findings = [f for f in report.findings if "Missing or invalid coverage report" in f.message]

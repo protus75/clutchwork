@@ -62,6 +62,3 @@ repository = 15
 "clutch/triage.py" = 10
 "clutch/watchdog.py" = 50  # Unit coverage: 52.36%
 "clutch/watcher.py" = 18
-
-[unit]
-budget_seconds = 60

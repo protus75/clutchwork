@@ -138,6 +138,8 @@ class MechanicalCheck(StrictModel):
     results: str | None = None
     coverage: str | None = None
     flake_coverage_argv: Argv | None = None
+    soft_budget_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = None
+    hard_budget_seconds: Annotated[float, Field(gt=0, allow_inf_nan=False)] | None = None
     slow_test_seconds: Annotated[float, Field(gt=0)] = 1.0
     slow_test_limit: Count = 100
 
@@ -557,9 +559,11 @@ def _check_references(path: Path, cfg: Config) -> None:
     if len(retro.spikes.kinds) != len(set(retro.spikes.kinds)):
         raise ConfigError(path, "retro.spikes.kinds", "duplicate spike kinds; list each kind once")
     for i, entry in enumerate(cfg.review.mechanical):
-        for field in ("slow_test_seconds", "slow_test_limit"):
+        for field in ("slow_test_seconds", "slow_test_limit", "soft_budget_seconds", "hard_budget_seconds"):
             if field in entry.model_fields_set and entry.results is None:
                 raise ConfigError(path, f"review.mechanical.{i}.{field}", f"{field} requires results on the same entry; declare results")
+        if entry.soft_budget_seconds is not None and entry.hard_budget_seconds is not None and entry.hard_budget_seconds < entry.soft_budget_seconds:
+            raise ConfigError(path, f"review.mechanical.{i}.hard_budget_seconds", "hard budget must be at least the soft budget")
         if entry.coverage is not None and entry.results is None:
             raise ConfigError(path, f"review.mechanical.{i}.coverage", "coverage requires results on the same entry; declare results")
     kinds = {p.name: p.kind for p in cfg.providers}

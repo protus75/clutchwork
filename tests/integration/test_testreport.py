@@ -4,8 +4,8 @@
 # purpose: Tests the clutch.testreport pytest plugin's schema-2 results file (per-test outcomes and seconds, under xdist too) and the validation of results files by read_results.
 # relates: [clutch/testreport.py]
 # owner: clutch/testreport.py
-# verified: d32c32ad
-# hash: 3b09586330a94826c9c001a5a1c0cdb83eb53d869a0ba10c7383a84b3ca44428
+# verified: 8cedb72b
+# hash: f032addc1c10d3e11c1620b11df5188ff63ab53d2a22414e909127f06706b6b6
 import json
 import os
 from pathlib import Path
@@ -54,7 +54,7 @@ def test_reports_all_phases_and_nodeids(inner_tests, workers):
     result = inner_tests.runpytest_subprocess("-p", "clutch.testreport", "--clutch-results", "r.json", "-n", workers)
     assert result.ret == 1
     data = json.loads((inner_tests.path / "r.json").read_text())
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
     assert data["tests"] == {
         "test_a.py::TestC::test_m": "passed",
         "test_a.py::test_fail": "failed",
@@ -79,8 +79,8 @@ def test_worker_does_not_write(tmp_path):
     assert not path.exists()
 
 
-def test_read_schema_2():
-    data = {"schema_version": 2, "tests": {"test_a": "failed"}, "seconds": {"test_a": 1.5}}
+def test_read_schema_3():
+    data = {"schema_version": 3, "elapsed": 2.0, "tests": {"test_a": "failed"}, "seconds": {"test_a": 1.5}}
     assert read_results(json.dumps(data)).tests == {"test_a": "failed"}
     assert read_results(json.dumps(data)).seconds == {"test_a": 1.5}
 

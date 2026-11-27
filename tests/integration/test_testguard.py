@@ -5,8 +5,8 @@
 # purpose: Runs the clutch.testguard pytest plugin in pytester sessions, including under xdist, to check that it blocks process and socket I/O in unit tests and enforces the unit-suite time budget.
 # relates: [clutch/testguard.py, test-gate.toml]
 # owner: clutch/testguard.py
-# verified: d32c32ad
-# hash: 3c4922e4e27b14aaed3eba061eda593db6fe5c70a3ed85caa4fbf23c4252031c
+# verified: 8cedb72b
+# hash: 697ce68e5bbd422c6fc52ac24c6be4f386682daa1b350b6b67d656836a2e1ef4
 
 import os
 import socket
@@ -101,63 +101,7 @@ def test_guards_are_phase_scoped(pytester):
     assert (subprocess.Popen._execute_child, os.system, socket.socket.connect, socket.getaddrinfo) == originals
 
 
-def fake_clock(pytester, elapsed, budget=None):
-    if budget is not None:
-        pytester.makefile(".toml", **{"test-gate": f"[coverage]\ndefault = 80\n[unit]\nbudget_seconds = {budget}\n"})
-    os.environ["TESTGUARD_ELAPSED"] = str(elapsed)
-    pytester.makeconftest("""
-        import os
-        import clutch.testguard
-        values = iter([100, 100 + int(os.environ["TESTGUARD_ELAPSED"])])
-        clutch.testguard.clock = lambda: next(values)
-    """)
-
-
-def test_budget_and_slowest(pytester):
-    fake_clock(pytester, 6, 5)
-    pytester.makepyfile("""
-        import pytest
-        def test_slowest(): pass
-        def test_slower(): pass
-        @pytest.mark.parametrize("n", range(10))
-        def test_fast(n): pass
-    """)
-    pytester.makepyfile(
-        slow_durations="""
-        import pytest
-        @pytest.hookimpl(wrapper=True)
-        def pytest_runtest_makereport(item, call):
-            report = yield
-            if report.when == "call":
-                report.duration = {"test_slowest": 2.0, "test_slower": 1.0}.get(item.name, 0.0)
-            return report
-    """
-    )
-    pytester.syspathinsert()
-    result = run(pytester, "-p", "slow_durations")
-    assert result.ret == pytest.ExitCode.TESTS_FAILED
-    lines = result.stdout.str().split("Unit suite took", 1)[1].split("Speed the listed", 1)[0]
-    assert lines.index("test_slowest") < lines.index("test_slower")
-    assert len([line for line in lines.splitlines() if "::test_" in line]) == 10
-    fake_clock(pytester, 4, 5)
-    assert run(pytester, "-p", "slow_durations").ret == pytest.ExitCode.OK
-
-
-def test_xdist_budget(pytester):
-    fake_clock(pytester, 6, 5)
-    pytester.makepyfile("def test_worker(): pass")
-    result = run(pytester, "-n", "2")
-    assert result.ret == pytest.ExitCode.TESTS_FAILED
-    assert "::test_worker" in result.stdout.str().split("Unit suite took", 1)[1]
-
-
-def test_default_and_invalid_budget(pytester):
+def test_ignores_gate_file(pytester):
+    pytester.makefile(".toml", **{"test-gate": "invalid toml ["})
     pytester.makepyfile("def test_pass(): pass")
-    fake_clock(pytester, 59)
     assert run(pytester).ret == pytest.ExitCode.OK
-    fake_clock(pytester, 61)
-    assert run(pytester).ret == pytest.ExitCode.TESTS_FAILED
-    fake_clock(pytester, 6, 0)
-    result = run(pytester)
-    assert result.ret == pytest.ExitCode.USAGE_ERROR
-    assert "unit.budget_seconds" in result.stderr.str()

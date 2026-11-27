@@ -47,6 +47,8 @@ review:
       trigger: always
       severity: hard
       results: .clutch/results/unit.json
+      soft_budget_seconds: 60
+      hard_budget_seconds: 120
       coverage: coverage.json
       flake_coverage_argv: [uv, run, python, -m, pytest, --cov=clutch, --cov-branch, --cov-report=json:coverage.json, -n, "0"]
     - code: integration

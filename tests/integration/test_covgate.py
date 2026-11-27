@@ -4,8 +4,8 @@
 # purpose: Integration tests for the coverage gate: threshold precedence, weighted aggregates, branch coverage, unrounded comparison, invalid gate keys, stale-report refusal, and the clutch coverage gate CLI
 # relates: [clutch/__main__.py, clutch/covgate.py]
 # owner: engine
-# verified: d32c32ad
-# hash: fa6e260a1af7c9e9bcc894109bf246bc5805ce5a165a4df03f4a0f5a9145e824
+# verified: 8cedb72b
+# hash: 47c623a5b4f182d606db046049e504fc50f6e04eb4e98b7f6ec5d6905e5c04f2
 import json
 import os
 import sys
@@ -76,9 +76,9 @@ def test_absent_branches_and_empty_totals():
         ("[coverage]\ndefault=90\nminimum=90", "coverage.minimum"),
         ("[coverage]\nrepository=90", "coverage.default"),
         ("[coverage]\ndefault=101", "coverage.default"),
-        ("[coverage]\ndefault=90\n[unit]\nbudget_seconds=0", "unit.budget_seconds"),
+        ("[coverage]\ndefault=90\n[unit]\nbudget_seconds=0", "unit"),
         ("[coverage]\ndefault=true", "coverage.default"),
-        ("[coverage]\ndefault=90\n[unit]\nextra=1", "unit.extra"),
+        ("[coverage]\ndefault=90\n[unit]\nextra=1", "unit"),
     ],
 )
 def test_invalid_gate_names_key(text, key):
@@ -91,8 +91,7 @@ def test_invalid_gate_names_key(text, key):
 
 def test_budget_default_and_explicit():
     # Distinguish the default from an ignored explicit budget.
-    assert parse_gate("[coverage]\ndefault=90").budget_seconds == 60
-    assert parse_gate("[coverage]\ndefault=90\n[unit]\nbudget_seconds=17").budget_seconds == 17
+    assert parse_gate("[coverage]\ndefault=90").default == 90
 
 
 def test_run_gate_evaluates_fresh_report(tmp_path):

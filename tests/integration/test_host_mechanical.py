@@ -5,8 +5,8 @@
 # purpose: Tests host mechanical checks through production Check and inline merge: triggers, severity, base-red, autofix commits, results-based flake detection and quarantine, coverage and timing
 # relates: [clutch/box.py, clutch/config.py, clutch/daemon.py, clutch/flake.py, clutch/journal.py, clutch/merge.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 92889fdb
-# hash: 29f4f1497d2c1869af81f3442784b6e6e9ed8804a014fc2a05d732ec23c6d2e8
+# verified: 8cedb72b
+# hash: 4360d8ed39dc8d8a7e1e1034a7b1790c7d51050a333cd5a6800b558ba93eba03
 
 import asyncio
 
@@ -331,7 +331,7 @@ def results_script(ctx, monkeypatch, runs):
         calls.append(kw["cwd"])
         rc, outcomes = runs.pop(0)
         if outcomes is not None:
-            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 2, "tests": outcomes, "seconds": {key: 0.0 for key in outcomes}}))
+            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": outcomes, "seconds": {key: 0.0 for key in outcomes}}))
         return rc, "", ""
 
     monkeypatch.setattr(ctx.exec_, "run", execute)
@@ -464,7 +464,7 @@ def test_coverage_changed_lines(ctx, monkeypatch, deletion, covered, expected):
                 (kw["cwd"] / "coverage.json").write_text(json.dumps({"files": {"pkg/m.py": {"executed_lines": [covered]}}}))
                 return 0, "", ""
             outcomes = {test: "failed" if len(calls) == 1 else "passed"}
-            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 2, "tests": outcomes, "seconds": {test: 0.0}}))
+            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": outcomes, "seconds": {test: 0.0}}))
             return (1 if len(calls) == 1 else 0), "", ""
 
         monkeypatch.setattr(ctx.exec_, "run", execute)
@@ -501,7 +501,7 @@ def test_coverage_fail_closed(ctx, monkeypatch, case):
                     (kw["cwd"] / "coverage.json").write_text(json.dumps({"files": {"x": {}}}))
                 return 0, "", ""
             flaky = case not in {"green", "green_invalid"}
-            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 2, "tests": {test: "failed" if flaky and len(calls) == 1 else "passed"}, "seconds": {test: 0.0}}))
+            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": {test: "failed" if flaky and len(calls) == 1 else "passed"}, "seconds": {test: 0.0}}))
             if case == "green":
                 (kw["cwd"] / "coverage.json").write_text(json.dumps({"meta": {"format": 3}, "files": {}}))
             return (1 if flaky and len(calls) == 1 else 0), "", ""
@@ -547,7 +547,7 @@ def timing_run(ctx, monkeypatch, durations, outcomes, **options):
         async def execute(argv, **kw):
             if argv[0] != "host":
                 return await original(argv, **kw)
-            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 2, "tests": outcomes, "seconds": durations}))
+            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": outcomes, "seconds": durations}))
             return 0, "", ""
 
         monkeypatch.setattr(ctx.exec_, "run", execute)
@@ -601,7 +601,7 @@ def test_coverage_recorded_for_changed_files(ctx, monkeypatch, valid):
         async def execute(argv, **kw):
             if argv[0] != "host":
                 return await original(argv, **kw)
-            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 2, "tests": {"a": "passed"}, "seconds": {"a": 2.0}}))
+            (kw["cwd"] / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": {"a": "passed"}, "seconds": {"a": 2.0}}))
 
             def entry(covered):
                 return {"summary": {"covered_lines": covered, "num_statements": 4}, "missing_lines": []}

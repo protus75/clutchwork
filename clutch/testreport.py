@@ -2,6 +2,7 @@
 
 import json
 import math
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,8 +17,11 @@ class ResultsInvalid(ValueError):
 class Results:
     tests: dict[str, str]
     seconds: dict[str, float]
+    elapsed: float
 
 
+clock = time.monotonic
+_start = 0.0
 _results: dict[str, str] = {}
 _seconds: dict[str, float] = {}
 
@@ -38,8 +42,15 @@ def pytest_collection_modifyitems(config, items):
 
 
 def pytest_configure(config):
+    global _start
+    _start = clock()
     _results.clear()
     _seconds.clear()
+
+
+def pytest_sessionstart(session):
+    global _start
+    _start = clock()
 
 
 def pytest_runtest_logreport(report):
@@ -58,7 +69,7 @@ def pytest_sessionfinish(session, exitstatus):
     config = session.config
     path = config.getoption("--clutch-results")
     if path is not None and not hasattr(config, "workerinput"):
-        data = {"schema_version": 2, "tests": _results, "seconds": _seconds}
+        data = {"schema_version": 3, "tests": _results, "seconds": _seconds, "elapsed": max(0.0, float(clock() - _start))}
         LocalFileSystem().write(Path(path), json.dumps(data, sort_keys=True).encode("utf-8"))
 
 
@@ -70,14 +81,11 @@ def read_results(text: str) -> Results:
     if not isinstance(data, dict):
         raise ResultsInvalid("results must be an object")
     version = data.get("schema_version")
-    if type(version) is not int or version not in {2, 3}:
-        raise ResultsInvalid("schema_version must be integer 2 or 3")
-    expected = {"schema_version", "tests", "seconds"}
-    if version == 3:
-        expected.add("elapsed")
-    if set(data) != expected:
+    if type(version) is not int or version != 3:
+        raise ResultsInvalid("schema_version must be integer 3")
+    if set(data) != {"schema_version", "tests", "seconds", "elapsed"}:
         raise ResultsInvalid("unexpected results keys")
-    if version == 3 and (type(data["elapsed"]) is not float or not math.isfinite(data["elapsed"]) or data["elapsed"] < 0):
+    if type(data["elapsed"]) is not float or not math.isfinite(data["elapsed"]) or data["elapsed"] < 0:
         raise ResultsInvalid("elapsed must be a finite nonnegative float")
     tests = data["tests"]
     if not isinstance(tests, dict):
@@ -92,7 +100,7 @@ def read_results(text: str) -> Results:
             raise ResultsInvalid("test node ID must be a nonblank string")
         if not isinstance(outcome, str) or outcome not in {"passed", "failed", "skipped"}:
             raise ResultsInvalid(f"invalid outcome for {nodeid!r}: {outcome!r}")
-    return Results(tests, seconds)
+    return Results(tests, seconds, data["elapsed"])
 
 
 def slow_tests(seconds: dict[str, float], floor: float, limit: int) -> dict[str, float]:

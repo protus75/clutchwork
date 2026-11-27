@@ -4,8 +4,8 @@
 # purpose: Tests that Check reruns only the failed host tests with --clutch-select, marks tests that pass on rerun as flaky and releases quarantined ones, fails if the rerun exits nonzero, and reruns the full command when coverage is configured.
 # relates: [clutch/config.py, clutch/daemon.py, clutch/journal.py, clutch/stages.py]
 # owner: engine
-# verified: 1dff4d00
-# hash: eab11ceba558df7e1d11ad66a8e9503d43a69e9c60775275715da2df7c98a629
+# verified: 8cedb72b
+# hash: 3bf90e2e5966d80e416b9e429e957a543ac15c7b1ec3677dc002b9612d067608
 import asyncio
 import json
 from datetime import datetime
@@ -36,7 +36,7 @@ def run_check(tmp_path, monkeypatch, runs, *, coverage=None, quarantine=False, f
         if "--clutch-select" in argv:
             selections.append(json.loads((tmp_path / "results.select.json").read_text()))
         rc, outcomes = runs.pop(0)
-        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 2, "tests": outcomes, "seconds": dict.fromkeys(outcomes, 0.0)}))
+        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": outcomes, "seconds": dict.fromkeys(outcomes, 0.0)}))
         return rc, "", ""
 
     events = [NS(type=EventType.STATE_TRANSITION, ticket="fix", body={"to": "merged"})]

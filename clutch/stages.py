@@ -1325,6 +1325,7 @@ async def _check_host_results(ctx, ticket, entry, n, attempt, changed_files):
     def recorded(report):
         return report.model_copy(update={"timing": timing, "coverage": coverage})
 
+    first_elapsed = first.elapsed
     first = first.tests
     last = first
     if result.rc != 0 and "failed" in first.values():
@@ -1388,6 +1389,22 @@ async def _check_host_results(ctx, ticket, entry, n, attempt, changed_files):
         kind, fix = release_identity(message)
         if fix and (kind == "declined" or any(event.type == EventType.STATE_TRANSITION and event.ticket == fix and event.body.get("to") == "merged" for event in events)):
             flake.release(box_id=identity.box_id, evidence=GreenRerunEvidence(identity.test_id, fix, ctx.driver.clock(), "pass", True, True, True))
+    slow = ", ".join(f"{test}: {seconds:.2f}s" for test, seconds in list(timing.slow.items())[:5]) or "none recorded"
+    if entry.hard_budget_seconds is not None and first_elapsed > entry.hard_budget_seconds:
+        finding = Finding(
+            code=entry.code,
+            message=f"Test run took {first_elapsed:.2f}s, exceeding hard budget {entry.hard_budget_seconds:.2f}s; slowest tests: {slow}",
+            paved_road="speed up the slow tests by faking IO and time or trimming test work",
+        )
+        report = _report(entry.code, [*report.findings, finding])
+    elif report.verdict == "pass" and entry.soft_budget_seconds is not None and first_elapsed > entry.soft_budget_seconds:
+        box.enqueue(
+            message_class="suggestion",
+            origin=f"check/{entry.code}",
+            reason=f"{entry.code} exceeded soft time budget",
+            occurrence_id=arrival_id("test-time-budget", ticket.stem, attempt, entry.code, n),
+            summary=f"Test run took {first_elapsed:.2f}s; soft budget {entry.soft_budget_seconds}s, hard budget {entry.hard_budget_seconds}s; slowest tests: {slow}",
+        )
     return recorded(report)
 
 

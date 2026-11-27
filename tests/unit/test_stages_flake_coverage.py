@@ -4,8 +4,8 @@
 # purpose: Checks how flaky tests are matched to edited lines through coverage, the config check that flake_coverage_argv needs coverage, and how host-results checks run the flake coverage command.
 # relates: [clutch/config.py, clutch/daemon.py, clutch/stages.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: 6032c1f6664282159da9ab8b0dba103a52dcda2c0341c450dcf28e9ab163906e
+# verified: 8cedb72b
+# hash: 4b2cde6bda8a6c574f270efb7ad75e8c851c71494a642cb1307037c200b22fb0
 import asyncio
 import json
 from datetime import datetime
@@ -46,7 +46,7 @@ def test_check_flake_coverage(tmp_path, monkeypatch, case):
             (tmp_path / "coverage.json").write_text(json.dumps({"files": {"pkg/m.py": data}}))
             return 1, "", ""
         outcome = "failed" if len(calls) == 1 else "passed"
-        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 2, "tests": {test: outcome}, "seconds": {test: 0.0}}))
+        (tmp_path / "results.json").write_text(json.dumps({"schema_version": 3, "elapsed": 2.0, "tests": {test: outcome}, "seconds": {test: 0.0}}))
         return (1 if outcome == "failed" else 0), "", ""
 
     async def diff(*args):

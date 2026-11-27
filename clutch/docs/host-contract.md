@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: 7d8a073a
-hash: c76541a0c95f417cedf3828231fc1541ed0ef59729647802604c43fe86d228c2
+verified: 8cedb72b
+hash: 7ddadb7e6e6b9d64ef1409af63a17a86766b00512b238accdbf77d80a79a79bc
 -->
 # Host contract
 
@@ -92,6 +92,8 @@ review:
       trigger: always
       severity: hard
       results: .clutch/results/unit.json
+      soft_budget_seconds: 60
+      hard_budget_seconds: 120
       coverage: coverage.json
       flake_coverage_argv: [uv, run, python, -m, pytest, --cov=<package>, --cov-branch, --cov-report=json:coverage.json, -n, "0"]
     - code: integration
@@ -116,8 +118,6 @@ default = 90
 # [coverage.files]
 # "src/example/core.py" = 100
 
-[unit]
-budget_seconds = 60
 ```
 
 Add dev dependencies `clutchwork`, `pytest`, `pytest-cov`, `pytest-xdist`, and `ruff`.
@@ -243,7 +243,7 @@ AutofixCommand:
   defaults: {}
 MechanicalCheck:
   required: [code, argv, trigger, severity]
-  defaults: {results: unset, coverage: unset, flake_coverage_argv: unset, slow_test_seconds: 1.0, slow_test_limit: 100}
+  defaults: {results: unset, coverage: unset, flake_coverage_argv: unset, soft_budget_seconds: unset, hard_budget_seconds: unset, slow_test_seconds: 1.0, slow_test_limit: 100}
 Merge:
   required: []
   defaults: {safety_checks: [], strategies: []}
@@ -417,7 +417,7 @@ invalid designations fail before commands. Integration selects only always/hard
 entries.
 
 An entry may set `results` to a worktree-relative file written with `-p clutch.testreport
---clutch-results <path>`. The plugin writes schema 2, with a matching `seconds` map of finite nonnegative floats; the reader accepts schemas 2 and 3 and refuses schema 1. Check records first-run command time, outcome counts and slow tests using `slow_test_seconds` (default 1.0) and `slow_test_limit` (default 100), plus repository and changed-file percentages when coverage is readable. Check removes it before each run and reads fresh results. A failed
+--clutch-results <path>`. The plugin writes schema 3 with a matching `seconds` map and pytest session wall-clock `elapsed`, all finite nonnegative floats; the reader accepts only schema 3. Optional positive finite `soft_budget_seconds` and `hard_budget_seconds` require `results`, and the hard budget must be at least the soft budget. Passing checks over the soft budget file a deduplicated suggestion; checks over the hard budget fail with slow tests and a repair road. Check records first-run command time, outcome counts and slow tests using `slow_test_seconds` (default 1.0) and `slow_test_limit` (default 100), plus repository and changed-file percentages when coverage is readable. Check removes it before each run and reads fresh results. A failed
 command with failed tests runs once more; failed-then-passed tests in changed files block as
 flaky, while unedited flakes enter quarantine unless its cap is full. Failed tests block unless
 quarantined and unedited. A passing quarantined test is released after its report resolves to a

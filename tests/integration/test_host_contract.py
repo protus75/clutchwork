@@ -5,8 +5,8 @@
 # purpose: Executable host contract: checks that the YAML blocks and prose in host-contract.md match the config schema, migration, managed core, seam signatures, report fields and lockfile behavior
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/covgate.py, clutch/gates.py, clutch/hostfiles.py, clutch/llm.py, clutch/lockfile.py]
 # owner: engine
-# verified: d32c32ad
-# hash: 918c19ed040af933b5b8b0ae58d04493e9ded1093fda32cab44a3311889c9954
+# verified: 8cedb72b
+# hash: 8f4d9cb26e4b3de0801f9b0b37abb903d7acf0fe7a88ad09178d8f8b9df3976a
 
 import asyncio
 import copy
@@ -107,8 +107,8 @@ def test_python_host_setup_loads(tmp_path):
     matches = re.findall(r"^```toml test-gate\n(.*?)^```$", DOC, re.M | re.S)
     assert len(matches) == 1
     gate = covgate.parse_gate(matches[0])
-    assert gate.default == 90 and gate.budget_seconds == 60
-    assert tomllib.loads(matches[0])["unit"]["budget_seconds"] == 60
+    assert gate.default == 90
+    assert "unit" not in tomllib.loads(matches[0])
 
 
 def test_host_contract_schema_coverage(tmp_path):
