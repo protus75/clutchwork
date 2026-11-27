@@ -6,7 +6,7 @@ kind: feature
 ---
 
 ## Depends on
-- none
+- results-schema-3-reader
 
 ## Context
 - clutch/config.py::MechanicalCheck
@@ -79,7 +79,7 @@ Scope in:
 - `config.yaml`: set `soft_budget_seconds: 60` and `hard_budget_seconds: 120` on the `unit` entry under `review.mechanical`.
 - Docs: update `clutch/docs/host-contract.md` (`## Python host test setup`, `config-fields` `MechanicalCheck` defaults, `test-gate` example, and `## Checks and injectable seams`) and `docs/how-clutch-works.md` (`## 12. Host projects` bullets for `clutch.testreport` and `clutch.testguard`).
 - Existing forced tests (no other in-repo file pins `testreport` schema 2, `[unit].budget_seconds`, or `clutch.testguard.clock`/`_budget` except the out-of-scope historical reproducer `tests/regress_testguard_slowest_load.py`): update schema 2 fixtures to schema 3 with `elapsed` in `tests/integration/test_testreport.py`, `tests/integration/test_host_mechanical.py`, `tests/unit/test_testreport_reader.py`, `tests/unit/test_check_timing.py`, `tests/unit/test_check_flake_declined_release.py`, `tests/unit/test_check_rerun_failed_only.py`, `tests/unit/test_host_check_selection.py` (also adding `soft_budget_seconds=None, hard_budget_seconds=None` on its `NS`), and `tests/unit/test_stages_flake_coverage.py`; update `tests/integration/test_host_contract.py`, `tests/integration/test_covgate.py`, and `tests/integration/test_testguard.py` for the removed `[unit].budget_seconds` and timer.
-- New unit tests in `tests/unit/test_check_time_budget.py` covering config validation, `testreport` `elapsed` / schema 3, `_check_host_results` soft/hard/fail/dedup behavior, and `covgate` `[unit]` refusal.
+- Every file under `tests/integration/` that this ticket names is skipped whole by `pytestmark = pytest.mark.disk_io_skip`, so those edits keep the files consistent but prove nothing; the acceptance criteria are proven only by unit tests. New unit tests in `tests/unit/test_check_time_budget.py` (using `tmp_path` and fakes, no real process) covering config validation, `testreport` `elapsed` / schema 3, `_check_host_results` soft/hard/fail/dedup behavior, and `covgate` `[unit]` refusal.
 
 Scope out:
 - `./dev.py` (stays stdlib-only; does not read `config.yaml` or enforce time budgets locally).
@@ -112,15 +112,15 @@ Scope out:
 
 ## Acceptance criteria
 1. `MechanicalCheck` accepts optional positive finite `soft_budget_seconds` and `hard_budget_seconds`, rejects either without `results`, and rejects `hard_budget_seconds < soft_budget_seconds` (not silently accepting inverted or unlinked budgets), verified by `./dev.py test tests/unit/test_check_time_budget.py tests/unit/test_check_timing.py`.
-2. `clutch.testreport` writes `schema_version: 3` with session wall-clock `elapsed` from `clock`, and `read_results` accepts schema 3 while refusing schema 2 and invalid/missing/negative/non-finite `elapsed` (not defaulting `elapsed` to `0.0`), verified by `./dev.py test tests/unit/test_check_time_budget.py tests/unit/test_testreport_reader.py tests/integration/test_testreport.py`.
-3. In `_check_host_results` (after rerun/flake classification, comparing `first.elapsed`), a passing run with `elapsed <= soft_budget_seconds` passes with no Suggestion Box entry; a passing run with `soft_budget_seconds < elapsed <= hard_budget_seconds` passes and enqueues a `suggestion` box entry naming elapsed time, bounds, and slow tests, and a second passing run with a distinct `occurrence_id` (different `ticket.stem` or `attempt`) and the same `reason` collapses into that single box message rather than creating a second message; a failing run in `(soft, hard]` does not enqueue a soft-budget suggestion; a passing run with `elapsed > hard_budget_seconds` fails Check with a paved-road finding and no soft-budget suggestion; and a failing run with `elapsed > hard_budget_seconds` preserves its test-failure findings alongside the appended hard-budget finding with no soft-budget suggestion, verified by `./dev.py test tests/unit/test_check_time_budget.py tests/integration/test_host_mechanical.py`.
-4. `test-gate.toml` has no `[unit]` table, `clutch.covgate.parse_gate` refuses `[unit]` as an unknown key (not ignoring it), and `clutch.testguard` blocks process and network IO without enforcing any time budget, verified by `./dev.py test tests/unit/test_check_time_budget.py tests/integration/test_covgate.py tests/integration/test_testguard.py`.
-5. `config.yaml` declares `soft_budget_seconds: 60` and `hard_budget_seconds: 120` on `review.mechanical` entry `unit`, and `clutch/docs/host-contract.md` and `docs/how-clutch-works.md` match the updated schema and plugin contracts, verified by `./dev.py test tests/integration/test_host_contract.py` and `./dev.py test`.
+2. `clutch.testreport` writes `schema_version: 3` with session wall-clock `elapsed` from `clock`, and `read_results` accepts schema 3 while refusing schema 2 and invalid/missing/negative/non-finite `elapsed` (not defaulting `elapsed` to `0.0`), verified by `./dev.py test tests/unit/test_check_time_budget.py tests/unit/test_testreport_reader.py`.
+3. In `_check_host_results` (after rerun/flake classification, comparing `first.elapsed`), a passing run with `elapsed <= soft_budget_seconds` passes with no Suggestion Box entry; a passing run with `soft_budget_seconds < elapsed <= hard_budget_seconds` passes and enqueues a `suggestion` box entry naming elapsed time, bounds, and slow tests, and a second passing run with a distinct `occurrence_id` (different `ticket.stem` or `attempt`) and the same `reason` collapses into that single box message rather than creating a second message; a failing run in `(soft, hard]` does not enqueue a soft-budget suggestion; a passing run with `elapsed > hard_budget_seconds` fails Check with a paved-road finding and no soft-budget suggestion; and a failing run with `elapsed > hard_budget_seconds` preserves its test-failure findings alongside the appended hard-budget finding with no soft-budget suggestion, verified by `./dev.py test tests/unit/test_check_time_budget.py`.
+4. `test-gate.toml` has no `[unit]` table, `clutch.covgate.parse_gate` refuses `[unit]` as an unknown key (not ignoring it), and `clutch.testguard` blocks process and network IO without enforcing any time budget, verified by `./dev.py test tests/unit/test_check_time_budget.py`.
+5. `config.yaml` declares `soft_budget_seconds: 60` and `hard_budget_seconds: 120` on `review.mechanical` entry `unit`, and `clutch/docs/host-contract.md` and `docs/how-clutch-works.md` match the updated schema and plugin contracts, verified by `./dev.py test`.
 
 ## Verification
 ```
 ./dev.py test tests/unit/test_check_time_budget.py tests/unit/test_check_timing.py tests/unit/test_testreport_reader.py tests/unit/test_check_flake_declined_release.py tests/unit/test_check_rerun_failed_only.py tests/unit/test_host_check_selection.py tests/unit/test_stages_flake_coverage.py
-./dev.py test tests/integration/test_testreport.py tests/integration/test_host_mechanical.py tests/integration/test_host_contract.py tests/integration/test_covgate.py tests/integration/test_testguard.py
+./dev.py test
 ```
 
 ## Definition of rejected
