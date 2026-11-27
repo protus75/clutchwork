@@ -33,8 +33,8 @@ Check reads a candidate's `results` file with the running engine's `read_results
 
 ## Scope in / Scope out
 - In: `clutch/testreport.py` `read_results` accepts schema 2 or schema 3 as in the boundary contract. The `Results` dataclass and the writer (`pytest_sessionfinish`) are unchanged.
-- In: `tests/unit/test_testreport_reader.py`: a valid schema-3 document returns the same `Results` as its schema-2 equivalent; schema 3 without `elapsed`, with negative, `NaN`, `inf`, bool or int `elapsed`, and schema 3 with an extra key are refused; `schema_version` 4 stays refused. The existing `schema_version: 3` entry in the invalid cases moves to the valid case.
-- In: `tests/integration/test_testreport.py`: only edit a test that pins schema 3 as invalid, if any; the writer test stays on schema 2.
+- In: `tests/unit/test_testreport_reader.py`: a valid schema-3 document returns the same `Results` as its schema-2 equivalent; schema 3 without `elapsed`, with negative, `NaN`, `inf`, bool or int `elapsed`, and schema 3 with an extra key are refused; `schema_version` 4 stays refused. The existing `schema_version: 3` entry (no `elapsed`) stays in the invalid cases as the missing-`elapsed` case; the valid schema-3 document is a new one with `"elapsed": 0.5`.
+- In: `tests/integration/test_testreport.py`: no edit is forced; its schema-3 entry has no `elapsed` and stays invalid, and the writer test stays on schema 2.
 - In: `docs/how-clutch-works.md` section 12 and `clutch/docs/host-contract.md` `## Python host test setup`: say the reader accepts schema 2 and 3 and the plugin still writes schema 2.
 - Out: the writer, the `Results` shape, `clutch/stages.py`, and every time-budget behavior (all `soft-hard-test-time-budget`).
 
