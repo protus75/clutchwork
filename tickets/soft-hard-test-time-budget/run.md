@@ -1,18 +1,18 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-The unit verification passed 64 tests; the integration verification exited successfully but skipped all 93 tests under the repository’s disk-I/O policy.
+The full suite passed with 2,505 unit tests and 325 integration tests; 3,290 integration tests were skipped by the repository’s I/O policy. Focused unit tests and mutation checks cover the new budget behavior.
 
 ## Dead ends
 
-The prior Check failure is caused by version skew: main’s results reader accepts only schema 2, while the candidate plugin writes schema 3.
+none
 
 ## Second problems filed
 
-none
+- box-001187-a437586f: The historical entry in docs/roadmap.md still says testguard loads the test-gate.toml time budget; that file is outside the scope fence.
 
 ## Resolved engine/model
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Ticket budget: 25 minutes expected, 50 minutes stuck; elapsed time was not measured.
+The ticket estimated 25 minutes; elapsed time was not measured.
 
