@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "0526449d15f7b84b3ddd3c16ce3d2e54cd11285c",
+  "produced_at_sha": "e353520f61c64ee5232c41760397f5fb5cbee7eb",
   "stem": "soft-hard-test-time-budget",
-  "passed": false,
+  "passed": true,
   "changed_files": [
     "clutch/config.py",
     "clutch/covgate.py",
@@ -26,7 +26,7 @@
     "tests/unit/test_stages_flake_coverage.py",
     "tests/unit/test_testreport_reader.py"
   ],
-  "inserted_lines": 256,
+  "inserted_lines": 230,
   "bypassed": [],
   "reports": [
     {
@@ -91,35 +91,56 @@
     },
     {
       "code": "unit",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "unit",
-          "path": ".clutch/results/unit.json",
-          "line": null,
-          "message": "Missing or invalid results file: .clutch/results/unit.json",
-          "paved_road": "make the command write it via -p clutch.testreport --clutch-results .clutch/results/unit.json",
-          "kind": null,
-          "unit": null
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 21.416358,
+        "passed": 2505,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.3218043501256034,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.6008085869252682,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.5467880700016394,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.5222919599618763,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.332051825011149,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.2576382560655475,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.201774780987762,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.0403728280216455,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.0338375720893964,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.0108123619575053
         }
-      ],
-      "autofix_applied": false
+      },
+      "coverage": {
+        "percent": 79.15379987968718,
+        "files": {
+          "clutch/config.py": 79.05982905982906,
+          "clutch/covgate.py": 68.42105263157895,
+          "clutch/stages.py": 70.90395480225989,
+          "clutch/testguard.py": 50.0,
+          "clutch/testreport.py": 66.99029126213593
+        }
+      }
     },
     {
       "code": "integration",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "integration",
-          "path": ".clutch/results/integration.json",
-          "line": null,
-          "message": "Missing or invalid results file: .clutch/results/integration.json",
-          "paved_road": "make the command write it via -p clutch.testreport --clutch-results .clutch/results/integration.json",
-          "kind": null,
-          "unit": null
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 8.105645,
+        "passed": 325,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.4706465158378705,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3062379478942603,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.2652496369555593,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0378014978487045,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0056635070359334
         }
-      ],
-      "autofix_applied": false
+      }
     },
     {
       "code": "lint",
@@ -149,24 +170,19 @@
         "tests/unit/test_stages_flake_coverage.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_check_time_budget.py tests/unit/test_check_timing.py tests/unit/test_testreport_reader.py tests/unit/test_check_flake_declined_release.py tests/unit/test_check_rerun_failed_only.py tests/unit/test_host_check_selection.py tests/unit/test_stages_flake_coverage.py\nbringing up nodes...\nbringing up nodes...\n\n................................................................         [100%]\n64 passed in 1.59s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_check_time_budget.py tests/unit/test_check_timing.py tests/unit/test_testreport_reader.py tests/unit/test_check_flake_declined_release.py tests/unit/test_check_rerun_failed_only.py tests/unit/test_host_check_selection.py tests/unit/test_stages_flake_coverage.py\nbringing up nodes...\nbringing up nodes...\n\n.......................................................................  [100%]\n71 passed in 2.21s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 6.0803
+      "seconds": 7.312953
     },
     {
       "argv": [
         "./dev.py",
-        "test",
-        "tests/integration/test_testreport.py",
-        "tests/integration/test_host_mechanical.py",
-        "tests/integration/test_host_contract.py",
-        "tests/integration/test_covgate.py",
-        "tests/integration/test_testguard.py"
+        "test"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_testreport.py tests/integration/test_host_mechanical.py tests/integration/test_host_contract.py tests/integration/test_covgate.py tests/integration/test_testguard.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 77%]\nsssssssssssssssssssss                                                    [100%]\n93 skipped in 1.52s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "tail": "]\nsssssssssssssssss.sssssssssssssssss..sssssss.sssssssss.sssssss.sssssssss [ 63%]\nsssssssssssssssssss.s.sssss..ss.ssssss.ssss.sss.s.sssss.ssssssssss.sssss [ 65%]\n.ssssssssss.sssssssssssssssssssssssssss.s..ssssss.s.ssssssss..ssssssssss [ 67%]\ns...sssssssssssssssssss.sssssssss.ssssssss.sssssssssssssss.s.sss.sssssss [ 69%]\nssssssssssssssssssssssssssssssssssssss.ss.sssssssssssssssssss.ssssssssss [ 71%]\nsssssssssssssssssssssss.ssssssssssssssssssssss.sss.ss.ssss.ssss.ssss.ss. [ 73%]\ns.sss.ss..sss.ss.s.s.s..sssss.s..ssss.ssss.ssss.ss.ss.sss.sss.sssssssss. [ 75%]\ns.s.sssssssssssssssssssssssssssssssssssssssss.ss.sssssssssssssssssssssss [ 77%]\nssssssssssssssssss.sssssssssssssssssssssssssssssssssssssssssssssssssssss [ 79%]\n.ssssssss.sssssssss.sssssssssss.s..ssssss.sssss.ssssssssssssssssssssssss [ 81%]\nss.sssssssssssssssssssssssssssssssssssssssssssss.sssssssssssssssssss.sss [ 83%]\nsssssssssssssssssssssss.ssssssssssssssssssssssssssssssssss.ssssssssss.ss [ 85%]\nssssssssssssssssssssssssssss.sssssssssssssssssssssssssssssssssssssssssss [ 87%]\nssssssssssssssssssssssssssssssssssssssssssssssss.ssssssssssssssssss..... [ 89%]\n......ss.s.sssss.ss..s.ss.s.sss.ssssss.ssssss.ss....ss...ss.sssssss.ssss [ 91%]\nssssssssssssssssssssssssssssss.sss...ssssssssss.s.ss.s.sss....s.s..sssss [ 93%]\nsssssssss..sssssssssssssssssss...sssssssssssssssssss.ss.ssssssssssssssss [ 95%]\nsssssss.ssssssssssssssssss.sssssssssssssss....ss.sssssssssssssssssssssss [ 97%]\ns..........ssssssss.........sssssssssssssssssssssssssssssssss........sss [ 99%]\nsssssssssssssss                                                          [100%]\n325 passed, 3290 skipped in 7.23s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 5.925961
+      "seconds": 24.637305
     }
   ]
 }
