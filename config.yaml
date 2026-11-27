@@ -56,6 +56,8 @@ review:
       trigger: always
       severity: hard
       results: .clutch/results/integration.json
+      soft_budget_seconds: 60
+      hard_budget_seconds: 120
     - {code: lint, argv: [uv, run, ruff, check, .], trigger: always, severity: hard}
     - {code: format, argv: [uv, run, ruff, format, --check, .], trigger: always, severity: hard}
   coverage_map:

@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 8cedb72b
-hash: 30bab7200475939e1c90d6a2291c7ea39720c5470ac083353624c1cb92a07acc
+verified: 65e7da15
+hash: 4a501f0fa5664421b7e2fe3d26303215ca2146c8fb948175b8424bfcb7f25b23
 -->
 # How ClutchWork works
 
@@ -375,6 +375,11 @@ clears it before each run and reruns a failing command with failed tests once. E
 block; unedited flakes are quarantined unless the cap is full. Quarantined unedited failures
 do not block. Check releases a passing quarantined test when its resolved fix has merged or its report was declined; declined releases use `declined:<box_id>` as the fix identity and need no merge.
 Missing or invalid results after a successful run or rerun fail the entry. Check records command wall time, outcome counts and slow tests from the first run, bounded by `slow_test_seconds` (default 1.0) and `slow_test_limit` (default 100). Readable coverage records the repository percentage and percentages for changed files. With a declared coverage.py JSON report, Check runs `flake_coverage_argv` for each flake whose test file is unchanged, and counts it as edited when executed lines include a changed line or a line adjacent to a pure deletion. Missing configuration or an invalid report fails classification.
+
+For this checkout, both the unit and integration entries have a 60-second soft budget and a
+120-second hard budget. Check uses the first pytest session's elapsed time: a passing run over
+the soft budget through the hard budget produces a deduplicated Suggestion Box entry, while a
+run over the hard budget fails the check and identifies the slowest recorded tests.
 
 
 ## 6. When a run fails
