@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.6.2 - 2026-11-27
+- integration-suite-time-budget: Apply the same suite-level timing policy to the integration Check entry as the unit entry.
+- soft-hard-test-time-budget: Replace the single hard `[unit] budget_seconds` timer in `test-gate.toml` / `clutch.testguard` with per-check `soft_budget_seconds` and `hard_budget_seconds` in `config.yaml` (`review.mechanical[]`), timed on the pytest invocation itself via `clutch.testreport` (`elapsed`).
+- results-schema-3-reader: Check reads a candidate's `results` file with the running engine's `read_results`, which is main's code, not the candidate's.
+- antigravity-auto-open-dashboard: Ship a plugin rule file (`rules/AGENTS.md`) in the ClutchWork Antigravity plugin bundle so that after an interactive Antigravity chat drafts and lints a new ticket, the agent automatically calls `clutch_open_dashboard` for that repository on the `tickets` tab.
+- meta-rule-kind: Add `"rule"` (for AI rule files such as `CLAUDE.md`, `AGENTS.md`, and nested rule files) to the closed `clutch:meta` kind vocabulary, and enforce that a document cannot mix AI rules (`kind: rule`) and Spec/Contract (`kind: spec`) annotations against its configured `meta.paths` kind.
+- core-chat-open-threads-rule: The `Own open threads` / `Still open:` rule under `## Chat session conduct` in `CORE_TEMPLATE` (`clutch/hostfiles.py`) tells interactive chat sessions to end each reply with a `Still open:` list, but does not require numbering items, writing in plain English instead of CS/AI jargon or terse prose, or evaluating options when an open item is a question.
+- mcp-dashboard-bulk-triage-button: Add a manual **Bulk Triage** button to the Antigravity MCP dashboard top toolbar (`.top-bar`) when the engine is running and pending Suggestion Box messages exist, so the operator can trigger bulk triage directly from the top bar without expanding and scrolling to the bottom of the collapsible **Suggestion Box** section.
+- mcp-dashboard-manual-retro: Add a manual **Run Retro** button to the Antigravity MCP dashboard top toolbar when the engine is running, so the operator can trigger a forced retro directly from the plugin without dropping to the CLI or asking an agent to call `clutch_engine_retro`.
+- verdict-decisions-readable-display: Make `verdictDecisions` rows in the Tickets view readable and stop stale stemless engine control decisions (such as `kill`) from lingering forever.
+- mcp-snapshot-single-flight: Prevent concurrent duplicate `observe.snapshot` calls from piling up in `ClutchMCPServer` (`serve_stdio`'s `ThreadPoolExecutor`) when a slow snapshot triggers client timeouts or overlapping dashboard polls.
+- mcp-dashboard-repo-switch-and-errors: Fix three operator-blocking UX defects in the Antigravity ClutchWork MCP dashboard (`tickets/mcp-dashboard-repo-switch-and-errors/evidence/dashboard-ux-evidence.txt`):
+- snapshot-step-session-perf: Restore `observe.snapshot` latency after `extension-step-copy-session-id` reintroduced an $O(\text{steps} \times \text{calls})$ full-directory disk scan in `step_session`.
+- mcp-auto-switch-active-project: Make the ClutchWork MCP server and dashboard automatically follow the user's active Antigravity workspace when switching projects, without manual repository switching.
+- antigravity-cli-provider: Replace the shipped `gemini` CLI provider in place with the Antigravity CLI (`agy`) provider named `antigravity` across adapters, config validation, evidence normalization, training export, CLI verbs, extension snapshot fields, documentation, fixtures, and tests.
+- mcp-server-contract-and-concurrency: Restore `clutch/mcp.py` and `clutch/antigravity.py` to the `docs/antigravity-plan.md` (§3, §6) contract and eliminate five coupled defects observed in `tickets/mcp-server-contract-and-concurrency/evidence/plan-drift.txt`:
+- mcp-dashboard-help-and-repo-picker: Make the MCP App dashboard's Help & Lifecycle section readable, give operators a 1-click repository picker in the top bar, and bound default `.section-body` heights with selection-free resizer dragging.
+- mcp-dashboard-settings-and-layout: Give the MCP App dashboard (`clutch/ui/app.js`) layout persistence, periodic polling, plain-English agent action labels, Suggestion Box parity (`Bulk Triage` and `Ask Agent: discuss`), outcome-colored Recent Steps rows, and an inline Settings section for both UI preferences and repo `config.yaml` retro/parallel settings.
+- mcp-dashboard-ux-parity: Fix seven owner-reported UX parity bugs in the Antigravity MCP App dashboard so it matches the VS Code extension without manual setup, stale workspace state, hover noise, or broken visual hierarchy:
+- ui-bundle-worktree-node-modules: Fix `dev.build_ui_bundle` so it resolves `node_modules/.bin/esbuild` (and sets `NODE_PATH`) from the main git checkout when invoked inside a linked git worktree (such as `.clutch/state/worktrees/<stem>`) that does not have its own `node_modules/`.
+- mcp-dashboard-vscode-parity: Bring the Antigravity MCP App dashboard (`clutch/ui/app.js` and `clutch/ui/dashboard.css`) to full UI/UX parity with `vscode-clutchwork` while strictly preserving ClutchWork's thin-wrapper boundary (JavaScript renders snapshot and stats-tree fields, maps closed snapshot values to CSS variables or inline SVG icons via lookup tables, holds only UI state, and invokes MCP tools without deriving rows, sorting, filtering, parsing text, or inventing policy).
+- antigravity-subagent-model-sync: Roadmap row 234 (`antigravity-subagent-model-sync`).
+- boundary-outcome-measured: Roadmap row 233 replaces merged row 208 (`boundary-contract-outcome-compare`), whose `docs/boundary-contract-plan.md#Outcome comparison` marked every quantity "Not measurable" because the ticket worktree had no state directory and `clutch view stats` could not split journal history before vs after a cutoff or separate duplicate-owner review findings.
+- antigravity-plan-status-070: Roadmap row 232 (`antigravity-plan-status-070`).
+- release-audit-070: Roadmap row 231 (`release-audit-070`).
+- mcp-dashboard-in-wheel: `clutch mcp serve` serves the MCP App dashboard resource `ui://clutch/dashboard.html` from `clutch/ui/dashboard.html` inside the installed `clutchwork` package (`clutch/mcp.py::DEFAULT_DASHBOARD_HTML`).
+- plugin-version-on-bump: `docs/antigravity-plan.md` Target design section 6 and `tests/integration/test_antigravity_bundle.py` require the committed portable Antigravity plugin bundle (`plugin.json`, `mcp_config.json`, `assets/logo.png`, and `skills/clutch-*/SKILL.md`) to match `clutch/antigravity.py::portable_bundle_files(version_str=..., logo_bytes=...)` at the `pyproject.toml` version.
+- readme-antigravity-install-guide: `README.md` serves as both the PyPI/GitHub overview and the plugin help shown in Antigravity's Plugins Manager.
+- engine-text-verbs-prune-logo-png: `antigravity-plugin-logo` replaced `clutch/assets/logo.svg` with the binary PNG `clutch/assets/logo.png`.
+- antigravity-plugin-logo: `host-antigravity-plugin` and `antigravity-plugin-bundle` ship the 24x24 monochrome `vscode-clutchwork/media/icon.svg` wireframe as `clutch/assets/logo.svg` and `assets/logo.svg`.
+- mcp-index-query: Roadmap row 227 (`mcp-index-query`, `docs/antigravity-plan.md` §3, Open decision #5; `docs/roadmap.md` §6, decision 26).
+- antigravity-plugin-bundle: Roadmap row 226 (`antigravity-plugin-bundle`, `docs/antigravity-plan.md` §6, Ticket breakdown row 9, Open decision 4).
+- host-antigravity-plugin: Roadmap row 225 (`host-antigravity-plugin`, `docs/antigravity-plan.md` §6, Risks #3 and #5, Open decisions #3).
+- mcp-dashboard-surfaces: Roadmap row 223 (`mcp-app-dashboard`, `docs/antigravity-plan.md` §4, Risks #2), part 3 of 3.
+- mcp-dashboard-resource: Roadmap row 223 (`mcp-app-dashboard`, `docs/antigravity-plan.md` §4, Risks #2), part 1 of 3.
+- mcp-dashboard-bundle: Roadmap row 223 (`mcp-app-dashboard`, `docs/antigravity-plan.md` §4, Open decisions #1), part 2 of 3.
+- index-load-extension-before-install: `_Creator.load` in `clutch/index.py` runs `INSTALL <kind>` unconditionally before `LOAD <kind>`.
+- index-fts-duplicate-selector: `clutch/index.py::_extract` emits `(path, f"{path}#{title}", ...)` for every Markdown heading without disambiguating repeated headings in the same file (for example, `AGENTS.md#Engine conduct` and `docs/gemini-graphics-refactor-plan.md#Target design` each appear twice in `.clutch/state/index.duckdb`).
+- index-query-verb: `clutch context suggest <stem>` only queries `<state_dir>/index.duckdb` for an existing ticket draft, so operators and chat agents exploring the repository have no read-only command to search indexed file metadata (`purpose`, `relates`, `owner`, `kind`) and chunks (`path#Heading`, `path::Name`) by topic.
+- meta-retrieval-conduct-rule: Any host that configures `meta.paths` gets `clutch:meta` headers (`purpose`, `relates`, `owner`, `verified`, `hash`) on its tracked docs, guides, specs, tests, and fixtures, plus `clutch context suggest <stem>` and `clutch meta check`, yet `CORE_TEMPLATE` in `clutch/hostfiles.py` gives agents no guidance on using them or leaving header maintenance to Check.
+- ask-specs-mcp-supervision: Roadmap row 224 (`ask-specs-mcp-supervision`, `docs/antigravity-plan.md` §5, plus 2026-11-25 owner decisions on Antigravity subagent models and Suggestion Box triage cadence).
+- mcp-control-and-tickets: Roadmap row 221 (`mcp-control-and-tickets`, `docs/antigravity-plan.md` §3, Risks #1).
+- mcp-read-server: Roadmap row 220 (`mcp-read-server`, `docs/antigravity-plan.md` §3, Risks #2 and #5, Open decisions #2).
+- roadmap-align-pypi-versions-r2: Replaces the rejected `roadmap-align-pypi-versions` and `roadmap-release-slot-shift`.
+- ticket-lint-refuses-meta-verbs: `clutch ticket lint` accepts a `## Verification` command or an acceptance criterion that runs one of the meta check, refresh or fill verbs.
+- engine-serve-detach: Roadmap row 219 (`engine-serve-detach`, `docs/antigravity-plan.md` §2).
+- ui-shared-renderers: `vscode-clutchwork/media/{graph,view,detail,box}.js` and `view.css` currently couple directly to `acquireVsCodeApi()` and `--vscode-*` CSS variables, preventing the upcoming Antigravity MCP App dashboard (`mcp-app-dashboard`) from reusing the same DOM/SVG renderers without duplicating JS logic.
+- events-once-cursor: Roadmap row 218 (`events-once-cursor`, `docs/antigravity-plan.md` §1).
+
 ## 0.6.1 - 2026-11-24
 - plan-prompts-session-handoff: `clutch prompt plan-ticket-drain` and `clutch prompt plan-ticket-serve` run one supervising session for as long as the plan takes.
 - events-attention-filter: `clutch view events` prints a `gate - <release> failed -- clutch roadmap status` line every time the journal records a `roadmap_gate` signal, even when the release's last recorded result was the same.
