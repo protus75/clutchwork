@@ -1,0 +1,162 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "7c541cb1a96be0e1093e0d95375ec34ad1565b3c",
+  "stem": "results-schema-3-reader",
+  "passed": true,
+  "changed_files": [
+    "clutch/docs/host-contract.md",
+    "clutch/testreport.py",
+    "docs/how-clutch-works.md",
+    "tests/unit/test_testreport_reader.py"
+  ],
+  "inserted_lines": 23,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 26.165477,
+        "passed": 2487,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.1314326890278608,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.5346341480035335,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.3255010739667341,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.153047428932041,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.1248580389656126,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.0880560278892517,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.0615514600649476,
+          "tests/unit/test_evidence_rusage_record.py::test_missing_report_remains_null": 1.0447446489706635,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0010028168326244
+        }
+      },
+      "coverage": {
+        "percent": 78.982167902224,
+        "files": {
+          "clutch/testreport.py": 70.58823529411765
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 8.533613,
+        "passed": 325,
+        "failed": 0,
+        "skipped": 3292,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.6205214770743623,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.55646787409205,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.5033520461292937,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.2352416679495946,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.004338107071817
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_testreport_reader.py",
+        "tests/integration/test_testreport.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_testreport_reader.py tests/integration/test_testreport.py\nbringing up nodes...\nbringing up nodes...\n\ns.sss......s..s.s..ss..s.s.s..ss..s..sss.s..                             [100%]\n25 passed, 19 skipped in 1.39s\n",
+      "base_red": false,
+      "seconds": 6.6565
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test"
+      ],
+      "rc": 0,
+      "tail": "sssssssssssssssssssssss.ss.sssssssssss [ 53%]\nsssssssssssssssssssss..sssss.sssss..ssssssssssssssssssssssssssssssssssss [ 55%]\nsssssssssssss.ssssssssssss.sssssssssssssssssssssssss.sssssssssssssssssss [ 57%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss.s.sssss [ 59%]\nsssssssssssssssss.sssssssssssssss.ssssssss.sssssssssssssssss...ssss.ssss [ 61%]\nssssssssssss.ssss.ssss.sss.s.ssssssssssssssssssssssssssss....sssssssssss [ 63%]\nsssssssssssssssssssssss.ssssssssssssssssssssssssssssssssssssssssssssssss [ 65%]\nsssssssssss..s..sssssssssssss.ssssssssssssss.sssssssss.sssssss.sss.sssss [ 67%]\ns.sssssss.sssss.ssssssssssssssss.sssssssssss.s.sssssssssssssssssssssssss [ 69%]\nsssss.ss.ssssssssss..ssss.sssssssssssssssssss.sssssss.ssssssssssssssssss [ 71%]\nsss.ssssssssssssss.sssssssssssssssssssssss..ssss.ssssssssssssss.ssss.sss [ 73%]\nsssss.s.sssssssssssssss.ss..sssssssssss..sssssss.ss...sssss..s.ssssss..s [ 75%]\ns.ssssss.ssssssss.sssss..sssssssss.sssssssss.ssssssss.ssssss.ss.ssss..ss [ 77%]\ns.ssssssssssssssssssssssssssssss.ss.ssssssssssssssssssssssssssssssssssss [ 79%]\nssssss.sssssssssssssssssssss.s.ssssssssssssssssssss.ssssssssssssssssssss [ 81%]\nsssssss.ssssssssssssssssssssssssss.sssssssssssssssssss.ssssss.ss.ssss.ss [ 83%]\nsssssssss..ssss.ssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 85%]\nssssssssss.sssssssssss.sssssssssssssssssssssssssssssssssssssssssssssssss [ 87%]\nssss.sssssssssssssssssssssssssssssss.ssssssssssssssssssssssssssssss.ssss [ 89%]\nsssssssssssssss.ssssssssssssssssssssssssssssssss....s.ss..sssss.ss.ss.ss [ 91%]\nsss.sss.s.ss.sss.ssssssssss.sssss.ssssss...sssssssssssssss..ssssssssss.s [ 93%]\n.sssss.sssssss.ss.ssss.s.sssss...s..ssss...ss..ss.s...ssssssssssssssss.s [ 95%]\nsssssssss.....sss.sssss...ssss.ssssssssssssssssssssssssssssssssss.ssss.. [ 97%]\nsssssssss.............ssssssss.....sssssssssssss.............ssssssss... [ 99%]\nsssssssssssssssss                                                        [100%]\n325 passed, 3292 skipped in 8.22s\n",
+      "base_red": false,
+      "seconds": 27.7067
+    }
+  ]
+}
