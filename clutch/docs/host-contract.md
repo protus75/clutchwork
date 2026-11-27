@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: 033e0d64
-hash: 946cf0b1a313abdec0a87ad39179c1597de54e3170e07af260acac14e2875fe7
+verified: 7d8a073a
+hash: c76541a0c95f417cedf3828231fc1541ed0ef59729647802604c43fe86d228c2
 -->
 # Host contract
 
@@ -417,7 +417,7 @@ invalid designations fail before commands. Integration selects only always/hard
 entries.
 
 An entry may set `results` to a worktree-relative file written with `-p clutch.testreport
---clutch-results <path>`. The plugin writes schema 2, with a matching `seconds` map of finite nonnegative floats; the reader refuses schema 1. Check records first-run command time, outcome counts and slow tests using `slow_test_seconds` (default 1.0) and `slow_test_limit` (default 100), plus repository and changed-file percentages when coverage is readable. Check removes it before each run and reads fresh results. A failed
+--clutch-results <path>`. The plugin writes schema 2, with a matching `seconds` map of finite nonnegative floats; the reader accepts schemas 2 and 3 and refuses schema 1. Check records first-run command time, outcome counts and slow tests using `slow_test_seconds` (default 1.0) and `slow_test_limit` (default 100), plus repository and changed-file percentages when coverage is readable. Check removes it before each run and reads fresh results. A failed
 command with failed tests runs once more; failed-then-passed tests in changed files block as
 flaky, while unedited flakes enter quarantine unless its cap is full. Failed tests block unless
 quarantined and unedited. A passing quarantined test is released after its report resolves to a

@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: c07897c9
-hash: c7028db0ea509f75e1d8885c1338e58adf5125b61795fd3a12c9697d9329d46c
+verified: 7d8a073a
+hash: 975b2bfda44a3e39f6dc0ce09a5da9d2d2430f6c1cf7ede327917b14f33d3035
 -->
 # How ClutchWork works
 
@@ -909,7 +909,7 @@ The block carries only process rules that hold for every host; codebase rules be
 - `host doctor` checks a host's setup without changing anything and warns when evidence exceeds `evidence.warn_gb`.
 - The `clutch.testreport` pytest plugin accepts `--clutch-results PATH` and writes JSON with
   `schema_version: 2`, a `tests` map from pytest node IDs to `passed`, `failed`, or `skipped`,
-  and a matching `seconds` map of finite nonnegative floats. The reader accepts only schema 2 and refuses schema 1.
+  and a matching `seconds` map of finite nonnegative floats. The reader accepts schemas 2 and 3 and refuses schema 1.
 - The `clutch.testguard` unit-run pytest plugin blocks process and network IO during test phases
   and enforces the `test-gate.toml` unit time budget (60 seconds by default).
 - A host provides `config.yaml`, its conduct files, and its tickets. `clutch/docs/host-contract.md` is

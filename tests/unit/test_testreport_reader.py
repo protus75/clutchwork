@@ -4,8 +4,8 @@
 # purpose: test testreport reader
 # relates: [clutch/testreport.py]
 # owner: clutch/testreport.py
-# verified: 9a610809
-# hash: 1f21ad4bfbe043a7c92bb415a1e00998512e2360837ca9a6e2bc7263b6a92e54
+# verified: 7d8a073a
+# hash: 500f0d4c97b624f413e9f820cc4962a841d4e2e456a45160c05b5e0fe864209d
 import json
 
 import pytest
@@ -20,6 +20,12 @@ def test_valid_results():
     assert result.seconds == data["seconds"]
 
 
+def test_schema_3_returns_same_results_as_schema_2():
+    data = {"schema_version": 2, "tests": {"test_a": "failed"}, "seconds": {"test_a": 1.5}}
+    schema_3 = {**data, "schema_version": 3, "elapsed": 0.5}
+    assert read_results(json.dumps(schema_3)) == read_results(json.dumps(data))
+
+
 @pytest.mark.parametrize(
     "data",
     [
@@ -28,6 +34,9 @@ def test_valid_results():
         {"schema_version": 2, "tests": {"test_a": "passed"}, "seconds": []},
         *[{"schema_version": 2, "tests": {"test_a": "passed"}, "seconds": {"test_a": value}} for value in (-1.0, float("nan"), float("inf"), True, 1)],
         {"schema_version": 3, "tests": {"test_a": "passed"}, "seconds": {"test_a": 1.0}},
+        *[{"schema_version": 3, "tests": {"test_a": "passed"}, "seconds": {"test_a": 1.0}, "elapsed": value} for value in (-1.0, float("nan"), float("inf"), True, 1)],
+        {"schema_version": 3, "tests": {"test_a": "passed"}, "seconds": {"test_a": 1.0}, "elapsed": 0.5, "extra": 1},
+        {"schema_version": 4, "tests": {"test_a": "passed"}, "seconds": {"test_a": 1.0}, "elapsed": 0.5},
         {"schema_version": 1, "tests": {"test_a": "passed"}, "seconds": {"test_a": 1.0}},
         {"schema_version": 1, "tests": {"test_a": "passed"}},
         {"schema_version": 1, "tests": []},

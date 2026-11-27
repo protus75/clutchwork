@@ -70,11 +70,15 @@ def read_results(text: str) -> Results:
     if not isinstance(data, dict):
         raise ResultsInvalid("results must be an object")
     version = data.get("schema_version")
-    if type(version) is not int or version != 2:
-        raise ResultsInvalid("schema_version must be integer 2")
+    if type(version) is not int or version not in {2, 3}:
+        raise ResultsInvalid("schema_version must be integer 2 or 3")
     expected = {"schema_version", "tests", "seconds"}
+    if version == 3:
+        expected.add("elapsed")
     if set(data) != expected:
         raise ResultsInvalid("unexpected results keys")
+    if version == 3 and (type(data["elapsed"]) is not float or not math.isfinite(data["elapsed"]) or data["elapsed"] < 0):
+        raise ResultsInvalid("elapsed must be a finite nonnegative float")
     tests = data["tests"]
     if not isinstance(tests, dict):
         raise ResultsInvalid("tests must be an object")
