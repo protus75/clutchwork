@@ -643,7 +643,7 @@ MENU = {
     "clutchConfirm": MenuEntry("ticket", confirm_admission, ("facts", "stem", "draft", "interrupted"), command="clutch.ticket.confirm"),
     "clutchReject": MenuEntry("ticket", reject_admission, ("facts", "stem", "draft", "interrupted"), command="clutch.ticket.reject"),
     "clutchCopySession": MenuEntry("ticket", lambda session: Admission("admit" if session else "noop"), ("session",), extension_only=True, command="clutch.ticket.copySession"),
-    "clutchCopyStem": MenuEntry("ticket", lambda section: Admission("admit" if section == "merged" else "noop"), ("section",), extension_only=True, command="clutch.ticket.copyStem"),
+    "clutchCopyStem": MenuEntry("ticket", lambda section: Admission("admit"), ("section",), extension_only=True, command="clutch.ticket.copyStem"),
     "clutchAskDiagnose": MenuEntry("ticket", lambda section: Admission("admit" if section != "merged" else "noop"), ("section",), extension_only=True, command="clutch.ticket.askDiagnose"),
     "clutchAskDrafts": MenuEntry("ticket", lambda row_draft: Admission("admit" if row_draft else "noop"), ("row_draft",), extension_only=True, command="clutch.ticket.askDrafts"),
     "clutchAskReview": MenuEntry("ticket", lambda section: Admission("admit" if section in ("queued", "blocked") else "noop"), ("section",), extension_only=True, command="clutch.ticket.askReview"),

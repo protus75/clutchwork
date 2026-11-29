@@ -146,6 +146,12 @@ export async function createDashboardApp(options = {}) {
       const { row } = ticketEntries.get(node); select("ticket", row.stem); showMenu(e);
       const groups = [[], [], [], []];
       groups[0].push(() => menuItem(menu, "Open ticket.md", () => openFile(row.path)));
+      if (row.menu.clutchCopyStem === "on") groups[0].push(() => menuItem(menu, "Copy Stem", async () => {
+        try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(row.stem); return; } } catch (_) { /* Try the fallback. */ }
+        const textarea = el("textarea"); textarea.value = row.stem; document.body.append(textarea);
+        try { textarea.select(); if (!document.execCommand("copy")) throw new Error("Could not copy ticket stem."); }
+        finally { textarea.remove(); }
+      }));
       if (row.menu.clutchRunsBefore === "on") groups[1].push(() => { const sub = el("div", undefined, "submenu"); sub.hidden = true; const toggle = button("Run before...", () => { sub.hidden = !sub.hidden; }); menu.append(toggle, sub); const selected = new Set(row.runsBeforeChoices.filter(c => c.picked).map(c => c.label)); for (const choice of row.runsBeforeChoices) { const label = el("label"), input = el("input"); input.type = "checkbox"; input.checked = choice.picked; input.addEventListener("change", () => { if (input.checked) selected.add(choice.label); else selected.delete(choice.label); }); label.append(input, el("span", choice.label)); sub.append(label); } menuItem(sub, "Set runs before", () => mutate("clutch_ticket_order", { stem: row.stem, runs_before: [...selected] })); });
       if (row.menu.clutchPriority === "on") groups[1].push(() => { const sub = el("div", undefined, "submenu"); sub.hidden = true; menu.append(button("Set priority...", () => { sub.hidden = !sub.hidden; }), sub); for (const choice of row.priorityChoices) menuItem(sub, choice.label, () => mutate("clutch_ticket_order", { stem: row.stem, priority: choice.label })); });
       if (row.menu.clutchLint === "on") groups[1].push(() => menuItem(menu, "Lint", async () => { const result = await callTool("clutch_ticket_lint", { stems: [row.stem] }); notice.className = "notice notice-loading"; notice.hidden = false; notice.textContent = `${result.valid}/${result.total} valid`; }));
