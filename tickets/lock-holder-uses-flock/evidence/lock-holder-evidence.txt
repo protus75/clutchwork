@@ -1,0 +1,4 @@
+after Lockfile.release():
+  clutch.lock contents: {"instance_id": "demo", "verb": "confirm", "pid": 33, "host": "sandbox", "state_dir": "/tmp/tmpqgtxeh36", "started_at": "2026-11-29T13:20:48+00:00"}
+  observe.lock_holder(state): 2026-11-29 13:20:48+00:00
+  observe.ping_engine(state): {'alive': True, 'engine': False, 'verb': 'confirm', 'pid': 33, 'started_at': '2026-11-29T13:20:48+00:00', 'lifecycle_id': None, 'hold_id': None}
