@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-The verification command passed with 66 tests and one existing disk-I/O skip; the separate reported test fails because its render stub rejects the new keyword arguments.
+The existing one-argument stub reproduced the reported TypeError; the final verification passed with 68 tests passed and one integration test skipped by its existing marker.
 
 ## Dead ends
 
-Keeping the one-argument stub or adding a special production call path would leave the retry finding unresolved or violate the ticket's no-dual-path requirement.
+none
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-The ticket budget was 20 minutes expected; this inspection and verification took less than 20 minutes.
+none
 
