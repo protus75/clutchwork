@@ -1,0 +1,84 @@
+---
+state: draft
+source: human
+priority: P1
+kind: feature
+---
+
+## Depends on
+- bound-snapshot-status-history
+
+## Context
+- clutch/mcp.py::ClutchMCPServer.call_tool
+- clutch/ui/app.js
+- clutch/ui/dashboard.css
+- tests/unit/test_mcp_ui_state_and_config.py
+- tests/integration/test_mcp_app_dashboard.py
+- tests/mcp_app_dashboard.js
+
+## Goal / Why
+Add per-list history controls to the Antigravity dashboard so operators can adjust how much history (`merged` tickets, `resolved` Suggestion Box items, and `recent steps`) `clutch_app_snapshot` loads, both from Settings and via inline "Show more" / "Show all" controls when a list is truncated.
+
+With `bound-snapshot-status-history` defaulting each list to `20` items and reporting `snap.history` (`shown`, `total`, `limit`), operators need an interactive way inside the dashboard to expand or shrink history on demand without editing `config.yaml` or dropping to the CLI.
+
+## Boundary contract
+### Dashboard UI state (`clutch_app_ui_state`)
+- disposition: extend
+- owner: clutch/mcp.py
+- consumers: `clutch/ui/app.js`
+- observable change: `clutch_app_ui_state` includes `historyLimits: {"merged": 20, "resolvedBox": 20, "steps": 20}` by default and persists updates for those three keys. Each value accepts a non-negative integer (`>= 0`, excluding booleans) or `"all"`; invalid keys or values are ignored and fall back to the default `20`.
+- compatibility: Existing state files without `historyLimits` load with defaults `{"merged": 20, "resolvedBox": 20, "steps": 20}`; existing keys (`order`, `open`, `heights`, `refreshSeconds`, `statsWindow`, `playAction`, `recentRepos`, `saved`) are unchanged.
+- acceptance: `clutch_app_ui_state` defaults `historyLimits` to `20` each, persists valid integer and `"all"` updates, and ignores invalid values (`-1`, `true`, `"bad"`, unknown keys).
+- tests: `tests/unit/test_mcp_ui_state_history_limits.py`, `tests/unit/test_mcp_ui_state_and_config.py`
+- post-merge source of truth: clutch/mcp.py
+
+### Dashboard history UI (`clutch/ui/app.js`)
+- disposition: extend
+- owner: clutch/ui/app.js
+- consumers: Antigravity MCP App dashboard (`clutch/ui/dashboard.html`)
+- observable change: The dashboard passes `merged_limit`, `resolved_box_limit`, and `steps_limit` from `historyLimits` on every `clutch_app_snapshot` call. Settings adds three persisted selectors (`Merged tickets history`, `Resolved box history`, `Recent steps history`) with options `0`, `20`, `50`, `100`, `all` (plus any current custom integer value). Beneath Tickets, Suggestion Box, and Recent Steps, when `snap.history[key]` has `shown < total`, a footer renders `"Showing <shown> of <total>"` with `Show more` (adds `50` to the current shown count, capped at `total`, persists, and refreshes) and `Show all` (sets that key to `"all"`, persists, and refreshes); when `snap.history?.[key]` is absent or `shown >= total`, the footer is hidden.
+- compatibility: Snapshots without a `history` field still render cleanly with no footer. All display counts come directly from `snap.history` (no client-side filtering or counting of history totals).
+- acceptance: Changing any Settings selector or clicking `Show more` / `Show all` updates `clutch_app_ui_state` and calls `clutch_app_snapshot` with the updated limit; the footer disappears when `shown >= total`.
+- tests: `tests/integration/test_mcp_app_dashboard_history.py`, `tests/mcp_app_dashboard_history.js`, `tests/integration/test_mcp_app_dashboard.py`
+- post-merge source of truth: clutch/ui/app.js
+
+## Scope in / Scope out
+Scope in:
+- `clutch/mcp.py`: extend `clutch_app_ui_state` defaults and merge validation to store `historyLimits` (`merged`, `resolvedBox`, `steps`, each `int >= 0` or `"all"`, default `20`).
+- `clutch/ui/app.js`: hydrate `historyLimits` from `clutch_app_ui_state`, pass `merged_limit`, `resolved_box_limit`, and `steps_limit` to `clutch_app_snapshot`, add the three Settings selectors, and render/hide the per-section truncation footer (`Showing <shown> of <total>`, `Show more`, `Show all`) for Tickets (`merged`), Suggestion Box (`resolvedBox`), and Recent Steps (`steps`) based strictly on `snap.history`.
+- `clutch/ui/dashboard.css`: style the compact history footer row (`.history-footer`).
+- `clutch/ui/dashboard.html`: rebuild the bundle with `./dev.py ui-bundle` so the shipped single-file bundle includes the changes.
+- Tests: add `tests/unit/test_mcp_ui_state_history_limits.py`, `tests/mcp_app_dashboard_history.js`, and `tests/integration/test_mcp_app_dashboard_history.py`.
+
+Scope out:
+- Backend snapshot/status limit logic (`bound-snapshot-status-history`).
+- MCP app-only response deduplication (`mcp-app-dedup-payload`).
+- Any changes to `vscode-clutchwork/`.
+
+## Scope fence
+- clutch/mcp.py
+- clutch/ui/app.js
+- clutch/ui/dashboard.css
+- clutch/ui/dashboard.html
+- tests/unit/test_mcp_ui_state_history_limits.py
+- tests/mcp_app_dashboard_history.js
+- tests/integration/test_mcp_app_dashboard_history.py
+
+## Acceptance criteria
+1. `./dev.py test tests/unit/test_mcp_ui_state_history_limits.py tests/unit/test_mcp_ui_state_and_config.py` passes and proves that `clutch_app_ui_state` returns `historyLimits == {"merged": 20, "resolvedBox": 20, "steps": 20}` by default, persists `0`, positive integers, and `"all"`, and ignores `-1`, `True`, `"bad"`, and unknown keys (rather than storing invalid limits or dropping defaults).
+2. `./dev.py test tests/integration/test_mcp_app_dashboard_history.py` passes and proves against the built bundle that `clutch_app_snapshot` is called with `{merged_limit, resolved_box_limit, steps_limit}` from hydrated `historyLimits`, changing a Settings selector persists the new value and refreshes with it, clicking `Show more` increases only that list's limit by 50 (capped at `total`), clicking `Show all` sets only that list's limit to `"all"`, and the footer is hidden when `shown >= total` (rather than staying visible or mutating other lists' limits).
+3. `./dev.py test tests/integration/test_mcp_app_dashboard.py tests/integration/test_mcp_dashboard_wheel.py` exits 0, proving existing dashboard behavior and the committed `clutch/ui/dashboard.html` bundle stay valid.
+
+## Verification
+```
+./dev.py test tests/unit/test_mcp_ui_state_history_limits.py tests/unit/test_mcp_ui_state_and_config.py tests/integration/test_mcp_app_dashboard_history.py tests/integration/test_mcp_app_dashboard.py
+```
+
+## Definition of rejected
+- `clutch/ui/app.js` derives history totals client-side instead of reading `snap.history`.
+- Clicking `Show more` or `Show all` on one section alters another section's limit or fails to persist via `clutch_app_ui_state`.
+- `clutch/ui/dashboard.html` is left stale instead of rebuilt with `./dev.py ui-bundle`.
+
+## Time budget
+- expected: 15m
+- stuck: 30m
