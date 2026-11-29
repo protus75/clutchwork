@@ -1,0 +1,222 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "08f0b6f03bdf5c547603400663b84533195d7b25",
+  "stem": "bound-snapshot-status-history",
+  "passed": false,
+  "changed_files": [
+    "clutch/__main__.py",
+    "clutch/config.py",
+    "clutch/docs/host-contract.md",
+    "clutch/docs/host-running.md",
+    "clutch/mcp.py",
+    "clutch/observe.py",
+    "clutch/status.py",
+    "docs/how-clutch-works.md",
+    "tests/integration/test_snapshot_merged_cap.py",
+    "tests/regression/mcp_app_dedup_payload.py",
+    "tests/unit/test_history_limits.py",
+    "tests/unit/test_main_view_group.py",
+    "tests/unit/test_mcp_app_dashboard.py",
+    "tests/unit/test_mcp_app_dedup_payload.py",
+    "tests/unit/test_mcp_snapshot_single_flight.py",
+    "tests/unit/test_mcp_tools.py"
+  ],
+  "inserted_lines": 379,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "fail",
+      "findings": [
+        {
+          "code": "unit",
+          "path": null,
+          "line": null,
+          "message": "tests/unit/test_evidence_warn_threshold.py::test_size_warning_doctor_and_status failed on rerun",
+          "paved_road": "fix the failing test",
+          "kind": null,
+          "unit": null
+        }
+      ],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 46.206057,
+        "passed": 2523,
+        "failed": 1,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 4.2481035008095205,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 3.993524042190984,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 3.3214476610301062,
+          "tests/unit/test_images_checks.py::test_presence_and_combined": 2.8146479352144524,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 2.7030338071053848,
+          "tests/unit/test_images_checks.py::test_no_inputs_and_blank": 2.3784648770233616,
+          "tests/unit/test_index_build.py::test_incremental_and_deletion": 2.3425323240226135,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 2.172879784950055,
+          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 2.164175694109872,
+          "tests/unit/test_index_build.py::test_git_failures_and_calls": 2.0747088870266452,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.90098629205022,
+          "tests/unit/test_evidence_envelope.py::test_reexecuted_key_never_overwrites": 1.7310745528666303,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[cancel]": 1.4901129010831937,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[negative]": 1.45362572488375,
+          "tests/unit/test_provider_live_native_ids.py::test_no_id_stays_null": 1.3983672059839591,
+          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.3901086961850524,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.3823539230506867,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.36823911301326,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[consumer]": 1.3517983310157433,
+          "tests/unit/test_index_embeddings.py::test_length_mismatch_new_and_existing": 1.335820134030655,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.3311295539606363,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[True]": 1.3252550379838794,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply0-exit 2]": 1.3096758249448612,
+          "tests/unit/test_runner_attempt_manifest.py::test_manifest_harvest[abandoned]": 1.231721768854186,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[parse]": 1.2195451711304486,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply1-exec ExecutableNotFound]": 1.2059457618743181,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[nonzero]": 1.1962332470575348,
+          "tests/unit/test_evidence_envelope.py::test_records_and_blobs_carry_no_secret": 1.1909679271047935,
+          "tests/unit/test_index_sources.py::test_roadmap_and_decisions": 1.1472091668983921,
+          "tests/unit/test_runner_attempt_manifest.py::test_manifest_harvest[gate_failed]": 1.1409364179708064,
+          "tests/unit/test_spool_captures.py::test_fake_listing_matches_disk": 1.1240374171175063,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.1189802209846675,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[spawn]": 1.1090410179458559,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply2-exec TimeoutError]": 1.0881470270687714,
+          "tests/unit/test_index_embeddings.py::test_disabling_embeddings_removes_table": 1.0864806619938463,
+          "tests/unit/test_runner_attempt_manifest.py::test_manifest_harvest[premise_failed]": 1.077475248835981,
+          "tests/unit/test_evidence_envelope.py::test_route_fields[first]": 1.0346686110133305,
+          "tests/unit/test_index_sources.py::test_bad_roadmap[# Roadmap\\n| # | Stem | Owner | Kind | P | Depends on | Runs before | Content |\\n|---|---|---|---|---|---|---|---|\\n| \\xb2 | `first` | x | feature | P1 | - | - | First item |\\n| ~~2~~ | ~~`second`~~ | x | feature | P2 | - | - | ~~Second item~~ |\\n]": 1.0237309010699391,
+          "tests/unit/test_index_build.py::test_rows_and_open": 1.0203320208238438,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply8-not a vector]": 1.0115347489481792
+        }
+      },
+      "coverage": {
+        "percent": 79.347304431291,
+        "files": {
+          "clutch/__main__.py": 82.25584594222833,
+          "clutch/config.py": 79.14893617021276,
+          "clutch/mcp.py": 95.97989949748744,
+          "clutch/observe.py": 72.21654749744637,
+          "clutch/status.py": 99.38461538461539
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 41.335632,
+        "passed": 325,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 4.39020363194868,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 3.690691814990714,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 3.3194582540309057,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 2.738601553020999,
+          "tests/integration/test_journal_duckdb_cache.py::test_concurrent_processes": 2.732578770024702,
+          "tests/integration/test_mcp_app_dashboard.py::test_dashboard_bundle": 1.6359314000001177,
+          "tests/integration/test_scan_owners.py::test_scans_have_single_owners": 1.4217233679955825,
+          "tests/integration/test_closed_sets_single_owner.py::test_single_definitions": 1.2173579210648313,
+          "tests/integration/test_spool_store_source.py::test_spool_paths_and_capture_key_owner": 1.0810362710617483,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0134369512088597
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_history_limits.py",
+        "tests/unit/test_main_view_group.py",
+        "tests/unit/test_mcp_app_dashboard.py",
+        "tests/unit/test_mcp_tools.py",
+        "tests/unit/test_mcp_snapshot_single_flight.py",
+        "tests/unit/test_mcp_app_dedup_payload.py",
+        "tests/unit/test_status_short.py",
+        "tests/unit/test_main_help.py",
+        "tests/unit/test_help.py",
+        "tests/integration/test_snapshot_merged_cap.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_history_limits.py tests/unit/test_main_view_group.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_snapshot_single_flight.py tests/unit/test_mcp_app_dedup_payload.py tests/unit/test_status_short.py tests/unit/test_main_help.py tests/unit/test_help.py tests/integration/test_snapshot_merged_cap.py\nbringing up nodes...\nbringing up nodes...\n\n......................................................s............      [100%]\n66 passed, 1 skipped in 12.82s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 20.71985
+    }
+  ]
+}
