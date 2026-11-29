@@ -1,0 +1,5 @@
+clutch_app_snapshot wire JSON bytes: 4,501,473
+  content[0].text bytes: 2,189,873
+  structuredContent bytes: 2,189,873
+  box total: 1187 (1,630,838 bytes)
+  rows total: 103 (462,357 bytes)
