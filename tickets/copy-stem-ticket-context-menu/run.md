@@ -4,7 +4,7 @@ ok
 
 ## Surprises / judgment calls
 
-The dashboard bundle was ignored by Git, so it was force-added as required by the ticket. Final verification passed with 6 tests passed and 21 skipped; mutation checks detected the targeted wrong implementations.
+Final verification passed with 6 tests passed and 21 skipped; targeted mutation checks caught the tested regressions.
 
 ## Dead ends
 
