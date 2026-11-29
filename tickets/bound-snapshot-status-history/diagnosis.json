@@ -1,18 +1,16 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "55cef27dbc69ca8d434a2133895f0acd047139ee",
+  "produced_at_sha": "6ef6f780e78e5152aec5e9a4d7aa48c4f19f1703",
   "stem": "bound-snapshot-status-history",
-  "attempt": 3,
+  "attempt": 4,
   "terminal": "gate_failed",
   "stage": "review",
   "verdict": "retry",
   "lessons": [
-    "clutch/observe.py ~line 790: don't always read the full engine log. Use read_lines(engine_log_path(state), None if steps_limit is None or steps_limit > 4000 else 4000), as Boundary contract 'Snapshot projection' says, so current_step (~line 896) still reads the 4000-line window.",
-    "clutch/observe.py ~line 1019: the recent_steps(state, log, None) call left STEPS = 40 unused. Delete the STEPS constant in the same change and check that nothing else imports it (grep clutch/ and tests/).",
-    "clutch/__main__.py ~line 382: update the view status _command does= text to cover the default cap of 20 resolved Suggestion Box rows, --resolved-box-limit <N|all>, and --short forcing 0 resolved rows. Add the example 'clutch view status --resolved-box-limit all'.",
-    "Add a test in tests/unit/test_history_limits.py checking that snapshot reads the 4000-line window when steps_limit=20 and the full log when steps_limit=None, so the read-window fix is covered.",
-    "Then rerun the exact ## Verification command. It passed before (68 passed, 1 skipped), so it must still pass."
+    "Fix the one Review finding: `tests/integration/test_snapshot_merged_cap.py` line 15 still imports `ConfigError`, but the edit at line 31 removed its only use. Remove the import (`from clutch.config import load_config`) or keep it in use as the next lesson describes.",
+    "Preferred fix: keep the `pytest.raises(ConfigError, match=\"snapshot_merged_limit\")` check at line 31 but feed it `snapshot_merged_limit: -1`, and add a separate assertion that `0` loads. The ticket's config acceptance says `-1` raises `ConfigError`.",
+    "Change nothing else. Review confirmed the limits, history block, status bounding, CLI/MCP parameters and docs match the ticket, and the Verification command passed with 68 tests passed and 1 skipped. Rerun it plus `uv run ruff check .` before committing."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
