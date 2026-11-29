@@ -4,8 +4,8 @@
 # purpose: Tests that the snapshot merged_limit caps merged rows, merged counts and menu inputs to the newest merges while leaving open-row fields unchanged except dependencies.
 # relates: [clutch/box.py, clutch/observe.py, clutch/status.py, tests/unit/test_menu_admission.py]
 # owner: clutch/observe.py
-# verified: 290c435a
-# hash: a97d871d43560da20bc4ebfb538dfc5dd60aa285437c228e373691911d3c665c
+# verified: 22745552
+# hash: 1ae85111384ab71c114c11ed7114eb2fc659f807798ed9cf1aaf68c817777ab8
 from pathlib import Path
 from types import SimpleNamespace as NS
 from unittest.mock import Mock
@@ -43,7 +43,7 @@ def test_cap_limits_rows_and_menu_inputs(tmp_path, monkeypatch):
     cap_rows = {r["stem"]: r for r in capped["rows"]}
     assert [r["stem"] for r in full["rows"] if r["section"] == "merged"] == ["merged-4", "merged-3", "merged-2", "merged-1", "merged-0"]
     assert [r["stem"] for r in capped["rows"] if r["section"] == "merged"] == ["merged-4", "merged-3"]
-    assert capped["counts"]["merged"] == 2
+    assert capped["counts"]["merged"] == 5
     assert spy.call_args.args[2] == {"open-0", "open-1", "merged-4", "merged-3"}
     assert full_rows["open-0"]["depends"] == ["merged-0"]
     assert cap_rows["open-0"]["depends"] == []

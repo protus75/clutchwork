@@ -1045,7 +1045,8 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
         kind: sum(m.status == "pending" if kind == "pending" else m.resolution is not None and m.resolution.kind == ("ticket" if kind == "author" else kind) for m in messages)
         for kind in ("pending", "author", "tombstone", "declined")
     }
-    counts = {section: sum(r["section"] == section for r in rows) for section in ("blocked", "queued", "running", "merged")}
+    counts = {section: sum(r["section"] == section for r in rows) for section in ("blocked", "queued", "running")}
+    counts["merged"] = merged_total
     total = counts["queued"] + counts["running" if alive else "blocked"]
     tooltip = f"{counts['running']} running, {counts['queued']} queued" if alive else f"engine stopped: {counts['blocked']} blocked, {counts['queued']} queued"
     badge = {"value": total, "tooltip": tooltip} if total else None
