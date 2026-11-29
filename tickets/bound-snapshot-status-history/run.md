@@ -4,7 +4,7 @@ ok
 
 ## Surprises / judgment calls
 
-The final verification passed with 68 tests passed and one integration test skipped under its existing disk-I/O marker; the unit test covers the log read window.
+The ticket verification passed with 68 tests passed and one integration test skipped by its existing marker; lint passed for the changed file.
 
 ## Dead ends
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-none
+The ticket budget was 20 minutes; the review fix and verification took under 2 minutes.
 
