@@ -1,17 +1,18 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "5e747fd86323bf9793864753e59cd4f83f54d9cd",
+  "produced_at_sha": "55cef27dbc69ca8d434a2133895f0acd047139ee",
   "stem": "bound-snapshot-status-history",
-  "attempt": 2,
-  "terminal": "premise_failed",
-  "stage": "implement",
-  "verdict": "reject",
+  "attempt": 3,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "retry",
   "lessons": [
-    "Scope fence misses a forced caller: tests/unit/test_evidence_warn_threshold.py:39 stubs status.render with a one-argument lambda, so view status forwarding short= and resolved_box_limit= raises TypeError in test_size_warning_doctor_and_status.",
-    "Amend the ticket: add tests/unit/test_evidence_warn_threshold.py to ## Scope fence and ## Context, and add it to the ## Verification command and acceptance criterion 5.",
-    "Next attempt: change that file's render stub to accept keyword arguments (e.g. lambda status, **kwargs: ...). Do not add a separate production call path in clutch/__main__.py; the ticket forbids dual-path code.",
-    "The failed branch already passes the ticket's verification (66 passed, 1 disk_io_skip). Keep that diff and fix only the stub in the newly fenced test."
+    "clutch/observe.py ~line 790: don't always read the full engine log. Use read_lines(engine_log_path(state), None if steps_limit is None or steps_limit > 4000 else 4000), as Boundary contract 'Snapshot projection' says, so current_step (~line 896) still reads the 4000-line window.",
+    "clutch/observe.py ~line 1019: the recent_steps(state, log, None) call left STEPS = 40 unused. Delete the STEPS constant in the same change and check that nothing else imports it (grep clutch/ and tests/).",
+    "clutch/__main__.py ~line 382: update the view status _command does= text to cover the default cap of 20 resolved Suggestion Box rows, --resolved-box-limit <N|all>, and --short forcing 0 resolved rows. Add the example 'clutch view status --resolved-box-limit all'.",
+    "Add a test in tests/unit/test_history_limits.py checking that snapshot reads the 4000-line window when steps_limit=20 and the full log when steps_limit=None, so the read-window fix is covered.",
+    "Then rerun the exact ## Verification command. It passed before (68 passed, 1 skipped), so it must still pass."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
