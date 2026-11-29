@@ -1,23 +1,20 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "fc076b511d6f3dacf8aa9a0fbdfaaae0b76a103c",
+  "produced_at_sha": "60ad95b2a77bd9eb290b1276efb3af696ff11e52",
   "stem": "dashboard-history-controls",
-  "attempt": 0,
-  "terminal": "premise_failed",
-  "stage": "implement",
+  "attempt": 1,
+  "terminal": "gate_failed",
+  "stage": "check",
   "verdict": "reject",
   "lessons": [
-    "The fence leaves out tests/integration/conftest.py. REAL_IO_TESTS (line 13) lacks test_mcp_app_dashboard_history.py, so the I/O guard blocks its Node harness, and acceptance 2 cannot pass. Add conftest.py to `## Scope fence` and authorize adding that one name to REAL_IO_TESTS.",
-    "The implementer did not bypass the guard, and that was right. The guard is the test isolation contract in tests/integration/conftest.py. After the fence is fixed, register the new file name in REAL_IO_TESTS, the same way test_mcp_app_dashboard.py and test_mcp_dashboard_wheel.py are listed.",
-    "The premise about clutch/ui/dashboard.html is in doubt. .gitignore line 10 ignores it, and the attempt used `git add -f` to commit it. The ticket author must check whether the bundle is meant to be committed (acceptance 3, Definition of rejected) or only rebuilt with ./dev.py ui-bundle, and fix the",
-    "Make acceptance 3 and `## Verification` agree: acceptance 3 runs tests/integration/test_mcp_dashboard_wheel.py, but the Verification command leaves it out. Add it to the Verification line so the gate checks what acceptance 3 claims.",
-    "Under the integration guard, the rest of the diff passed: test_mcp_app_dashboard.py and the wheel tests passed, and the Node history harness passed when run directly. After the fence fix, the next attempt rebases the failed branch and only needs the REAL_IO_TESTS entry plus a full Verification run."
+    "tests/unit/test_mcp_app_dedup_payload.py::test_app_success[clutch_app_ui_state] pins the exact default clutch_app_ui_state dict (order, open, heights, refreshSeconds, statsWindow, playAction, recentRepos, saved). The new historyLimits default breaks it, as the ticket requires.",
+    "The ticket can't pass as written: its Scope fence leaves out tests/unit/test_mcp_app_dedup_payload.py, yet the required historyLimits default forces an edit there. Add that file to ## Scope fence and ## Context, and list it under the boundary's tests.",
+    "Once the fence is fixed, the next attempt adds only 'historyLimits': {'merged': 20, 'resolvedBox': 20, 'steps': 20} to the expected clutch_app_ui_state dict in test_mcp_app_dedup_payload.py. Leave the rest of the branch alone: verification passed 5/5, and ruff passed.",
+    "Add tests/unit/test_mcp_app_dedup_payload.py to ## Verification so the gate's full unit run doesn't find the pinned default dict first."
   ],
   "mechanical": null,
-  "trimmed_lessons": [
-    2
-  ],
+  "trimmed_lessons": [],
   "spec_version": "1.11",
   "provider": "claude",
   "model": "claude-opus-5-5"
