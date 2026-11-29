@@ -23,8 +23,11 @@ kind: feature
 - tests/unit/test_mcp_app_dashboard.py
 - tests/unit/test_mcp_tools.py
 - tests/unit/test_mcp_snapshot_single_flight.py
+- tests/unit/test_mcp_app_dedup_payload.py
+- tests/regression/mcp_app_dedup_payload.py
 - tests/unit/test_status_short.py
 - tests/integration/test_snapshot_merged_cap.py
+- tests/integration/conftest.py
 
 ## On-demand
 - docs/how-clutch-works.md
@@ -82,9 +85,9 @@ Today `observe.snapshot` returns every resolved Suggestion Box item unbounded (`
 - owner: clutch/mcp.py
 - consumers: Antigravity chat agents and dashboard (`clutch/ui/app.js`)
 - observable change: On `Snapshot`, replace `all_merged: bool = False` in place with `merged_limit: int | Literal["all"] | None = None`, `resolved_box_limit: int | Literal["all"] | None = None`, and `steps_limit: int | Literal["all"] | None = None` (integers must be `>= 0`; omitted/None uses config defaults; `"all"` passes `None` to `observe.snapshot`). Key single-flight coalescing by `(str(checkout.repo), merged_limit, resolved_box_limit, steps_limit)`. On `Status`, add `merged_limit: int | Literal["all"] | None = None` and `resolved_box_limit: int | Literal["all"] | None = None` (integers `>= 0`; omitted defaults to `20`; `"all"` = unlimited; when `short=True`, both text rendering and `structuredContent` always force `0` merged stems and `0` resolved box rows regardless of explicit limit arguments). `clutch_open_dashboard` passes the three config limits to `observe.snapshot`.
-- compatibility: Breaking parameter rename on `Snapshot` (`all_merged` replaced by `merged_limit: "all"`, per no dual-path code); all repo callers and tests updated in this change.
+- compatibility: Breaking parameter rename on `Snapshot` (`all_merged` replaced by `merged_limit: "all"`, per no dual-path code); all repo callers and tests updated in this change, including the config fixtures in `tests/unit/test_mcp_app_dedup_payload.py` and `tests/regression/mcp_app_dedup_payload.py`, which gain `snapshot_resolved_box_limit=20` and `snapshot_steps_limit=20` next to `snapshot_merged_limit`.
 - acceptance: MCP tools validate limits (refusing negative integers and strings other than `"all"` with `InvalidParams`), coalesce single-flight snapshots per distinct limit tuple, and bound `clutch_status` structured output and text output consistently including when `short=True` is combined with explicit limits.
-- tests: `tests/unit/test_history_limits.py`, `tests/unit/test_mcp_app_dashboard.py`, `tests/unit/test_mcp_tools.py`, `tests/unit/test_mcp_snapshot_single_flight.py`
+- tests: `tests/unit/test_history_limits.py`, `tests/unit/test_mcp_app_dashboard.py`, `tests/unit/test_mcp_tools.py`, `tests/unit/test_mcp_snapshot_single_flight.py`, `tests/unit/test_mcp_app_dedup_payload.py`
 - post-merge source of truth: clutch/mcp.py
 
 ## Scope in / Scope out
@@ -95,11 +98,12 @@ Scope in:
 - `clutch/__main__.py`: add shared limit parsing (`<N|all>`, refusing negative or invalid values with exit 2); replace `--all-merged` on `view snapshot` with `--merged-limit`, `--resolved-box-limit`, `--steps-limit`; add `--resolved-box-limit` to `view status`; update `_command` descriptions and examples for both commands.
 - `clutch/mcp.py`: update `Snapshot` (`merged_limit`, `resolved_box_limit`, `steps_limit`, replacing `all_merged`) and single-flight cache key; update `clutch_open_dashboard` to pass all three config limits; update `Status` (`merged_limit`, `resolved_box_limit`) and `clutch_status` to use `bound_status_payload` and pass `resolved_box_limit` to `render`.
 - Docs: update `docs/how-clutch-works.md` (section 2 verb table for `view snapshot` and `view status`, section 10.3/config table for the three snapshot limit keys), `clutch/docs/host-running.md` (verb rows for `view snapshot` and `view status`), and `clutch/docs/host-contract.md` (config example showing the three `snapshot_*_limit: 20` keys).
-- Tests: add `tests/unit/test_history_limits.py` covering config validation, `observe.snapshot` limits and `history` metadata, `status.render` and structured bounding (including `short=True` combined with explicit limits), CLI limit parsing/refusals, and MCP `clutch_snapshot`/`clutch_app_snapshot`/`clutch_status` limits; update forced assertions in `tests/unit/test_main_view_group.py`, `tests/unit/test_mcp_app_dashboard.py`, `tests/unit/test_mcp_tools.py`, `tests/unit/test_mcp_snapshot_single_flight.py`, `tests/unit/test_status_short.py`, and `tests/integration/test_snapshot_merged_cap.py`.
+- Tests: add `tests/unit/test_history_limits.py` covering config validation, `observe.snapshot` limits and `history` metadata, `status.render` and structured bounding (including `short=True` combined with explicit limits), CLI limit parsing/refusals including the end-to-end `view snapshot --merged-limit all` expansion through `main`, and MCP `clutch_snapshot`/`clutch_app_snapshot`/`clutch_status` limits; update forced assertions in `tests/unit/test_main_view_group.py`, `tests/unit/test_mcp_app_dashboard.py`, `tests/unit/test_mcp_tools.py`, `tests/unit/test_mcp_snapshot_single_flight.py`, `tests/unit/test_status_short.py`, and `tests/integration/test_snapshot_merged_cap.py`; add `snapshot_resolved_box_limit=20` and `snapshot_steps_limit=20` to the `SimpleNamespace` config fixtures in `tests/unit/test_mcp_app_dedup_payload.py` (near line 23) and `tests/regression/mcp_app_dedup_payload.py` (near line 20).
 
 Scope out:
 - Eliminating duplicate `content[0].text` JSON in app-only MCP tools (`mcp-app-dedup-payload`).
 - Dashboard UI Settings selectors and inline "Show more" / "Show all" buttons (`dashboard-history-controls`). Neither `clutch/ui/app.js` nor `vscode-clutchwork/` calls `all_merged` or `--all-merged` (both call `clutch_app_snapshot` / `view snapshot` with no history flags), so no caller outside the fence breaks.
+- Rewriting `tests/integration/test_snapshot_merged_cap.py` onto in-memory fakes or removing its `disk_io_skip` marker.
 - Any changes to `vscode-clutchwork/`.
 
 ## Scope fence
@@ -116,6 +120,8 @@ Scope out:
 - tests/unit/test_mcp_app_dashboard.py
 - tests/unit/test_mcp_tools.py
 - tests/unit/test_mcp_snapshot_single_flight.py
+- tests/unit/test_mcp_app_dedup_payload.py
+- tests/regression/mcp_app_dedup_payload.py
 - tests/unit/test_status_short.py
 - tests/integration/test_snapshot_merged_cap.py
 
@@ -124,12 +130,12 @@ Scope out:
 2. `./dev.py test tests/unit/test_history_limits.py` proves that `observe.snapshot` independently caps `merged` rows, resolved `box` rows, and `steps` at `0`, a positive integer `N`, or unlimited (`None`), always includes all pending/reopened `box` items even when `resolved_box_limit=0`, reads all engine-log steps when `steps_limit=None`, and emits accurate `history` (`shown`, `total`, `limit`) for all three lists.
 3. `./dev.py test tests/unit/test_history_limits.py` proves that `status.render` defaults to at most `20` resolved Suggestion Box rows while keeping all pending rows, appends `; showing <shown> resolved` only when `not short` and truncated, expands to all with `resolved_box_limit=None`, omits resolved rows with `0`, and that `clutch_status` bounds `merged` and resolved `box` in `structuredContent` (defaulting to `20` each, unlimited when `"all"`, and always forcing `0` merged stems and `0` resolved box rows in both text and `structuredContent` when `short=True` even if explicit limits such as `resolved_box_limit=5` are passed, with `tombstones` and `scorecard` omitted and the `short=True` header unchanged).
 4. `./dev.py test tests/unit/test_history_limits.py tests/unit/test_main_view_group.py` proves that `clutch view snapshot` accepts `--merged-limit`, `--resolved-box-limit`, `--steps-limit` (`0`, integer, or `all`), refuses `--all-merged` and negative/invalid values with exit 2, and `clutch view status` accepts `--resolved-box-limit` (`0`, integer, or `all`) and refuses invalid values with exit 2.
-5. `./dev.py test tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_snapshot_single_flight.py tests/unit/test_status_short.py tests/unit/test_main_help.py tests/unit/test_help.py` exits 0, proving MCP validation, single-flight keying per limit tuple, CLI help, and extension help links remain valid.
-6. `./dev.py test tests/integration/test_snapshot_merged_cap.py` exits 0, proving end-to-end CLI snapshot capping and `--merged-limit all` expansion.
+5. `./dev.py test tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_snapshot_single_flight.py tests/unit/test_mcp_app_dedup_payload.py tests/unit/test_status_short.py tests/unit/test_main_help.py tests/unit/test_help.py` exits 0, proving MCP validation, single-flight keying per limit tuple, the dedup-payload config fixture carrying the new limit fields, CLI help, and extension help links remain valid.
+6. `./dev.py test tests/unit/test_history_limits.py` proves end-to-end CLI snapshot capping through `main` (default cap of `20` merged rows and `--merged-limit all` expansion to every merged row), and `./dev.py test tests/integration/test_snapshot_merged_cap.py` exits 0 with its forced assertions updated to the new defaults and flags (the file stays under its existing `disk_io_skip` marker, so the unit test is the running proof).
 
 ## Verification
 ```
-./dev.py test tests/unit/test_history_limits.py tests/unit/test_main_view_group.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_snapshot_single_flight.py tests/unit/test_status_short.py tests/unit/test_main_help.py tests/unit/test_help.py tests/integration/test_snapshot_merged_cap.py
+./dev.py test tests/unit/test_history_limits.py tests/unit/test_main_view_group.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_snapshot_single_flight.py tests/unit/test_mcp_app_dedup_payload.py tests/unit/test_status_short.py tests/unit/test_main_help.py tests/unit/test_help.py tests/integration/test_snapshot_merged_cap.py
 ```
 
 ## Definition of rejected
@@ -138,8 +144,9 @@ Scope out:
 - `--all-merged` or `all_merged` is kept as a parallel dual-path alias instead of replaced in place.
 - `steps_limit=None` still truncates at 4000 engine log lines or `STEPS = 40`.
 - Docs (`docs/how-clutch-works.md`, `clutch/docs/host-running.md`, `clutch/docs/host-contract.md`) or CLI help still describe the old default `100` or `--all-merged`.
+- A config fixture in `tests/unit/test_mcp_app_dedup_payload.py` or `tests/regression/mcp_app_dedup_payload.py` still lacks `snapshot_resolved_box_limit` or `snapshot_steps_limit`.
 
 ## Time budget
 - expected: 20m
 - stuck: 40m
-- reason: Touches config, observe, status, CLI, MCP, docs, and six existing test files as one atomic rename of the snapshot/status history contract (no dual-path code).
+- reason: Touches config, observe, status, CLI, MCP, docs, and eight existing test files as one atomic rename of the snapshot/status history contract (no dual-path code).
