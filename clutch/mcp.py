@@ -405,7 +405,7 @@ class ClutchMCPServer:
                 except OSError:
                     pass
             result = {**state, "saved": saved}
-            return result, json.dumps(result)
+            return result, "ok"
         if name == "clutch_open_dashboard" and args.repo is None and self.default_repo() is None:
             value = {"repo": None, "tab": args.tab, "ready": False, "version": version("clutchwork"), "message": "Supply a ClutchWork checkout path to load the dashboard."}
             return value, value["message"]
@@ -452,7 +452,7 @@ class ClutchMCPServer:
                     raise runner.Refusal(str(exc), "supply valid retro or scheduler.parallel settings", code="invalid_config") from None
                 fs.write(ctx.config, text.encode())
             value = selected(cfg)
-            return value, json.dumps(value)
+            return value, "ok"
         elif name == "clutch_open_dashboard":
             snapshot = observe.snapshot(ctx, merged_limit=cfg.snapshot_merged_limit)
             value = {
@@ -578,7 +578,7 @@ class ClutchMCPServer:
             value = catalog if catalog is not None else {"text": text}
             return value, text or json.dumps(value)
         value = _json(value)
-        return value, json.dumps(value)
+        return value, "ok" if TOOLS[name].visibility == ("app",) else json.dumps(value)
 
     def dispatch(self, method, params):
         if method == "initialize":
