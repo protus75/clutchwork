@@ -1,0 +1,224 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "6d50c6876bcc2f533eda3f27445b86b39928aef3",
+  "stem": "lock-holder-uses-flock",
+  "passed": true,
+  "changed_files": [
+    "clutch/lockfile.py",
+    "clutch/observe.py",
+    "tests/integration/test_watch.py",
+    "tests/integration/test_watch_surface_tier.py",
+    "tests/regression/lock_holder_uses_flock.py",
+    "tests/unit/test_lock_holder_flock.py",
+    "tests/unit/test_view_events.py"
+  ],
+  "inserted_lines": 131,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regression/lock_holder_uses_flock.py"
+        ],
+        "head_sha": "6d50c6876bcc2f533eda3f27445b86b39928aef3",
+        "base_sha": "f88dabe971ec2694a55c479b6a9655b962b490b6",
+        "overlay_paths": [
+          "tests/regression/lock_holder_uses_flock.py"
+        ],
+        "evidence_paths": [
+          "tickets/lock-holder-uses-flock/evidence/lock-holder-evidence.txt"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/lock-holder-uses-flock\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/lock-holder-uses-flock\nInstalled 31 packages in 162ms\n"
+        }
+      }
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 60.030927,
+        "passed": 2516,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 4.62376704486087,
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 3.9283371509518474,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 3.6501793089555576,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 3.5545440970454365,
+          "tests/unit/test_images_embedding.py::test_gate_uses_declared_presence": 2.7137779210461304,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 2.481869903043844,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 2.372164810891263,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 2.1551370980450884,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 2.1200841800309718,
+          "tests/unit/test_index_build.py::test_incremental_and_deletion": 1.8966570280026644,
+          "tests/unit/test_evidence_envelope.py::test_reexecuted_key_never_overwrites": 1.88916090503335,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply4-not json]": 1.8089510760037228,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.8001990709453821,
+          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 1.746322842896916,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.4554649280617014,
+          "tests/unit/test_index_build.py::test_git_failures_and_calls": 1.4086698959581554,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply0-exit 2]": 1.399380885064602,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[cancel]": 1.3075973449740559,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply1-exec ExecutableNotFound]": 1.284984730067663,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[spawn]": 1.2734044331591576,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[parse]": 1.2546161180362105,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply2-exec TimeoutError]": 1.2386710939463228,
+          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.213077315944247,
+          "tests/unit/test_evidence_envelope.py::test_records_and_blobs_carry_no_secret": 1.2111397470580414,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply3-exec OSError]": 1.1860220059752464,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply6-not a vector]": 1.1834419770166278,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[nonzero]": 1.1764785449486226,
+          "tests/unit/test_index_build.py::test_failed_listing_never_reads_embeddings": 1.1611289789434522,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.147131790057756,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[timeout]": 1.1462623649276793,
+          "tests/unit/test_index_sources.py::test_roadmap_and_decisions": 1.1424032479990274,
+          "tests/unit/test_runner_attempt_manifest.py::test_manifest_harvest[premise_failed]": 1.1318884108914062,
+          "tests/unit/test_provider_live_native_ids.py::test_no_id_stays_null": 1.1161424280144274,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[True]": 1.1146439750446007,
+          "tests/unit/test_runner_attempt_manifest.py::test_manifest_harvest[gate_failed]": 1.1074110398767516,
+          "tests/unit/test_index_sources.py::test_bad_roadmap[# Roadmap\\n| # | Stem | Owner | Kind | P | Depends on | Runs before | Content |\\n|---|---|---|---|---|---|---|---|\\n| 1 | `first` | x | feature | P1 | - | - | First item |\\n| ~~2~~ | ~~`second`~~ | x | feature | P2 | - | - | ~~Second item~~ |\\n| 1 | `third` | x | feature | P1 | - | - | Duplicate |\\n]": 1.0971126749645919,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply8-not a vector]": 1.0453529430087656,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply9-not a vector]": 1.0375698360148817,
+          "tests/unit/test_evidence_envelope.py::test_route_fields[first]": 1.0326266890624538,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply5-not a vector]": 1.027475903974846,
+          "tests/unit/test_index_sources.py::test_bad_roadmap[# Roadmap\\n| # | Stem | Owner | Kind | P | Depends on | Runs before | Content |\\n|---|---|---|---|---|---|---|---|\\n| \\xb2 | `first` | x | feature | P1 | - | - | First item |\\n| ~~2~~ | ~~`second`~~ | x | feature | P2 | - | - | ~~Second item~~ |\\n]": 1.0237655158853158
+        }
+      },
+      "coverage": {
+        "percent": 79.15965038890225,
+        "files": {
+          "clutch/lockfile.py": 87.93103448275862,
+          "clutch/observe.py": 67.94208893485005
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 19.003294,
+        "passed": 325,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 4.413795223925263,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 3.129157848074101,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 2.5489801289513707,
+          "tests/integration/test_spool_store_source.py::test_spool_paths_and_capture_key_owner": 2.089016298064962,
+          "tests/integration/test_mcp_app_dashboard.py::test_dashboard_bundle": 1.945377575000748,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.9444043430266902,
+          "tests/integration/test_closed_sets_single_owner.py::test_single_definitions": 1.8773998550605029,
+          "tests/integration/test_journal_duckdb_cache.py::test_concurrent_processes": 1.783715471974574,
+          "tests/integration/test_scan_owners.py::test_scans_have_single_owners": 1.4087149540428072,
+          "tests/integration/test_closed_sets_single_owner.py::test_closed_set_literals_have_one_home": 1.2570791040780023,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0316166100092232,
+          "tests/integration/test_lockfile.py::test_contention_refused_across_processes": 1.0312679270282388
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_lock_holder_flock.py",
+        "tests/unit/test_view_events.py",
+        "tests/integration/test_watch_surface_tier.py",
+        "tests/integration/test_watch.py",
+        "tests/integration/test_lockfile.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_lock_holder_flock.py tests/unit/test_view_events.py tests/integration/test_watch_surface_tier.py tests/integration/test_watch.py tests/integration/test_lockfile.py\nbringing up nodes...\nbringing up nodes...\n\nsssssss.sssssssssssssssss.ssssssssss.sss..............                   [100%]\n17 passed, 37 skipped in 5.75s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 21.255065
+    }
+  ]
+}
