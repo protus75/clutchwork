@@ -80,6 +80,10 @@ class Lockfile:
         if self._fd is None:
             raise RuntimeError(f"{self.path} is not held by this Lockfile; nothing to release")
         fd, self._fd = self._fd, None
+        try:
+            os.ftruncate(fd, 0)
+        except OSError:
+            pass
         os.close(fd)
 
 

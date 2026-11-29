@@ -4,8 +4,9 @@
 # purpose: Unit tests for view events: journal and engine-log changes after a silent baseline, filtering noise, engine lifecycle and lost-engine lines, and the stream's sleep and write loop
 # relates: [clutch/events.py]
 # owner: clutch/events.py
-# verified: a6482110
-# hash: 567cacfe4ed7e05c6b7fe6dbcdc71c98759a8752739d4bae0dc849bffb573d1f
+# verified: 040a4efe
+# hash: 55aa6d8bdf630deb6b51a54cc22f3f88100eed2a3232a787b84fd6b31885eeb0
+import fcntl
 import json
 import os
 
@@ -72,6 +73,8 @@ def test_journal_deltas_and_noise(tmp_path):
 def test_engine_lifecycle(tmp_path):
     log = tmp_path / "engine.log"
     (tmp_path / "clutch.lock").write_text(json.dumps({"pid": os.getpid(), "started_at": "2026-01-01T00:00:00+00:00"}))
+    holder = (tmp_path / "clutch.lock").open("r")
+    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
     seen, _ = events.poll(tmp_path, None)
     append(log, {"event": "engine_start", "ts": "1", "verb": "drain", "pid": os.getpid()})
     seen, lines = events.poll(tmp_path, seen)
@@ -81,6 +84,7 @@ def test_engine_lifecycle(tmp_path):
     assert lines == ["engine_stop - drain stopped (ok) -- clutch prompt drain-loop"]  # A missing stop or repeated start differs.
     assert events.poll(tmp_path, seen)[1] == []  # Repeating either lifecycle row differs.
     append(log, {"event": "engine_start", "ts": "3", "verb": "serve", "pid": os.getpid()})
+    holder.close()
     (tmp_path / "clutch.lock").unlink()
     seen, lines = events.poll(tmp_path, seen)
     assert lines == [

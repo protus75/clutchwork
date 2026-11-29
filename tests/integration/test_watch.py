@@ -4,12 +4,12 @@
 # purpose: Tests the observe snapshot and watch projections: queue order, lock holder, recent steps, menu availability, badges, box rows, holds and the read-only view verbs
 # relates: [clutch/__main__.py, clutch/box.py, clutch/git.py, clutch/help.py, clutch/lockfile.py, clutch/observe.py, clutch/rework.py, clutch/seams.py]
 # owner: clutch/observe.py
-# verified: ff6ac88d
-# hash: 682b750ace4aef87e6064af80741c35ee9bf8f6bdbc1efda4da78d5ddc1b4b07
+# verified: 040a4efe
+# hash: c8edb38cbbca96e15073926f60215968e9a7f8dc79b2e2cb2f06478e07486a15
+import fcntl
 import json
 import os
 import subprocess
-import sys
 
 import pytest
 
@@ -94,10 +94,10 @@ def test_running_needs_a_live_lock_holder_that_journaled_it(tmp_path):
     assert watch.lock_holder(tmp_path) is None
     assert watch.running_stems(tmp_path, last) == []
     (tmp_path / "clutch.lock").write_text(json.dumps({"pid": os.getpid(), "started_at": started}))
+    holder = (tmp_path / "clutch.lock").open("r")
+    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
     assert watch.running_stems(tmp_path, last) == ["live"]
-    dead = subprocess.Popen([sys.executable, "-c", "pass"])
-    dead.wait()
-    (tmp_path / "clutch.lock").write_text(json.dumps({"pid": dead.pid, "started_at": started}))
+    holder.close()
     assert watch.lock_holder(tmp_path) is None
     assert watch.running_stems(tmp_path, last) == []
 
@@ -162,14 +162,16 @@ def test_recent_steps_merges_engine_and_stage_events(tmp_path, monkeypatch):
     monkeypatch.setattr(watch, "committed_ticket_shas", lambda ctx: {})
     lines = watch.text_snapshot(ctx).split("Recent steps:\n", 1)[1].splitlines()
     assert lines == [f"  {watch.clock(r['ts'])}  " + (f"{r['stem']}  " if r["stem"] else "") + r["text"] for r in rows]
-    monkeypatch.setattr(watch.os, "kill", lambda pid, signal: None)
     (state / "clutch.lock").write_text(json.dumps({"pid": 42, "started_at": log[-1]["ts"]}))
+    holder = (state / "clutch.lock").open("r")
+    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
     matching = watch.recent_steps(state, log, 20)
     assert len(matching) == 6 and all(r["kind"] != "engine_lost" for r in matching)
     (state / "clutch.lock").write_text(json.dumps({"pid": 43, "started_at": log[-1]["ts"]}))
     different = watch.recent_steps(state, log, 20)
     assert len(different) == 7
     assert [(r["stem"], r["text"]) for r in different if r["kind"] == "engine_lost"] == [(None, "serve ended without a stop record (killed?)")]
+    holder.close()
 
 
 def test_recent_steps_triage_message_number():
@@ -241,19 +243,15 @@ def test_snapshot_lock_holder(tmp_path, monkeypatch):
     monkeypatch.setattr(watch, "committed_ticket_shas", lambda ctx: {})
     monkeypatch.setattr(watch, "commits", lambda ctx: {})
     monkeypatch.setattr(watch, "processes", lambda ctx: [(712, 1, "python -m clutch --config x.yaml review stem")])
-    monkeypatch.setattr(watch.os, "kill", lambda pid, signal: None)
     snap = watch.snapshot(ctx)
     assert snap["lock"] == "" and snap["engine"] is False  # A missing lockfile is not a live holder.
     started_at = "2026-11-06T07:19:00+00:00"
     (tmp_path / "clutch.lock").write_text(json.dumps({"pid": 712, "started_at": started_at}))
 
-    def dead(pid, signal):
-        raise ProcessLookupError
-
-    monkeypatch.setattr(watch.os, "kill", dead)
     snap = watch.snapshot(ctx)
     assert snap["lock"] == "" and snap["engine"] is False  # A stale lockfile is not a live holder.
-    monkeypatch.setattr(watch.os, "kill", lambda pid, signal: None)
+    holder = (tmp_path / "clutch.lock").open("r")
+    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
     for args, verb, engine in [
         ("python -m clutch triage", "triage", False),
         ("python -m clutch drain --detach", "drain", True),
@@ -272,6 +270,7 @@ def test_snapshot_lock_holder(tmp_path, monkeypatch):
     monkeypatch.setattr(watch, "processes", lambda ctx: [(713, 1, "python -m clutch drain")])
     snap = watch.snapshot(ctx)
     assert snap["lock"] == f"clutch since {watch.clock(started_at)} (pid 712)" and snap["engine"] is False  # An unknown verb cannot be stopped.
+    holder.close()
 
 
 def test_snapshot_display_fields(tmp_path, monkeypatch):
@@ -835,7 +834,10 @@ def test_snapshot_commit_lock_display(tmp_path, monkeypatch):
     path.write_text(json.dumps({"pid": os.getpid(), "started_at": started}))
     original = watch.Path.read_bytes
     monkeypatch.setattr(watch.Path, "read_bytes", lambda self: b"python\0-m\0clutch\0review\0stem\0" if str(self) == f"/proc/{os.getpid()}/cmdline" else original(self))
+    holder = path.open("r")
+    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
     assert watch.snapshot(ctx)["commitLock"] == f"review since {watch.clock(started)} (pid {os.getpid()})"
+    holder.close()
 
 
 def test_draft_assessment_menu_tracks_snapshot_draft(tmp_path):

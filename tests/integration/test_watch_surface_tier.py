@@ -4,8 +4,9 @@
 # purpose: Tests that observe shows each surface's tier/effort from the ticket, the spec or an escalation rung, including the watch 'now' line.
 # relates: [clutch/__init__.py, clutch/observe.py, clutch/specs/__init__.py, tests/integration/test_config.py]
 # owner: clutch/observe.py
-# verified: 38957300
-# hash: 85e4b2ee25829d5bfca7dd33b0347bd785f161a14294bf9c0b7d8b784b6970e2
+# verified: 040a4efe
+# hash: c13362514edc09a87fa003caac71b34cbd47ee823ff613c1859b00c06c12d281
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -64,11 +65,14 @@ def test_watch_now_line_shows_the_engine_capability(ctx, monkeypatch):
     journal = ctx.state / "journal"
     journal.mkdir(parents=True)
     (ctx.state / "clutch.lock").write_text(json.dumps({"pid": os.getpid(), "started_at": "2026-01-01T00:00:00+00:00"}))
+    holder = (ctx.state / "clutch.lock").open("r")
+    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
     (journal / "000001.jsonl").write_text(json.dumps({"type": "state_transition", "ticket": "alpha", "body": {"to": "running"}, "ts": "2026-01-01T00:01:00+00:00"}) + "\n")
     (ctx.state / "engine.log").write_text(json.dumps({"event": "stage_start", "stem": "alpha", "surface": "review", "ts": "2026-01-01T00:02:00+00:00"}) + "\n")
     monkeypatch.setattr(watch, "processes", lambda ctx: [])
     monkeypatch.setattr(watch, "committed_ticket_shas", lambda ctx: {})
     assert "     asked for tier/effort low/max" in watch.text_snapshot(ctx).splitlines()  # The review spec would show high/high.
+    holder.close()
 
 
 def test_resolve_uses_engine_spec_capability(ctx, rung):

@@ -1,6 +1,7 @@
 """Read-only host observations for the CLI and extension."""
 
 import asyncio
+import fcntl
 import json
 import os
 import re
@@ -172,23 +173,25 @@ def started(ctx, pid: int) -> datetime:
 
 
 def lock_holder(state: Path, name: str = "clutch.lock") -> datetime | None:
-    """When the live lock holder (drain, serve, run, review, ...) started; None when no live process holds the lock.
-
-    A killed drain leaves its lockfile behind, so a pid that no longer exists holds nothing.
-    """
+    """Return the recorded start time only while the file is locked."""
     try:
-        lock = json.loads((state / name).read_text())
-    except OSError, ValueError:
-        return None
-    if not lock.get("pid") or not lock.get("started_at"):
+        fd = os.open(state / name, os.O_RDONLY)
+    except OSError:
         return None
     try:
-        os.kill(lock["pid"], 0)
-    except ProcessLookupError:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            try:
+                lock = json.loads(os.read(fd, 65536))
+                return datetime.fromisoformat(lock["started_at"])
+            except OSError, ValueError, TypeError, KeyError:
+                return None
+        except OSError:
+            return None
         return None
-    except PermissionError:
-        pass
-    return datetime.fromisoformat(lock["started_at"])
+    finally:
+        os.close(fd)
 
 
 def lock_verb(holder: dict, name: str) -> str:
