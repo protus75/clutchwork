@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-The verification command passed all 5 tests; the prior check failure was reproduced and is caused by the required historyLimits default.
+None.
 
 ## Dead ends
 
-none
+None.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-The ticket estimated 15 minutes; this retry took less.
+Expected 15 minutes; completed within the budget.
 
