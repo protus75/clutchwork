@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.3 - 2026-11-29
+- copy-stem-ticket-context-menu: Right-clicking any ticket row in either the VS Code extension or the Antigravity MCP App dashboard offers **Copy Stem** and copies that ticket's stem to the clipboard.
+- snapshot-counts-total-merged: Make `snapshot["counts"]["merged"]` report the total settled ticket count across all history even when `merged_limit` caps the transmitted `rows`, matching `boxCounts` (which already reports total `pending`, `author`, `tombstone`, and `declined` counts regardless of `resolved_box_limit`).
+- dashboard-history-controls: Add per-list history controls to the Antigravity dashboard so operators can adjust how much history (`merged` tickets, `resolved` Suggestion Box items, and `recent steps`) `clutch_app_snapshot` loads, both from Settings and via inline "Show more" / "Show all" controls when a list is truncated.
+- bound-snapshot-status-history: Bound historical lists in `view snapshot`, `view status`, `clutch_snapshot`, `clutch_app_snapshot`, and `clutch_status` to small per-list defaults (`20`) while allowing callers to request `0`, any non-negative integer, or `"all"` (full history).
+- lock-holder-uses-flock: Fix `observe.lock_holder` and `Lockfile.release` so a released lockfile from a still-running process (such as the long-lived `clutch mcp serve` process after `clutch_app_ticket_confirm`) is never reported as held.
+- mcp-app-dedup-payload: Eliminate duplicate JSON serialization in MCP responses for app-only (`visibility == ("app",)`) tools so `clutch_app_snapshot` and other dashboard-only tools do not double their wire size.
+
 ## 0.6.2 - 2026-11-27
 - integration-suite-time-budget: Apply the same suite-level timing policy to the integration Check entry as the unit entry.
 - soft-hard-test-time-budget: Replace the single hard `[unit] budget_seconds` timer in `test-gate.toml` / `clutch.testguard` with per-check `soft_budget_seconds` and `hard_budget_seconds` in `config.yaml` (`review.mechanical[]`), timed on the pytest invocation itself via `clutch.testreport` (`elapsed`).
