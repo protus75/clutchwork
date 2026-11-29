@@ -74,3 +74,5 @@ button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
 .help-label { font-weight: bold; }
 .help-desc { flex: 1; }
 .top-bar .repo-select { max-width: 180px; }
+
+.history-footer { display: flex; align-items: center; gap: 6px; padding: 4px; color: var(--vscode-descriptionForeground); }

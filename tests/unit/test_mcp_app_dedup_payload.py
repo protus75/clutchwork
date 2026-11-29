@@ -4,8 +4,8 @@
 # purpose: Unit tests checking that app-only MCP tools return structured payloads with short non-duplicate text, that errors keep their message, and that model-visible tools still return JSON text
 # relates: [clutch/mcp.py, clutch/runner.py]
 # owner: clutch/mcp.py
-# verified: 6a2c89a7
-# hash: 92bd3c87697c63851e2c50b64cca0e7f739bac82f8a5c0359e4d45dc1a25e0eb
+# verified: 5ea78701
+# hash: 61b21a34fb4ac768648ed90c1e6c783e25eddd41119e11467755e631af0503d7
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -60,6 +60,7 @@ def test_app_success(setup_server, name):
             "refreshSeconds": 15,
             "statsWindow": "7d",
             "playAction": "drain",
+            "historyLimits": {"merged": 20, "resolvedBox": 20, "steps": 20},
             "recentRepos": [],
             "saved": [],
         },

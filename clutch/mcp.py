@@ -379,7 +379,15 @@ class ClutchMCPServer:
     def call_tool(self, name, args):
         if name == "clutch_app_ui_state":
             keys = ["details", "steps", "tickets", "box", "stats", "settings", "help"]
-            state = {"order": keys[:], "open": {k: k in keys[:3] for k in keys}, "heights": {}, "refreshSeconds": 15, "statsWindow": "7d", "playAction": "drain"}
+            state = {
+                "order": keys[:],
+                "open": {k: k in keys[:3] for k in keys},
+                "heights": {},
+                "refreshSeconds": 15,
+                "statsWindow": "7d",
+                "playAction": "drain",
+                "historyLimits": {"merged": 20, "resolvedBox": 20, "steps": 20},
+            }
 
             def merge(incoming):
                 if not isinstance(incoming, dict):
@@ -393,6 +401,12 @@ class ClutchMCPServer:
                         for key, value in values.items():
                             if key in keys and (isinstance(value, bool) if field == "open" else isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0):
                                 state[field][key] = value
+                limits = incoming.get("historyLimits")
+                if isinstance(limits, dict):
+                    for key in state["historyLimits"]:
+                        value = limits.get(key)
+                        if value == "all" or (isinstance(value, int) and not isinstance(value, bool) and value >= 0):
+                            state["historyLimits"][key] = value
                 value = incoming.get("refreshSeconds")
                 if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
                     state["refreshSeconds"] = value

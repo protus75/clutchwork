@@ -81,6 +81,7 @@ export async function createDashboardApp(options = {}) {
   let repoOpen = false, boxInitialized = false, hydrated = false, refreshing = false, timer;
   let refreshGen = 0, statsGen = 0;
   let refreshSeconds = 15, playAction = "drain", recentRepos = [];
+  let historyLimits = { merged: 20, resolvedBox: 20, steps: 20 };
   const toolbar = el("header", undefined, "top-bar"), promptBar = el("details", undefined, "agent-actions");
   const ticketsHeader = el("div", undefined, "view-header"), ticketsList = el("div"), actions = el("div", undefined, "toolbar"), detail = el("div");
   const boxHeader = el("div", undefined, "view-header"), boxList = el("div"), boxActions = el("div", undefined, "toolbar"), steps = el("div"), stats = el("div", undefined, "stats-list"), help = el("div");
@@ -95,7 +96,7 @@ export async function createDashboardApp(options = {}) {
   }
   function persist() {
     if (!hydrated) return;
-    const state = { order: Array.from(root.children).filter(n => n.dataset.section).map(n => n.dataset.section), open: {}, heights: {}, refreshSeconds, statsWindow: windowSelect.value, playAction };
+    const state = { order: Array.from(root.children).filter(n => n.dataset.section).map(n => n.dataset.section), open: {}, heights: {}, refreshSeconds, statsWindow: windowSelect.value, playAction, historyLimits: { ...historyLimits } };
     for (const [key, section] of Object.entries(sections)) { state.open[key] = section.open; if (bodies[key].style.height) state.heights[key] = parseFloat(bodies[key].style.height); }
     callTool("clutch_app_ui_state", { action: "set", state }).catch(showError);
   }
@@ -107,11 +108,28 @@ export async function createDashboardApp(options = {}) {
   const statsInput = control("Stats window", "select", ["24h", "7d", "30d", "20t"], n => { windowSelect.value = n.value; persist(); if (sections.stats.open) loadStats().catch(showError); else statsGen++; });
   windowSelect.addEventListener("change", () => { statsInput.value = windowSelect.value; persist(); if (sections.stats.open) loadStats().catch(showError); else statsGen++; });
   const playInput = control("Default play action", "select", ["drain", "serve"], n => { playAction = n.value; persist(); refresh({ force: true }); });
+  const historyInputs = {};
+  function syncHistoryInput(key) {
+    const input = historyInputs[key], value = String(historyLimits[key]);
+    input.replaceChildren(...[...new Set(["0", "20", "50", "100", "all", value])].map(v => { const option = el("option", v); option.value = v; return option; }));
+    input.value = value;
+  }
+  function setHistory(key, value) { historyLimits[key] = value; syncHistoryInput(key); persist(); return refresh({ force: true }); }
+  for (const [key, label] of [["merged", "Merged tickets history"], ["resolvedBox", "Resolved box history"], ["steps", "Recent steps history"]]) {
+    historyInputs[key] = control(label, "select", [], n => setHistory(key, n.value === "all" ? "all" : Number(n.value)));
+    syncHistoryInput(key);
+  }
+  const historyFooters = Object.fromEntries(["merged", "resolvedBox", "steps"].map(key => [key, el("div", undefined, "history-footer")]));
+  function renderHistory(key) {
+    const footer = historyFooters[key], history = snap.history?.[key];
+    footer.replaceChildren(); footer.hidden = !history || history.shown >= history.total;
+    if (!footer.hidden) footer.append(el("span", `Showing ${history.shown} of ${history.total}`), button("Show more", () => setHistory(key, Math.min(history.shown + 50, history.total))), button("Show all", () => setHistory(key, "all")));
+  }
   for (const [key, label, type] of [["retro.enabled", "Retro enabled", "checkbox"], ["retro.merges.enabled", "Retro merges enabled", "checkbox"], ["retro.merges.every", "Retro merges every", "number"], ["retro.settled.enabled", "Retro settled enabled", "checkbox"], ["retro.settled.every", "Retro settled every", "number"], ["retro.spikes.enabled", "Retro spikes enabled", "checkbox"], ["retro.spikes.count", "Retro spikes count", "number"], ["scheduler.parallel.enabled", "Parallel enabled", "checkbox"], ["scheduler.parallel.max_runs", "Parallel max runs", "number"]]) { const input = configInputs[key] = control(label, type); for (const event of ["input", "change"]) input.addEventListener(event, () => dirtyConfig.add(key)); }
   settings.append(button("Save config.yaml", async () => { const updates = {}; for (const [path, input] of Object.entries(configInputs)) { const parts = path.split("."); let target = updates; for (const part of parts.slice(0, -1)) target = target[part] ||= {}; target[parts.at(-1)] = input.type === "checkbox" ? input.checked : Number(input.value); } await callTool("clutch_app_config", { action: "set", updates }); dirtyConfig.clear(); await refresh({ force: true }); }), button("Open config.yaml", () => openFile(snap?.configPath)));
   bodies.settings.append(settings);
-  bodies.tickets.append(ticketsHeader, ticketsList); bodies.details.append(detail, actions); bodies.steps.append(steps);
-  bodies.box.append(boxHeader, boxList, boxActions); bodies.stats.append(windowSelect, stats); bodies.help.append(help);
+  bodies.tickets.append(ticketsHeader, ticketsList, historyFooters.merged); bodies.details.append(detail, actions); bodies.steps.append(steps, historyFooters.steps);
+  bodies.box.append(boxHeader, boxList, boxActions, historyFooters.resolvedBox); bodies.stats.append(windowSelect, stats); bodies.help.append(help);
   root.replaceChildren(toolbar, repoSwitcher, notice, promptBar, ...Object.values(sections));
   const menu = el("div", undefined, "context-menu"); menu.hidden = true; root.append(menu);
   function closeMenu() { menu.hidden = true; menu.replaceChildren(); }
@@ -192,7 +210,7 @@ export async function createDashboardApp(options = {}) {
     if (!poll && !isLoading) clearNotice();
     const generation = ++refreshGen; refreshing = true;
     try {
-      const [data, ping] = await Promise.all([callTool("clutch_app_snapshot"), callTool("clutch_engine_control", { action: "ping" })]); if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
+      const [data, ping] = await Promise.all([callTool("clutch_app_snapshot", { merged_limit: historyLimits.merged, resolved_box_limit: historyLimits.resolvedBox, steps_limit: historyLimits.steps }), callTool("clutch_engine_control", { action: "ping" })]); if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
       if (snap.root) recentRepos = [snap.root, ...recentRepos.filter(path => path !== snap.root)].slice(0, 10);
       const running = ping.engine && snap.engine;
       if (notice.className === "notice notice-loading") clearNotice(); repoInput.value = explicitRepo || snap.root || "";
@@ -212,6 +230,7 @@ export async function createDashboardApp(options = {}) {
       if (!boxInitialized) { sections.box.open = snap.boxCounts.pending > 0; boxInitialized = true; }
       ticketsView.render(snap); boxView.render(snap); if (changedRoot) focus = undefined; detailView.render(snap, focus); renderActions();
       steps.replaceChildren(...snap.steps.map(stepRow));
+      for (const key of Object.keys(historyFooters)) renderHistory(key);
       help.replaceChildren();
       const svg = document.querySelector("body > div[hidden] svg"); if (svg) { const diagram = el("div", undefined, "lifecycle-diagram"); diagram.append(svg.cloneNode(true)); help.append(diagram); }
       let heading, headingAdded = false;
@@ -243,6 +262,8 @@ export async function createDashboardApp(options = {}) {
   await app.connect(); connected = true; applyContext(app.getHostContext()); renderPrompts();
   const state = await callTool("clutch_app_ui_state", { action: "get" });
   recentRepos = state.recentRepos || [];
+  historyLimits = { ...historyLimits, ...state.historyLimits };
+  for (const key of Object.keys(historyInputs)) syncHistoryInput(key);
   for (const key of state.order || []) if (sections[key]) root.insertBefore(sections[key], menu);
   for (const [key, section] of Object.entries(sections)) { if (typeof state.open?.[key] === "boolean") section.open = state.open[key]; if (state.heights?.[key] != null) bodies[key].style.height = `${state.heights[key]}px`; }
   boxInitialized = state.saved?.includes("box") || false; refreshSeconds = state.refreshSeconds ?? 15; playAction = state.playAction || "drain"; windowSelect.value = state.statsWindow || "7d"; refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction; hydrated = true; schedule(); await refresh({ force: true });
