@@ -1,17 +1,17 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "08f0b6f03bdf5c547603400663b84533195d7b25",
+  "produced_at_sha": "5e747fd86323bf9793864753e59cd4f83f54d9cd",
   "stem": "bound-snapshot-status-history",
-  "attempt": 1,
-  "terminal": "gate_failed",
-  "stage": "check",
+  "attempt": 2,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "Check failed on tests/unit/test_evidence_warn_threshold.py::test_size_warning_doctor_and_status, outside the fence. Line 39 monkeypatches cli.render with `lambda projection: ...`, so the new `render(projection, resolved_box_limit=...)` call in clutch/__main__.py raises TypeError.",
-    "The ticket's Boundary contract forces `view status` to forward `resolved_box_limit` to `status.render`, so this caller test must change. Add tests/unit/test_evidence_warn_threshold.py to `## Scope fence` and `## Context` and list it in the status/CLI boundary `tests:` lines.",
-    "Next attempt: in tests/unit/test_evidence_warn_threshold.py line 39, change the stub to `lambda projection, **kw: projection + \"\\n\"`. Do not special-case the call in clutch/__main__.py to skip the kwarg at the default, because that adds a dual path.",
-    "Before refiling, grep tests/ for other monkeypatches of `cli.render` or `status.render` that use a one-argument stub, and fence each one. Add `./dev.py test tests/unit/test_evidence_warn_threshold.py` to `## Verification`."
+    "Scope fence misses a forced caller: tests/unit/test_evidence_warn_threshold.py:39 stubs status.render with a one-argument lambda, so view status forwarding short= and resolved_box_limit= raises TypeError in test_size_warning_doctor_and_status.",
+    "Amend the ticket: add tests/unit/test_evidence_warn_threshold.py to ## Scope fence and ## Context, and add it to the ## Verification command and acceptance criterion 5.",
+    "Next attempt: change that file's render stub to accept keyword arguments (e.g. lambda status, **kwargs: ...). Do not add a separate production call path in clutch/__main__.py; the ticket forbids dual-path code.",
+    "The failed branch already passes the ticket's verification (66 passed, 1 disk_io_skip). Keep that diff and fix only the stub in the newly fenced test."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
