@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-The final verification command passed with 57 tests passed and one integration test skipped by the existing disk-I/O marker; the skipped test therefore did not prove the end-to-end CLI behavior. Status merged stems retain their existing alphabetical order.
+Final verification passed with 66 tests passed and one integration test skipped by its existing disk-I/O marker; the new unit test exercises the CLI expansion.
 
 ## Dead ends
 
-Seven representative incorrect implementations were tested and detected, then restored.
+none
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-none
+Ticket budget: 20 minutes expected; actual time not measured.
 
