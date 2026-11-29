@@ -1,14 +1,14 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-Final verification passed with 66 tests passed and one integration test skipped by its existing disk-I/O marker; the new unit test exercises the CLI expansion.
+The verification command passed with 66 tests and one existing disk-I/O skip; the separate reported test fails because its render stub rejects the new keyword arguments.
 
 ## Dead ends
 
-none
+Keeping the one-argument stub or adding a special production call path would leave the retry finding unresolved or violate the ticket's no-dual-path requirement.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Ticket budget: 20 minutes expected; actual time not measured.
+The ticket budget was 20 minutes expected; this inspection and verification took less than 20 minutes.
 
