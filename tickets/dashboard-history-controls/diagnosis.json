@@ -1,17 +1,17 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "60ad95b2a77bd9eb290b1276efb3af696ff11e52",
+  "produced_at_sha": "4525dfce1dbf240888585a29236637e6d6d08f98",
   "stem": "dashboard-history-controls",
-  "attempt": 1,
-  "terminal": "gate_failed",
-  "stage": "check",
+  "attempt": 2,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "tests/unit/test_mcp_app_dedup_payload.py::test_app_success[clutch_app_ui_state] pins the exact default clutch_app_ui_state dict (order, open, heights, refreshSeconds, statsWindow, playAction, recentRepos, saved). The new historyLimits default breaks it, as the ticket requires.",
-    "The ticket can't pass as written: its Scope fence leaves out tests/unit/test_mcp_app_dedup_payload.py, yet the required historyLimits default forces an edit there. Add that file to ## Scope fence and ## Context, and list it under the boundary's tests.",
-    "Once the fence is fixed, the next attempt adds only 'historyLimits': {'merged': 20, 'resolvedBox': 20, 'steps': 20} to the expected clutch_app_ui_state dict in test_mcp_app_dedup_payload.py. Leave the rest of the branch alone: verification passed 5/5, and ruff passed.",
-    "Add tests/unit/test_mcp_app_dedup_payload.py to ## Verification so the gate's full unit run doesn't find the pinned default dict first."
+    "The ticket cannot pass as written. tests/unit/test_mcp_app_dedup_payload.py (expectation near line 56, assert at line 73) pins the exact clutch_app_ui_state dict without historyLimits, and that file is outside the scope fence.",
+    "Amend the ticket: add tests/unit/test_mcp_app_dedup_payload.py to ## Scope fence and ## Context. Its test_app_success[clutch_app_ui_state] expected dict must gain historyLimits {\"merged\": 20, \"resolvedBox\": 20, \"steps\": 20}.",
+    "Keep the existing branch work. The run record says all 5 tests in the ## Verification command passed. After the fence is amended, the only change needed is the expected-dict update in test_mcp_app_dedup_payload.py.",
+    "Add a Scope-in bullet and an acceptance check that runs tests/unit/test_mcp_app_dedup_payload.py. Otherwise Check finds this failure again, outside the ## Verification command."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
