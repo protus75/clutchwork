@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: 8cedb72b
-hash: 7ddadb7e6e6b9d64ef1409af63a17a86766b00512b238accdbf77d80a79a79bc
+verified: 6a2c89a7
+hash: 219836f4f66fe05ae3c5fd3321572a1d51b5e42e35a2ba40e19866ddf01166b6
 -->
 # Host contract
 
@@ -164,7 +164,9 @@ Config:
   required: [schema_version, state_dir, providers, routing, review, merge, engine_plane_safety_inventory]
   defaults:
     worktree_root: unset
-    snapshot_merged_limit: 100
+    snapshot_merged_limit: 20
+    snapshot_resolved_box_limit: 20
+    snapshot_steps_limit: 20
     routing_default_tier: medium
     release: {publish: false, pypi_token: UV_PUBLISH_TOKEN, packages: [], pre_build: []}
     roadmap: {ahead: 2}

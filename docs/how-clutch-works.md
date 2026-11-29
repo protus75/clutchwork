@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 65e7da15
-hash: 4a501f0fa5664421b7e2fe3d26303215ca2146c8fb948175b8424bfcb7f25b23
+verified: 6a2c89a7
+hash: f0d8c647e0c901ee306529b9f0b17aaee4563f14a632563266eb58d663792430
 -->
 # How ClutchWork works
 
@@ -57,8 +57,8 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `view watch [--once]` | no | Prints a live text view of the configured host state, refreshing every three seconds unless `--once` is supplied. |
 | `mcp hook-repo` | no | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |
 | `mcp serve` | no | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
-| `view snapshot [--all-merged]` | no | Refreshes the rebuildable journal cache and prints the extension snapshot as JSON, including the absolute state directory and `configPath`. The `snapshot_merged_limit` cap defaults to 100 merged rows; `--all-merged` includes all. |
-| `view status` | no | Prints the journal projection, overdue retro and calibration reminders, and any evidence size warning (section 10.3). Read-only. |
+| `view snapshot` | no | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a nonnegative count or `all`, defaulting to configured limits. |
+| `view status` | no | Print the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows (section 10.3). |
 | `view stats [--window W] [--split ISO] [--json] [--tree]` | no | Prints a read-only health and efficiency projection over a time or ticket window (default `7d`); `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. It is not an authority. |
 | `view events` | no | Streams actionable engine changes after a silent baseline until Ctrl-C; `--once` returns JSON, `--cursor` resumes, and `--timeout` sets the wait in seconds. |
 | `ticket lint [stem ...]` | no | Validates ticket grammar, intake claims, committable bug evidence, the time budget limits (over 30m requires a reason when not split, over 60m always splits, and `stuck` is twice `expected`), and the `drain.max_ticket_minutes` stuck ceiling and graphics judge independence without running tickets or writing files, journal events, or git state. With no stems, checks every ticket except those settled or rejected in the journal; with no journal, checks all tickets. Prints each finding and its fix, then `lint: <valid>/<total> tickets valid`. Exits 0 when valid, 1 for findings, or 2 for a missing named ticket or unreadable tickets directory. |
@@ -825,7 +825,7 @@ this section; the commit lock is not held for a run lifetime.
 2. Intake and verdict refusals for stems not settled or rejected, and reopens for unresolved messages.
 3. Total spend.
 4. The Reject queue.
-5. Every Suggestion Box message in arrival order, with its state and summary.
+5. Pending Suggestion Box messages and the newest 20 resolved messages in arrival order; `--resolved-box-limit` changes that limit or accepts `all`.
 6. Tombstones and reopens.
 7. The current retro window's scorecard and provenance.
 
@@ -881,7 +881,9 @@ with the fix. The full field inventory is in `clutch/docs/host-contract.md`. Thi
 |---|---|
 | `schema_version`, `state_dir`, `worktree_root` | config version; where state and worktrees live |
 | `providers`, `routing`, `routing_default_tier` (default `medium`) | models and which serves what (section 8); pnpm-installed `kind: cli` providers require `package`, the pnpm package preflight reads; antigravity omits it |
-| `snapshot_merged_limit` | Merged rows included by `view snapshot` (default 100), unless `--all-merged` is passed. |
+| `snapshot_merged_limit` | Maximum merged rows in snapshots (default 20). |
+| `snapshot_resolved_box_limit` | Maximum resolved Suggestion Box rows in snapshots (default 20). |
+| `snapshot_steps_limit` | Maximum recent steps in snapshots (default 20). |
 | `roadmap.ahead` | Default window for `roadmap author --ahead` (default 2). |
 | `evidence.warn_gb` | Evidence blob size warning threshold in GB; defaults to 20. |
 | `meta.paths` | Roots and kinds for file metadata; defaults to an empty list. |

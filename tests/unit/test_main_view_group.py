@@ -4,8 +4,8 @@
 # purpose: Checks how view group subcommands parse, that the old ungrouped names are refused, the refusal messages, dispatch output and the optional git lock setting
 # relates: [clutch/__main__.py, clutch/observe.py]
 # owner: clutch/__main__.py
-# verified: 2036efdf
-# hash: 57f840a250aff070f90636d5ffba4b4d0a0b8a4409c270487e4b12e5fbefe74b
+# verified: 6a2c89a7
+# hash: 596e6c565479a147fcc8ef04e8f84d011a36d0679bf2e328be956ce17defc878
 import argparse
 import json
 from types import SimpleNamespace
@@ -55,7 +55,11 @@ def test_refusals_name_group(tmp_path, capsys):
 
 
 def test_dispatch_and_optional_locks(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(entry, "load_config", lambda *a, **kw: SimpleNamespace(state_dir=tmp_path, providers=[], snapshot_merged_limit=7, evidence=SimpleNamespace(warn_gb=20)))
+    monkeypatch.setattr(
+        entry,
+        "load_config",
+        lambda *a, **kw: SimpleNamespace(state_dir=tmp_path, providers=[], snapshot_merged_limit=7, snapshot_resolved_box_limit=8, snapshot_steps_limit=9, evidence=SimpleNamespace(warn_gb=20)),
+    )
 
     class Journal:
         def __init__(self, *args):
@@ -73,11 +77,11 @@ def test_dispatch_and_optional_locks(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(observe, "snapshot", lambda ctx, **kw: calls.append(kw) or {"snapshot": 42})
     monkeypatch.setattr(observe, "text_snapshot", lambda ctx: "text view")
     monkeypatch.setattr(entry, "_status", AsyncMock(return_value="projection"))
-    monkeypatch.setattr(entry, "render", lambda value: f"rendered {value}\n")
+    monkeypatch.setattr(entry, "render", lambda value, **kw: f"rendered {value}\n")
     monkeypatch.setattr(entry, "_stats", AsyncMock(return_value={"health": 7}))
     for argv, expected in (
         (["view", "snapshot"], json.dumps({"snapshot": 42}) + "\n"),
-        (["view", "snapshot", "--all-merged"], json.dumps({"snapshot": 42}) + "\n"),
+        (["view", "snapshot", "--merged-limit", "all"], json.dumps({"snapshot": 42}) + "\n"),
         (["view", "watch", "--once"], "text view\n"),
         (["view", "status"], "rendered projection\n"),
         (["view", "stats", "--json"], json.dumps({"health": 7}) + "\n"),
@@ -85,7 +89,7 @@ def test_dispatch_and_optional_locks(tmp_path, monkeypatch, capsys):
         assert entry.main(argv, cwd=tmp_path, env={}) == 0
         out, err = capsys.readouterr()
         assert (out, err) == (expected, "")
-    assert calls == [{"merged_limit": 7}, {"merged_limit": None}]
+    assert calls == [{"merged_limit": 7, "resolved_box_limit": 8, "steps_limit": 9}, {"merged_limit": None, "resolved_box_limit": 8, "steps_limit": 9}]
     assert [env.get("GIT_OPTIONAL_LOCKS") for env in envs] == ["0", "0", "0", None, None]
     assert entry.main(["view", "stats", "--window", "0d"], cwd=tmp_path, env={}) == 2
     assert capsys.readouterr().err == "clutch view: bad window 0d -- use <N>h, <N>d, or <N>t\n"

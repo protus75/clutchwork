@@ -287,6 +287,18 @@ def _subparsers(parser):
     return next((a for a in parser._actions if isinstance(a, argparse._SubParsersAction)), None)
 
 
+def _history_limit(value):
+    if value == "all":
+        return value
+    if not value.isascii() or not value.isdigit():
+        raise argparse.ArgumentTypeError("expected a non-negative integer or all")
+    return int(value)
+
+
+def _limit_value(value, default):
+    return default if value is None else None if value == "all" else value
+
+
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="clutch", usage="%(prog)s [-h] [--config CONFIG] <command> ...", description="Host guides: clutch host docs")
     ap.add_argument("--config", type=Path, help="config path (default: config.yaml at the checkout root)")
@@ -347,25 +359,27 @@ def _parser() -> argparse.ArgumentParser:
         view_sub,
         "snapshot",
         summary="read-only JSON snapshot",
-        does="Print the extension snapshot as JSON, capped by snapshot_merged_limit (default 100); --all-merged includes all settled tickets.",
+        does="Print the extension snapshot as JSON with configurable merged, resolved box and step limits (default 20); use all for full history.",
         reads="Config, journal, journal cache, engine log, lockfiles, box, tickets and git state.",
         writes="Updates the rebuildable journal cache under the state directory.",
         lock="None.",
         exits="0 when printed; 2 on refusal.",
-        examples=["clutch view snapshot", "clutch view snapshot --all-merged"],
+        examples=["clutch view snapshot", "clutch view snapshot --merged-limit all"],
     )
-    snapshot.add_argument("--all-merged", action="store_true", help="Include all merged history.")
+    for name in ("merged", "resolved-box", "steps"):
+        snapshot.add_argument(f"--{name}-limit", type=_history_limit, metavar="N|all")
     status_parser = _command(
         view_sub,
         "status",
         summary="project current state from the journal (read-only)",
-        does="Print the journal projection of section 10.3, including overdue retro and calibration reminders; these run only when invoked; --short omits resolved Suggestion Box history, tombstones and the scorecard.",
+        does="Print the journal projection of section 10.3, including overdue retro and calibration reminders; these run only when invoked. Show up to 20 resolved Suggestion Box rows by default; --resolved-box-limit N|all changes the limit, and --short forces zero resolved rows and omits tombstones and the scorecard.",
         reads="Config, journal, box, retro spec, HEAD and committed checks records.",
         writes="Nothing.",
         lock="None.",
         exits="0 when printed; 2 on refusal.",
-        examples=["clutch view status", "clutch view status --short"],
+        examples=["clutch view status", "clutch view status --short", "clutch view status --resolved-box-limit all"],
     )
+    status_parser.add_argument("--resolved-box-limit", type=_history_limit, metavar="N|all", help="Resolved box rows (default 20); all includes full history.")
     status_parser.add_argument("--short", action="store_true", help="Omit resolved Suggestion Box entries, tombstones and scorecard.")
     stats = _command(
         view_sub,
@@ -1589,7 +1603,16 @@ def main(
 
         context = _observe_context(repo, config, args.config, exec_, checkout.git, env)
         if args.view_verb == "snapshot":
-            print(json.dumps(observe.snapshot(context, merged_limit=None if args.all_merged else config.snapshot_merged_limit)))
+            print(
+                json.dumps(
+                    observe.snapshot(
+                        context,
+                        merged_limit=_limit_value(args.merged_limit, config.snapshot_merged_limit),
+                        resolved_box_limit=_limit_value(args.resolved_box_limit, config.snapshot_resolved_box_limit),
+                        steps_limit=_limit_value(args.steps_limit, config.snapshot_steps_limit),
+                    )
+                )
+            )
         elif args.once:
             print(observe.text_snapshot(context))
         else:
@@ -1645,7 +1668,7 @@ def main(
         from clutch.evidence.store import EvidenceStore, size_warning
 
         projection = asyncio.run(_status(checkout))
-        print(render(projection, short=True) if args.short else render(projection), end="")
+        print(render(projection, short=args.short, resolved_box_limit=_limit_value(args.resolved_box_limit, 20)), end="")
         fs = checkout.fs
         store = EvidenceStore(config.state_dir, fs, fs.read_bytes, fs.size, lambda text: text)
         if message := size_warning(store, config.evidence.warn_gb):

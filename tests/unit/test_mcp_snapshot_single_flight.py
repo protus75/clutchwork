@@ -4,8 +4,8 @@
 # purpose: Tests that MCP snapshot calls share one in-flight run per key, run distinct keys at the same time, keep no cached result after a call finishes, and pass errors to all waiters so the next call retries.
 # relates: [clutch/mcp.py]
 # owner: clutch/mcp.py
-# verified: 5ece7b08
-# hash: 26f9aaad4d299f6dd9ce0411d9a60fdebc82cd171f40939ca9244afa1dfece4b
+# verified: 6a2c89a7
+# hash: 30015a3d0776ff52034fc89106cd5eec744ee5879dda5c4b7a2765cf1f51bdd6
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
@@ -20,7 +20,7 @@ def setup_server(tmp_path, monkeypatch):
 
     def checkout(repo):
         path = tmp_path / (repo or "one")
-        cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=17)
+        cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=17, snapshot_resolved_box_limit=18, snapshot_steps_limit=19)
         return SimpleNamespace(repo=path, config=cfg, fs=SimpleNamespace(read_bytes=None, size=None)), str(path)
 
     monkeypatch.setattr(server, "checkout", checkout)
@@ -53,7 +53,7 @@ def test_shared_flight_and_fresh_read(tmp_path, monkeypatch):
     started, release = threading.Event(), threading.Event()
     calls = []
 
-    def snapshot(ctx, *, merged_limit):
+    def snapshot(ctx, *, merged_limit, **kwargs):
         calls.append((ctx, merged_limit))
         started.set()
         if not release.wait(3):
@@ -77,13 +77,13 @@ def test_shared_flight_and_fresh_read(tmp_path, monkeypatch):
     assert calls == [(str(tmp_path / "one"), 17)] * 2
 
 
-@pytest.mark.parametrize("second", [{"repo": "two"}, {"all_merged": True}])
+@pytest.mark.parametrize("second", [{"repo": "two"}, {"merged_limit": "all"}, {"resolved_box_limit": 4}, {"steps_limit": 5}])
 def test_distinct_keys_run_concurrently(tmp_path, monkeypatch, second):
     server = setup_server(tmp_path, monkeypatch)
     barrier = threading.Barrier(2, timeout=3)
     calls = []
 
-    def snapshot(ctx, *, merged_limit):
+    def snapshot(ctx, *, merged_limit, **kwargs):
         calls.append((ctx, merged_limit))
         barrier.wait()
         return {"context": ctx, "limit": merged_limit}
@@ -93,7 +93,7 @@ def test_distinct_keys_run_concurrently(tmp_path, monkeypatch, second):
         first = pool.submit(call, server)
         other = pool.submit(call, server, **second)
         results = [first.result(timeout=5)["structuredContent"], other.result(timeout=5)["structuredContent"]]
-    expected = [(str(tmp_path / "one"), 17), (str(tmp_path / second.get("repo", "one")), None if second.get("all_merged") else 17)]
+    expected = [(str(tmp_path / "one"), 17), (str(tmp_path / second.get("repo", "one")), None if second.get("merged_limit") == "all" else 17)]
     # Wrong: serialize distinct keys, share a slot, or pass the wrong merged limit.
     assert sorted(calls, key=str) == sorted(expected, key=str)
     assert results == [{"context": ctx, "limit": limit} for ctx, limit in expected]
@@ -104,7 +104,7 @@ def test_error_wakes_waiter_and_next_call_retries(tmp_path, monkeypatch):
     started, release = threading.Event(), threading.Event()
     calls = []
 
-    def snapshot(ctx, *, merged_limit):
+    def snapshot(ctx, *, merged_limit, **kwargs):
         calls.append((ctx, merged_limit))
         if len(calls) == 1:
             started.set()

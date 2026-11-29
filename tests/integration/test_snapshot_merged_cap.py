@@ -4,15 +4,15 @@
 # purpose: Tests that `view snapshot` caps merged rows at snapshot_merged_limit, shows all with --all-merged, and that config refuses a zero limit.
 # relates: [clutch/__main__.py, clutch/config.py, tests/integration/test_config.py, tests/integration/test_drain.py, tests/snapshot_scale_fixture.py]
 # owner: clutch/observe.py
-# verified: 38957300
-# hash: 0bb358212fbe4a9a622e2a52c2ed2c8d8fecfb4722663a21ad92f54ce65f30a3
+# verified: 7e335cdb
+# hash: 50908ac064d40d5bf5f0202f15a06ea553c46674ad8d6c3fc8fe2d5ec89f00a3
 import json
 import os
 
 import pytest
 
 from clutch import __main__ as entry
-from clutch.config import ConfigError, load_config
+from clutch.config import load_config
 from tests.config_helpers import VALID
 from tests.drain_helpers import confirmed
 from tests.snapshot_scale_fixture import git
@@ -26,10 +26,9 @@ def test_cli_cap_and_config(tmp_path, capsys):
     git(tmp_path, "config", "user.email", "fixture@example.com")
     config = tmp_path / "config.yaml"
     config.write_text(VALID)
-    assert load_config(config, cwd=tmp_path).snapshot_merged_limit == 100
+    assert load_config(config, cwd=tmp_path).snapshot_merged_limit == 20
     config.write_text(VALID + "\nsnapshot_merged_limit: 0\n")
-    with pytest.raises(ConfigError, match="snapshot_merged_limit"):
-        load_config(config, cwd=tmp_path)
+    assert load_config(config, cwd=tmp_path).snapshot_merged_limit == 0
     config.write_text(VALID + "\nsnapshot_merged_limit: 2\n")
     for i in range(5):
         path = tmp_path / "tickets" / f"item-{i}" / "ticket.md"
@@ -43,7 +42,7 @@ def test_cli_cap_and_config(tmp_path, capsys):
     journal.write_text(
         "".join(json.dumps(dict(v=1, type="state_transition", ts=f"2026-08-0{i + 1}T12:00:00+00:00", ticket=f"item-{i}", key=None, body={"to": "merged", "commit": sha})) + "\n" for i in range(5))
     )
-    for flag, expected in (([], 2), (["--all-merged"], 5)):
+    for flag, expected in (([], 2), (["--merged-limit", "all"], 5)):
         assert entry.main(["--config", str(config), "view", "snapshot", *flag], cwd=tmp_path, env=os.environ) == 0
         output = json.loads(capsys.readouterr().out)
         assert sum(row["section"] == "merged" for row in output["rows"]) == expected

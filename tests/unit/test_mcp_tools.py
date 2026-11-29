@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: 38fbe4ee
-# hash: f2b13589d80d2536ac29e3f58d52a0185258d8fca84e36db80ead6c293a781f9
+# verified: 6a2c89a7
+# hash: a41a37382705bb80d687ee3c79858f39f2f54d086e6bfc8827c6d60b5b387117
 from types import SimpleNamespace
 
 import pytest
@@ -62,15 +62,15 @@ def test_schemas_and_prompts(tmp_path, monkeypatch):
 
 def test_tools_use_shared_functions(tmp_path, monkeypatch):
     server = mcp.ClutchMCPServer(last_repo_path=tmp_path / "last-repo", ui_state_path=tmp_path / "ui-state.json", default_cwd=tmp_path, sleep=lambda _: None, monotonic=lambda: 13)
-    cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=17, evidence=SimpleNamespace(warn_gb=1))
+    cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=17, snapshot_resolved_box_limit=18, snapshot_steps_limit=19, evidence=SimpleNamespace(warn_gb=1))
     fs = SimpleNamespace(read_bytes=lambda p: b"", size=lambda p: 0)
     checkout = SimpleNamespace(config=cfg, fs=fs, repo=tmp_path)
     monkeypatch.setattr(server, "checkout", lambda repo: (checkout, "context"))
     seen = []
     monkeypatch.setattr(observe, "snapshot", lambda ctx, **kw: seen.append((ctx, kw)) or {"rows": [1]})
-    result = server.dispatch("tools/call", {"name": "clutch_snapshot", "arguments": {"all_merged": True}})
+    result = server.dispatch("tools/call", {"name": "clutch_snapshot", "arguments": {"merged_limit": "all"}})
     assert result["structuredContent"] == {"rows": [1]}
-    assert seen == [("context", {"merged_limit": None})]
+    assert seen == [("context", {"merged_limit": None, "resolved_box_limit": 18, "steps_limit": 19})]
     monkeypatch.setattr(mcp.events, "wait_once", lambda state, **kw: seen.append(kw) or ("next", ["event"], False))
     result = server.dispatch("tools/call", {"name": "clutch_wait_event", "arguments": {"cursor": "old", "timeout_seconds": 8}})
     assert result["structuredContent"] == {"cursor": "next", "events": ["event"], "timed_out": False}
@@ -142,12 +142,14 @@ def test_tool_routes(tmp_path, monkeypatch):
     class Projection:
         scorecard: str = "included"
         merged: tuple = ("done",)
+        box: tuple = ()
+        tombstones: tuple = ()
 
     async def projection(checkout):
         return Projection()
 
     monkeypatch.setattr(entry, "_status", projection)
-    monkeypatch.setattr(status, "render", lambda projection, short: "status text")
+    monkeypatch.setattr(status, "render", lambda projection, short, **kw: "status text")
 
     def call(tool, **arguments):
         return server.dispatch("tools/call", {"name": "clutch_" + tool, "arguments": arguments})
@@ -276,12 +278,12 @@ def test_context_suggest_shared(tmp_path):
 
 
 def test_invalid_wait_and_snapshot_limit(tmp_path, monkeypatch):
-    cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=9)
+    cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=9, snapshot_resolved_box_limit=18, snapshot_steps_limit=19)
     checkout = SimpleNamespace(config=cfg, fs=SimpleNamespace(read_bytes=None, size=None), repo=tmp_path)
     server = mcp.ClutchMCPServer(last_repo_path=tmp_path / "last-repo", ui_state_path=tmp_path / "ui-state.json", default_cwd=tmp_path)
     monkeypatch.setattr(server, "checkout", lambda repo: (checkout, "ctx"))
     limits = []
-    monkeypatch.setattr(observe, "snapshot", lambda ctx, *, merged_limit: limits.append(merged_limit) or {"rows": []})
+    monkeypatch.setattr(observe, "snapshot", lambda ctx, *, merged_limit, **kw: limits.append(merged_limit) or {"rows": []})
     server.dispatch("tools/call", {"name": "clutch_snapshot"})
     assert limits == [9]
 

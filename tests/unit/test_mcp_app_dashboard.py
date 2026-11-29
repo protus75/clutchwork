@@ -4,8 +4,8 @@
 # purpose: Unit tests for the MCP dashboard: the ui://clutch/dashboard.html resource protocol (list, read, wrong URI, missing or empty bundle) and the clutch_open_dashboard, clutch_app_snapshot and clutch_app_stats tools
 # relates: [clutch/mcp.py]
 # owner: clutch/mcp.py
-# verified: 13fb8abf
-# hash: d7050cd0fe98422e92bb23065f2290ee18ace74a576455e72e079284abbe13ee
+# verified: 6a2c89a7
+# hash: e212085e5037aa04ea8dd478097793170184e26115b095538a416c8c8e4e3bc3
 import io
 import json
 from datetime import UTC, datetime
@@ -84,7 +84,7 @@ def test_dashboard_tools(tmp_path, monkeypatch):
     } and not empty.get("isError")
     assert call("clutch_open_dashboard", repo=str(tmp_path / "missing"))["structuredContent"]["code"] == "invalid_repo"
     (tmp_path / "tickets").mkdir()
-    cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=17)
+    cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=17, snapshot_resolved_box_limit=18, snapshot_steps_limit=19)
     checkout = SimpleNamespace(repo=tmp_path, config=cfg, fs=SimpleNamespace(read_bytes=None, size=None), journal=SimpleNamespace(read=lambda: ["history"]))
     monkeypatch.setattr(server, "checkout", lambda repo: (checkout, "context"))
     snapshot = {
@@ -113,9 +113,9 @@ def test_dashboard_tools(tmp_path, monkeypatch):
         "pendingBox": 3,
         "version": mcp.version("clutchwork"),
     }
-    observe.assert_called_once_with("context", merged_limit=17)
-    assert call("clutch_app_snapshot", all_merged=True)["structuredContent"] == snapshot
-    observe.assert_called_with("context", merged_limit=None)
+    observe.assert_called_once_with("context", merged_limit=17, resolved_box_limit=18, steps_limit=19)
+    assert call("clutch_app_snapshot", merged_limit="all")["structuredContent"] == snapshot
+    observe.assert_called_with("context", merged_limit=None, resolved_box_limit=18, steps_limit=19)
     collect = AsyncMock(return_value={"distinct": 8})
     tree = Mock(return_value=["distinct tree"])
     monkeypatch.setattr(mcp.stats, "collect_stats", collect)

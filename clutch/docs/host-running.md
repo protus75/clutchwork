@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: c07897c9
-hash: 7b738f448cc09a350435be54e7167ba93917c6fc2b3d56a769a2959105cdc311
+verified: 6a2c89a7
+hash: 85f55c078a4547bf5dae35157376fba649f86a3a0aba66bcbbc5f96c6802d7a0
 -->
 # Running ClutchWork on a host
 
@@ -23,8 +23,8 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `view watch` | Yes | Show the live text view; `--once` prints one view. |
 | `mcp hook-repo` | Yes | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |
 | `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
-| `view snapshot` | Yes | Print the extension snapshot as JSON; `snapshot_merged_limit` caps merged rows at 100 by default, and `--all-merged` includes all. |
-| `view status` | Yes | Show the journal projection and any evidence size warning. Also reports overdue retro and calibration reminders without running them. |
+| `view snapshot` | Yes | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a count or `all` (configured defaults are 20). |
+| `view status` | Yes | Show the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows. |
 | `view stats` | Yes | Show the read-only health and efficiency projection; `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. |
 | `view events` | Yes | Stream actionable engine changes after a silent baseline; `--once` returns JSON, `--cursor` resumes, and `--timeout` sets the wait in seconds. |
 | `ticket lint` | Yes | Validate tickets and graphics judge independence without writing. |

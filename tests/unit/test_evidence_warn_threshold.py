@@ -5,8 +5,8 @@
 # purpose: Checks that provider calls never prune evidence automatically and that the size warning appears in view status and host doctor only above evidence.warn_gb
 # relates: [clutch/__main__.py, clutch/doctor.py, clutch/evidence/store.py, clutch/seams.py, tests/cli_helpers.py, tests/evidence_records.py]
 # owner: clutch/evidence/store.py
-# verified: 2036efdf
-# hash: 54172028b2c1d31480b11bd57ed8d79732923585661701864bffcd66bc49dec7
+# verified: 65b8038a
+# hash: c4d9808a275edd4e03a2f0e4e7e9d38ef1918e1e0cdd3cab87c395e702ef6f31
 
 import asyncio
 from unittest.mock import AsyncMock
@@ -36,7 +36,7 @@ def test_size_warning_doctor_and_status(tmp_path, monkeypatch, capsys):
     store = EvidenceStore(tmp_path / ".clutch/state", fs, fs.read_bytes, fs.size, lambda x: x)
     store.put_blob(b"seed")
     monkeypatch.setattr(cli, "_status", AsyncMock(return_value="projection"))
-    monkeypatch.setattr(cli, "render", lambda projection: projection + "\n")
+    monkeypatch.setattr(cli, "render", lambda projection, **kw: projection + "\n")
     size = [20 * 10**9]
     monkeypatch.setattr(LocalFileSystem, "size", lambda self, path: size[0])
     store.size = fs.size

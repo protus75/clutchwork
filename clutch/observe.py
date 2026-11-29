@@ -324,9 +324,9 @@ def capability(ctx, events: list[dict], stem: str, surface: str) -> str:
     return f"{tier}/{effort}" + (" (escalated)" if rung else "")
 
 
-def read_lines(path: Path, limit: int) -> list[dict]:
+def read_lines(path: Path, limit: int | None) -> list[dict]:
     rows = []
-    for line in path.read_text(errors="replace").splitlines()[-limit:]:
+    for line in path.read_text(errors="replace").splitlines()[-limit:] if limit is not None else path.read_text(errors="replace").splitlines():
         try:
             rows.append(json.loads(line))
         except ValueError:
@@ -461,7 +461,7 @@ def queue(ctx, events: list[dict], last_state: dict[str, dict], running: set[str
     return ordered + [row for row in rows if row[1] in by_stem]
 
 
-def recent_steps(state: Path, log: list[dict], limit: int) -> list[dict]:
+def recent_steps(state: Path, log: list[dict], limit: int | None) -> list[dict]:
     """Merge stage and engine lifetime events, newest first."""
     rows = []
     lifecycle = [e for e in log if e.get("event") in ("engine_start", "engine_stop")]
@@ -551,10 +551,6 @@ def text_snapshot(ctx) -> str:
             stem = f"{row['stem']}  " if row["stem"] is not None else ""
             lines.append(f"  {clock(row['ts'])}  {stem}{row['text']}")
     return "\n".join(lines)
-
-
-# Recent Steps keeps more history than watch's 8 because its view scrolls.
-STEPS = 40
 
 
 def load_tickets(ctx, skip: set[str]) -> tuple[dict, dict]:
@@ -782,12 +778,12 @@ def _format_verdict_decision(verb, stem, decision, reason) -> str:
     return f"{target}: {decision} -- {reason}"
 
 
-def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
+def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | None = None, steps_limit: int | None = None) -> dict:
     state = ctx.state
     help, help_pick_items = help_payload()
     now = datetime.now().astimezone()
     events = journal(state)
-    log = read_lines(engine_log_path(state), 4000) if (engine_log_path(state)).exists() else []
+    log = read_lines(engine_log_path(state), None if steps_limit is None or steps_limit > 4000 else 4000) if (engine_log_path(state)).exists() else []
     history = as_events(events)
     facts = journal_facts(state, history)
     last = last_bodies(history)
@@ -803,6 +799,7 @@ def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
         return last.get(stem, {}).get("to")
 
     merged = sorted((s for s in last if to(s) in SETTLED), key=lambda s: last[s]["ts"], reverse=True)
+    merged_total = len(merged)
     merged = merged[:merged_limit]
     alive = lock_holder(state) is not None
     interrupted = set(facts.orphans) if not alive else set()
@@ -966,7 +963,13 @@ def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
     messages = box.messages()
     labels = {id: (cls, label, summary) for id, cls, label, summary in project([], box=box).box}
     box_rows = []
+    resolved_total = sum(m.status != "pending" for m in messages)
+    resolved_shown = 0
     for m in reversed(messages):
+        if m.status != "pending":
+            if resolved_box_limit is not None and resolved_shown >= resolved_box_limit:
+                continue
+            resolved_shown += 1
         cls, label, summary = labels[m.id]
         fields = [["Summary", m.summary], ["Origin", m.origin]]
         if m.stage is not None:
@@ -1009,7 +1012,8 @@ def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
                 "link": link,
             }
         )
-    steps = recent_steps(state, log, STEPS)
+    all_steps = recent_steps(state, log, None)
+    steps = all_steps[:steps_limit]
     for step in steps:
         surface = step.pop("surface", None)
         attempt = step.pop("attempt", None)
@@ -1079,6 +1083,11 @@ def snapshot(ctx, *, merged_limit: int | None = None) -> dict:
         "commitLock": commit_lock,
         "rows": rows,
         "steps": steps,
+        "history": {
+            "merged": {"shown": len(merged), "total": merged_total, "limit": merged_limit},
+            "resolvedBox": {"shown": resolved_shown, "total": resolved_total, "limit": resolved_box_limit},
+            "steps": {"shown": len(steps), "total": len(all_steps), "limit": steps_limit},
+        },
         "blockedCount": len(blocked_stems) + len(invalid),
     }
 

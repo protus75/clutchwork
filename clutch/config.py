@@ -328,7 +328,9 @@ class Config(StrictModel):
     worktree_root: PathField | None = None
     providers: Annotated[list[Provider], Field(min_length=1)]
     routing: Annotated[list[Route], Field(min_length=1)]
-    snapshot_merged_limit: Count = 100
+    snapshot_merged_limit: Annotated[int, Field(ge=0)] = 20
+    snapshot_resolved_box_limit: Annotated[int, Field(ge=0)] = 20
+    snapshot_steps_limit: Annotated[int, Field(ge=0)] = 20
     routing_default_tier: AgentTier = "medium"
     review: Review
     merge: Merge

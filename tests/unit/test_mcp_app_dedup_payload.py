@@ -4,8 +4,8 @@
 # purpose: Unit tests checking that app-only MCP tools return structured payloads with short non-duplicate text, that errors keep their message, and that model-visible tools still return JSON text
 # relates: [clutch/mcp.py, clutch/runner.py]
 # owner: clutch/mcp.py
-# verified: 8146f435
-# hash: 30edc35ca6548acfe8a58c0085b389dacfdc87f65ca939586cf01dd021d4f2ab
+# verified: 6a2c89a7
+# hash: 92bd3c87697c63851e2c50b64cca0e7f739bac82f8a5c0359e4d45dc1a25e0eb
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -20,7 +20,14 @@ from clutch import mcp, runner
 def setup_server(tmp_path, monkeypatch):
     server = mcp.ClutchMCPServer(ui_state_path=tmp_path / "state", clock=lambda: datetime(2026, 1, 2, tzinfo=UTC))
     part = SimpleNamespace(model_dump=lambda **kwargs: {"distinct": 42})
-    cfg = SimpleNamespace(state_dir=tmp_path, snapshot_merged_limit=7, retro=SimpleNamespace(enabled=True, merges=part, settled=part, spikes=part), scheduler=SimpleNamespace(parallel=part))
+    cfg = SimpleNamespace(
+        state_dir=tmp_path,
+        snapshot_merged_limit=7,
+        snapshot_resolved_box_limit=20,
+        snapshot_steps_limit=20,
+        retro=SimpleNamespace(enabled=True, merges=part, settled=part, spikes=part),
+        scheduler=SimpleNamespace(parallel=part),
+    )
     checkout = SimpleNamespace(repo=tmp_path, config=cfg, fs=SimpleNamespace(read_bytes=None, size=None), journal=SimpleNamespace(read=lambda: []))
     monkeypatch.setattr(server, "checkout", lambda repo: (checkout, "context"))
     monkeypatch.setattr(mcp, "_read_ui_state", lambda path: {})

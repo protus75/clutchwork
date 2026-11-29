@@ -4,7 +4,7 @@ A projection, never an authority: no gate or dispatch decision reads its renderi
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from types import MappingProxyType
 from typing import Literal
 
@@ -297,13 +297,44 @@ def project(events: Iterable[Event], *, alive: bool = True, box=None, policy=Non
     )
 
 
-def render(status: Status, *, short: bool = False) -> str:
+def _bounded_box(box, limit):
+    resolved = [row for row in box if row[2] not in {"pending", "reopened"}]
+    selected = resolved if limit is None else resolved[-limit:] if limit else []
+    selected_ids = {row[0] for row in selected}
+    return tuple(row for row in box if row[2] in {"pending", "reopened"} or row[0] in selected_ids), len(selected), len(resolved)
+
+
+def bound_status_payload(status: Status, *, short: bool = False, merged_limit: int | None = 20, resolved_box_limit: int | None = 20) -> dict:
+    if short:
+        merged_limit = resolved_box_limit = 0
+    box, shown, total = _bounded_box(status.box, resolved_box_limit)
+    merged = status.merged if merged_limit is None else status.merged[-merged_limit:] if merged_limit else ()
+    result = {item.name: getattr(status, item.name) for item in fields(status)}
+    result.update(
+        merged=list(merged),
+        box=[list(row) for row in box],
+        history={
+            "merged": {"shown": len(merged), "total": len(status.merged), "limit": merged_limit},
+            "resolvedBox": {"shown": shown, "total": total, "limit": resolved_box_limit},
+        },
+    )
+    if short:
+        result.pop("scorecard", None)
+        result.pop("tombstones", None)
+    return result
+
+
+def render(status: Status, *, short: bool = False, resolved_box_limit: int | None = 20) -> str:
     def block(name: str, lines: Iterable[str]) -> str:
         return f"{name}:\n" + ("\n".join(f"- {line}" for line in lines) or "(none)")
 
     pending_box = tuple(row for row in status.box if row[2] in {"pending", "reopened"})
     resolved_count = len(status.box) - len(pending_box)
-    box_rows = pending_box if short else status.box
+    box_rows, resolved_shown, _ = _bounded_box(status.box, 0 if short else resolved_box_limit)
+    box_header = f"Suggestion Box ({len(pending_box)} pending, {resolved_count} resolved"
+    if not short and resolved_shown < resolved_count:
+        box_header += f"; showing {resolved_shown} resolved"
+    box_header += ")"
     sections = [
         f"merged:\n{len(status.merged)}",
         block("in flight", status.in_flight),
@@ -313,7 +344,7 @@ def render(status: Status, *, short: bool = False) -> str:
         f"spend:\n${status.spend_usd:.2f}",
         block("Reject queue", (f"{stem}: {body['to']} at {body.get('stage', 'unknown')} -- ticket confirm {stem} after editing, or ticket reject {stem}" for stem, body in status.reject)),
         block(
-            f"Suggestion Box ({len(pending_box)} pending, {resolved_count} resolved)",
+            box_header,
             (f"{id}: {cls}: {label}: {summary}" for id, cls, label, summary in box_rows),
         ),
     ]

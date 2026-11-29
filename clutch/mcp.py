@@ -13,7 +13,7 @@ from contextlib import redirect_stdout
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import unquote, urlparse
 
 import duckdb
@@ -88,12 +88,19 @@ class AppConfig(Repo):
     updates: dict[str, object] | None = None
 
 
+HistoryLimit = Annotated[int, Field(ge=0, strict=True)] | Literal["all"] | None
+
+
 class Snapshot(Repo):
-    all_merged: bool = False
+    merged_limit: HistoryLimit = None
+    resolved_box_limit: HistoryLimit = None
+    steps_limit: HistoryLimit = None
 
 
 class Status(Repo):
     short: bool = False
+    merged_limit: HistoryLimit = None
+    resolved_box_limit: HistoryLimit = None
 
 
 class Stats(Repo):
@@ -454,7 +461,7 @@ class ClutchMCPServer:
             value = selected(cfg)
             return value, "ok"
         elif name == "clutch_open_dashboard":
-            snapshot = observe.snapshot(ctx, merged_limit=cfg.snapshot_merged_limit)
+            snapshot = observe.snapshot(ctx, merged_limit=cfg.snapshot_merged_limit, resolved_box_limit=cfg.snapshot_resolved_box_limit, steps_limit=cfg.snapshot_steps_limit)
             value = {
                 "repo": str(checkout.repo),
                 "tab": args.tab,
@@ -465,7 +472,12 @@ class ClutchMCPServer:
             }
             return value, f"ClutchWork dashboard ready for {checkout.repo}."
         if name in {"clutch_snapshot", "clutch_app_snapshot"}:
-            key = (str(checkout.repo), bool(args.all_merged))
+
+            def limit(value, default):
+                return default if value is None else None if value == "all" else value
+
+            limits = (limit(args.merged_limit, cfg.snapshot_merged_limit), limit(args.resolved_box_limit, cfg.snapshot_resolved_box_limit), limit(args.steps_limit, cfg.snapshot_steps_limit))
+            key = (str(checkout.repo), *limits)
             with self._snapshot_lock:
                 flight = self._snapshots.get(key)
                 leader = flight is None
@@ -474,7 +486,7 @@ class ClutchMCPServer:
                     self._snapshots[key] = flight
             if leader:
                 try:
-                    flight["value"] = observe.snapshot(ctx, merged_limit=None if args.all_merged else cfg.snapshot_merged_limit)
+                    flight["value"] = observe.snapshot(ctx, merged_limit=limits[0], resolved_box_limit=limits[1], steps_limit=limits[2])
                 except BaseException as exc:
                     flight["error"] = exc
                 finally:
@@ -488,14 +500,14 @@ class ClutchMCPServer:
             value = flight["value"]
         elif name == "clutch_status":
             from clutch.__main__ import _status
-            from clutch.status import render
+            from clutch.status import bound_status_payload, render
 
             projection = asyncio.run(_status(checkout))
-            value = _json(projection)
-            if args.short:
-                value.pop("scorecard", None)
+            merged_limit = 20 if args.merged_limit is None else None if args.merged_limit == "all" else args.merged_limit
+            resolved_limit = 20 if args.resolved_box_limit is None else None if args.resolved_box_limit == "all" else args.resolved_box_limit
+            value = _json(bound_status_payload(projection, short=args.short, merged_limit=merged_limit, resolved_box_limit=resolved_limit))
             value.update(version=version("clutchwork"), evidence_warning=size_warning(store, cfg.evidence.warn_gb))
-            return value, render(projection, short=args.short)
+            return value, render(projection, short=args.short, resolved_box_limit=resolved_limit)
         elif name in {"clutch_stats", "clutch_app_stats"}:
             history, now = checkout.journal.read(), self.clock()
             try:
