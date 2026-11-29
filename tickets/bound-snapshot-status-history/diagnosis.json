@@ -1,0 +1,22 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "36692121deec1bd7c2bc441167ac2bcea211271c",
+  "stem": "bound-snapshot-status-history",
+  "attempt": 0,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "reject",
+  "lessons": [
+    "The scope fence is missing two files that the MCP change forces: tests/unit/test_mcp_app_dedup_payload.py (fixture near line 23) and tests/regression/mcp_app_dedup_payload.py (probe near line 20). Add both to the fence and to Context.",
+    "Both files build a config object without snapshot_resolved_box_limit and snapshot_steps_limit. After the fence is widened, add those two fields (value 20) next to snapshot_merged_limit so the clutch_app_snapshot and clutch_snapshot calls stop returning errors.",
+    "Add tests/unit/test_mcp_app_dedup_payload.py to the Verification command and acceptance criterion 5, so the fixture repair is proven by the gate instead of only noticed during implementation.",
+    "The in-fence work is already committed (36692121d) and verification passed (57 passed). The next attempt should only fix the two fixtures and keep the existing clutch/mcp.py, observe.py and status.py changes.",
+    "tests/integration/test_snapshot_merged_cap.py was skipped by the existing disk-I/O marker, so acceptance criterion 6 (end-to-end --merged-limit all) is not proven. The revised ticket needs a gate that actually runs it."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
