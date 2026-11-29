@@ -1,10 +1,10 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-The prior attempt had committed the generated dashboard bundle; the follow-up commit removes it from the branch’s net changes.
+The verification command passed all 5 tests; the prior check failure was reproduced and is caused by the required historyLimits default.
 
 ## Dead ends
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 15 minutes; completed within the budget.
+The ticket estimated 15 minutes; this retry took less.
 
