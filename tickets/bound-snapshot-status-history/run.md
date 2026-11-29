@@ -4,7 +4,7 @@ ok
 
 ## Surprises / judgment calls
 
-The existing one-argument stub reproduced the reported TypeError; the final verification passed with 68 tests passed and one integration test skipped by its existing marker.
+The final verification passed with 68 tests passed and one integration test skipped under its existing disk-I/O marker; the unit test covers the log read window.
 
 ## Dead ends
 
