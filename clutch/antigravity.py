@@ -74,8 +74,11 @@ def plugin_manifest(version_str: str | None = None) -> dict[str, object]:
     }
 
 
-def mcp_config(executable: str | Path | None = None) -> dict[str, object]:
-    return {"mcpServers": {MCP_SERVER_NAME: {"command": str(executable or sys.executable), "args": list(MCP_ARGS)}}}
+def mcp_config(executable: str | Path | None = None, *, path: str | None = None) -> dict[str, object]:
+    server = {"command": str(executable or sys.executable), "args": list(MCP_ARGS)}
+    if path:
+        server["env"] = {"PATH": path}
+    return {"mcpServers": {MCP_SERVER_NAME: server}}
 
 
 def portable_mcp_config() -> dict[str, object]:
@@ -103,11 +106,18 @@ def portable_bundle_files(*, version_str: str | None = None, logo_bytes: bytes) 
 
 
 def install_plugin(
-    *, plugin_dir: Path, fs: FileSystem, executable: str | Path | None = None, logo_bytes: bytes | None = None, logo_path: Path = DEFAULT_LOGO_PATH, version_str: str | None = None
+    *,
+    plugin_dir: Path,
+    fs: FileSystem,
+    executable: str | Path | None = None,
+    logo_bytes: bytes | None = None,
+    logo_path: Path = DEFAULT_LOGO_PATH,
+    version_str: str | None = None,
+    path: str | None = None,
 ) -> list[Path]:
     files = {
         plugin_dir / "plugin.json": (json.dumps(plugin_manifest(version_str), indent=2) + "\n").encode(),
-        plugin_dir / "mcp_config.json": (json.dumps(mcp_config(executable), indent=2) + "\n").encode(),
+        plugin_dir / "mcp_config.json": (json.dumps(mcp_config(executable, path=path), indent=2) + "\n").encode(),
         plugin_dir / "hooks.json": (json.dumps(hooks_config(executable), indent=2) + "\n").encode(),
         plugin_dir / "assets/logo.png": fs.read_bytes(logo_path) if logo_bytes is None else logo_bytes,
         plugin_dir / "rules/AGENTS.md": PLUGIN_RULES.encode(),

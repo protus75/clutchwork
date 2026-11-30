@@ -1464,7 +1464,7 @@ def main(
             if target is None:
                 raise runner.Refusal("HOME is missing or blank", "set HOME or use --plugin-dir PATH")
             fs = LocalFileSystem()
-            paths = antigravity.install_plugin(plugin_dir=target, fs=fs)
+            paths = antigravity.install_plugin(plugin_dir=target, fs=fs, path=env.get("PATH"))
             if args.verify:
                 findings = antigravity.verify_plugin(target, fs=fs)
                 if findings:

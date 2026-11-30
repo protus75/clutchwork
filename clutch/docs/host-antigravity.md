@@ -4,12 +4,12 @@ kind: guide
 purpose: Host guide for installing and signing in to the Antigravity CLI (agy), declaring it in config.yaml, probing it and adding it to routing.
 relates: [clutch/providers.py, clutch/config.py, clutch/evidence/antigravity.py]
 owner: engine
-verified: 69d790e1
-hash: 1e8f1645f67947360589c78b4583961cc510de798deb9bd299c5abaad67df9ea
+verified: b9709632
+hash: cefcfffb108a436d62d741e0a15086a8b84d6e2a2bb933006c42f923bb1d085b
 -->
 # Antigravity provider setup
 
-Antigravity CLI (`agy`) is a CLI provider using ambient login. Install it with the installer at https://antigravity.google/cli/install.sh; it installs `agy` to `~/.local/bin/agy`. Ensure that directory is on `PATH`, then run `agy` interactively to sign in.
+Antigravity CLI (`agy`) is a CLI provider using ambient login. Install it with the installer at https://antigravity.google/cli/install.sh; it installs `agy` to `~/.local/bin/agy`. Ensure that directory is on `PATH`, then run `agy` interactively to sign in. Install the plugin with `clutch host antigravity`; it records the installing shell's `PATH` for the MCP server. Re-run `clutch host antigravity` to refresh the recorded `PATH`.
 
 Run `clutch config update` to list available models. Declare the provider in `config.yaml` without a pnpm package:
 
