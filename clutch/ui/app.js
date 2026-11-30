@@ -129,7 +129,7 @@ export async function createDashboardApp(options = {}) {
   settings.append(button("Save config.yaml", async () => { const updates = {}; for (const [path, input] of Object.entries(configInputs)) { const parts = path.split("."); let target = updates; for (const part of parts.slice(0, -1)) target = target[part] ||= {}; target[parts.at(-1)] = input.type === "checkbox" ? input.checked : Number(input.value); } await callTool("clutch_app_config", { action: "set", updates }); dirtyConfig.clear(); await refresh({ force: true }); }), button("Open config.yaml", () => openFile(snap?.configPath)));
   bodies.settings.append(settings);
   bodies.tickets.append(ticketsHeader, ticketsList, historyFooters.merged); bodies.details.append(detail, actions); bodies.steps.append(steps, historyFooters.steps);
-  bodies.box.append(boxHeader, boxList, boxActions, historyFooters.resolvedBox); bodies.stats.append(windowSelect, stats); bodies.help.append(help);
+  bodies.box.append(boxHeader, boxActions, boxList, historyFooters.resolvedBox); bodies.stats.append(windowSelect, stats); bodies.help.append(help);
   root.replaceChildren(toolbar, repoSwitcher, notice, promptBar, ...Object.values(sections));
   const menu = el("div", undefined, "context-menu"); menu.hidden = true; root.append(menu);
   function closeMenu() { menu.hidden = true; menu.replaceChildren(); }

@@ -62,6 +62,15 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
  assert(find(dashboard,'Bulk Triage'));
  for(const [k,title] of [['tickets','Tickets'],['details','Details'],['steps','Recent Steps']]) { assert(section(k).open); assert(find(section(k),title)); }
  assert(section('box').open); // A fresh state opens pending suggestions.
+ const boxBody=section('box').children[1], boxToolbar=boxBody.children[1];
+ // Reject an action bar below the rows, a misplaced footer, or a toolbar outside this section.
+ assert.equal(boxBody.children[0].className,'view-header'); assert.equal(boxToolbar.className,'toolbar');
+ assert(rowNode(boxBody.children[2],'id','one')); assert.equal(boxBody.children[3].className,'history-footer'); assert.equal(boxBody.children.length,4);
+ const boxBulk=find(boxToolbar,'Bulk Triage'); assert(boxBulk && boxBulk.tag==='button');
+ const beforeBoxTriage=calls.length; boxBulk.click(); await tick();
+ const boxTriageCalls=calls.slice(beforeBoxTriage); const boxTriage=boxTriageCalls.find(x=>x.name==='clutch_box_triage');
+ assert(boxTriage && JSON.stringify(boxTriage.arguments)==='{"ids":[]}'); // Reject another tool or nonempty selection.
+ assert(boxTriageCalls.some(x=>x.name==='clutch_app_snapshot')); // Reject mutation without refreshing.
  for(const k of ['stats','settings','help']) assert(!section(k).open);
  assert(!all(dashboard,n=>n.tag==='nav'&&n.className==='tabs').length);
  const steps=all(section('steps'),n=>n.className.startsWith('step-row ')); assert.equal(steps.length,JSON.parse(process.argv[3]).length+1); assert.equal(steps[0].children[1].className,'step-time'); assert(steps.at(-1).className.includes('step-warning'));
