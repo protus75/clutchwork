@@ -1,0 +1,156 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "891d3e9e4034195031888ebbd491b83ab5b3d688",
+  "stem": "antigravity-mcp-config-records-path",
+  "passed": true,
+  "changed_files": [
+    "clutch/__main__.py",
+    "clutch/antigravity.py",
+    "clutch/docs/host-antigravity.md",
+    "tests/unit/test_antigravity_mcp_path.py"
+  ],
+  "inserted_lines": 62,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 28.257814,
+        "passed": 2532,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.259994533844292,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.5225927580613643,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.3914699529996142,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.3676502599846572,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.2056197739439085,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.166537896846421,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.1551806370262057,
+          "tests/unit/test_evidence_scoped_key.py::test_scoped_key_evidence": 1.040781383169815,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[True]": 1.01473937893752,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.000865965965204
+        }
+      },
+      "coverage": {
+        "percent": 79.37732304863914,
+        "files": {
+          "clutch/__main__.py": 82.39339752407153,
+          "clutch/antigravity.py": 98.4375
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 11.38303,
+        "passed": 326,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.6756887369556352,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.6464874820085242,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.5613704400602728,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.3754308810457587,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0086615791078657
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_antigravity_mcp_path.py",
+        "tests/unit/test_antigravity_plugin.py",
+        "tests/integration/test_antigravity_plugin.py",
+        "tests/unit/test_main_host_group.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_antigravity_mcp_path.py tests/unit/test_antigravity_plugin.py tests/integration/test_antigravity_plugin.py tests/unit/test_main_host_group.py\nbringing up nodes...\nbringing up nodes...\n\n.................                                                        [100%]\n17 passed in 1.73s\n",
+      "base_red": false,
+      "seconds": 7.309141
+    }
+  ]
+}
