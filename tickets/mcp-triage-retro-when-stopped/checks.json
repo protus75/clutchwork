@@ -1,0 +1,185 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "44a97e0266ebeafdd31d4c212402ddeef4b6bbb1",
+  "stem": "mcp-triage-retro-when-stopped",
+  "passed": true,
+  "changed_files": [
+    "clutch/mcp.py",
+    "clutch/serve.py",
+    "clutch/ui/app.js",
+    "tests/mcp_app_dashboard.js",
+    "tests/mcp_app_dashboard_stopped.js",
+    "tests/regress_mcp_triage_retro_when_stopped.py",
+    "tests/unit/test_mcp_control_and_tickets.py",
+    "tests/unit/test_mcp_surface_contract.py",
+    "tests/unit/test_mcp_triage_retro_detached.py"
+  ],
+  "inserted_lines": 187,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regress_mcp_triage_retro_when_stopped.py"
+        ],
+        "head_sha": "44a97e0266ebeafdd31d4c212402ddeef4b6bbb1",
+        "base_sha": "293af56d1af697975411fe0b3596cc1bc78a71fd",
+        "overlay_paths": [
+          "tests/mcp_app_dashboard_stopped.js",
+          "tests/regress_mcp_triage_retro_when_stopped.py"
+        ],
+        "evidence_paths": [
+          "tickets/mcp-triage-retro-when-stopped/evidence/bulk-triage-error.txt"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-triage-retro-when-stopped\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-triage-retro-when-stopped\nInstalled 31 packages in 24ms\n"
+        }
+      }
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 21.561605,
+        "passed": 2538,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.0711900158785284,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3593708870466799,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.2245267210528255,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.0934485220350325,
+          "tests/unit/test_evidence_scoped_key.py::test_scoped_key_evidence": 1.0747730010189116,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.0146209390368313
+        }
+      },
+      "coverage": {
+        "percent": 79.37814723043722,
+        "files": {
+          "clutch/mcp.py": 96.04449938195303,
+          "clutch/serve.py": 64.02714932126698
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 17.28949,
+        "passed": 326,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.0795107260346413,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3603974289726466,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.2189368098042905,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0142626750748605,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0049732299521565
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_mcp_triage_retro_detached.py",
+        "tests/unit/test_mcp_surface_contract.py",
+        "tests/unit/test_mcp_control_and_tickets.py",
+        "tests/unit/test_lock_holder_flock.py",
+        "tests/integration/test_mcp_app_dashboard.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_mcp_triage_retro_detached.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_control_and_tickets.py tests/unit/test_lock_holder_flock.py tests/integration/test_mcp_app_dashboard.py\nbringing up nodes...\nbringing up nodes...\n\n.........................................................                [100%]\n57 passed in 1.81s\n",
+      "base_red": false,
+      "seconds": 6.263314
+    }
+  ]
+}
