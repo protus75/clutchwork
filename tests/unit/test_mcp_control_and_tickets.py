@@ -5,8 +5,8 @@
 # purpose: Unit tests for the MCP server's mutation tools: ticket authoring, lint, ordering, verdicts, the suggestion box, triage, engine start and control, retro, and domain-error projection. They use fake process, lock, and provider seams.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/control.py, clutch/hostfiles.py, clutch/journal.py, clutch/lockfile.py]
 # owner: engine
-# verified: 13fb8abf
-# hash: e10401c40473e234eba036afa165716cb16186d5630f5e1ce80fad0ba2d58f66
+# verified: bac1a4c7
+# hash: 4a01ba4b4c65d1670c22b8f740dd2bcd0cc71651dc44293f836c7693cb866811
 
 import asyncio
 import io
@@ -241,7 +241,7 @@ def test_box_triage_idle_and_busy(rig, monkeypatch):
     monkeypatch.setattr(runner, "triage_or_submit", inline)
     id_ = "box-named"
     result = call(server, "box_triage", ids=[id_])
-    assert result["isError"] and result["structuredContent"]["code"] == "engine_not_running"
+    assert result["structuredContent"] == {"started": True, "pid": 321, "output": str(checkout.config.state_dir / "triage.out")}
     inline.assert_not_awaited()
     for verb in ("serve", "drain"):
         monkeypatch.setattr(runner, "_locked", held(verb))
@@ -355,7 +355,7 @@ def test_retro_idle_and_busy(rig, monkeypatch):
     original = runner.run_or_submit_retro
     monkeypatch.setattr(runner, "run_or_submit_retro", inline)
     result = call(server, "engine_retro")
-    assert result["isError"] and result["structuredContent"]["code"] == "engine_not_running"
+    assert result["structuredContent"] == {"started": True, "pid": 321, "output": str(checkout.config.state_dir / "retro.out")}
     inline.assert_not_awaited()
     submit = AsyncMock(return_value=SimpleNamespace(request_id="retro-request"))
     # Wrong: Queued retro reported failed.

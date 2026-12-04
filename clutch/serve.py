@@ -852,13 +852,13 @@ async def serve(
     return await owner.run()
 
 
-def start_detached(repo, state_dir, verb, *, config_path=None, env, spawn=seams.spawn_detached):
+def start_detached(repo, state_dir, verb, *, group="engine", args=(), config_path=None, env, spawn=seams.spawn_detached):
     if observe.lock_holder(state_dir) is not None:
         raise runner.Refusal("writer lock held", "wait for the current writer to finish, then retry", code="lock_held")
     output = state_dir / f"{verb}.out"
     if verb == "serve":
         prior_size, prior_lifecycle = capture_startup_baseline(state_dir, output)
-    pid = spawn([sys.executable, "-m", "clutch", *(["--config", str(config_path)] if config_path else []), "engine", verb], cwd=repo, env=env, output=output)
+    pid = spawn([sys.executable, "-m", "clutch", *(["--config", str(config_path)] if config_path else []), group, verb, *args], cwd=repo, env=env, output=output)
     if verb == "serve" and not wait_detached_startup(state_dir, pid, output, prior_size=prior_size, prior_lifecycle=prior_lifecycle):
         raise runner.Refusal("detached serve startup timed out", f"inspect {output} and check the engine status")
     return pid, output

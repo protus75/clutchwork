@@ -4,8 +4,8 @@
 # purpose: Unit tests for the MCP server's surface: tool visibility, the host prompt, stdio pings while a wait is running, triage and retro calls that only submit work and fail when the lock is held, and doctor acceptance of both plugin config forms.
 # relates: [clutch/antigravity.py, clutch/lockfile.py, clutch/mcp.py, clutch/runner.py, tests/fakes.py]
 # owner: engine
-# verified: 7926699a
-# hash: 723d1f1102e09b6873c722f1816fc87ad50c364ab195c6c5560f316303e323bd
+# verified: bac1a4c7
+# hash: 30f7f8037ae1fcb5ba55d26c75d0586468f8899df8a0c29da22cbd96b9a096fb
 import io
 import json
 import queue
@@ -13,7 +13,7 @@ import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -100,7 +100,7 @@ def test_submit_only(monkeypatch, tmp_path, tool, verb, holder):
         return SimpleNamespace(request_id="request-42")
 
     checkout = SimpleNamespace(config=SimpleNamespace(state_dir=tmp_path), fs=SimpleNamespace(read_bytes=None, size=None), repo=tmp_path, git=GitFake(describe="instance"), clock=lambda: None)
-    server = mcp.ClutchMCPServer(default_cwd=tmp_path)
+    server = mcp.ClutchMCPServer(default_cwd=tmp_path, spawn=Mock(return_value=123))
     monkeypatch.setattr(server, "checkout", lambda repo: (checkout, None))
     monkeypatch.setattr(runner, "_locked", lock)
     target = AsyncMock(side_effect=submit)
@@ -108,10 +108,14 @@ def test_submit_only(monkeypatch, tmp_path, tool, verb, holder):
     result = server.dispatch("tools/call", {"name": tool, "arguments": {"ids": ["box-a"]} if verb == "triage" else {}})
     if holder in ("serve", "drain"):
         assert result["structuredContent"] == {"submitted": True, "request_id": "request-42"}
+        server.spawn.assert_not_called()  # Wrong: spawn while an engine owns the lock.
         assert target.await_args.args[2] == verb
         assert target.await_args.kwargs == ({"ids": ["box-a"]} if verb == "triage" else {})
+    elif holder:
+        assert result["isError"] and result["structuredContent"]["code"] == "lock_held"
+        server.spawn.assert_not_called()
     else:
-        assert result["isError"] and result["structuredContent"]["code"] == ("lock_held" if holder else "engine_not_running")
+        assert result["structuredContent"] == {"started": True, "pid": 123, "output": str(tmp_path / f"{verb}.out")}
 
 
 def test_doctor_accepts_both_configs(tmp_path):

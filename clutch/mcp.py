@@ -221,14 +221,15 @@ TOOLS: dict[str, ToolSpec] = {
 }
 
 
-async def _submit_only(checkout, verb, *, ids=None):
+async def _submit_or_detach(checkout, verb, *, ids=None, config_path=None, env, spawn):
     try:
         async with runner._locked(checkout.config.state_dir, verb, instance_id=await checkout.git.describe(checkout.repo), clock=checkout.clock):
             pass
     except LockHeld as exc:
         request = await runner.submit_engine(checkout, exc, verb, **({"ids": ids} if verb == "triage" else {}))
         return {"submitted": True, "request_id": request.request_id}
-    raise runner.Refusal("engine is not running", "start the engine with clutch_engine_start or run clutch box triage / clutch engine retro from the CLI", code="engine_not_running")
+    pid, output = serve.start_detached(checkout.repo, checkout.config.state_dir, verb, group="box" if verb == "triage" else "engine", args=ids or (), config_path=config_path, env=env, spawn=spawn)
+    return {"started": True, "pid": pid, "output": output}
 
 
 def _json(value):
@@ -591,14 +592,14 @@ class ClutchMCPServer:
         elif name == "clutch_box_dismiss":
             value = {"lines": asyncio.run(runner.dismiss_boxes(checkout, args.ids, lock_ctx_factory=runner._locked))}
         elif name == "clutch_box_triage":
-            value = asyncio.run(_submit_only(checkout, "triage", ids=args.ids))
+            value = asyncio.run(_submit_or_detach(checkout, "triage", ids=args.ids, config_path=self.config_path if checkout.repo == self.cwd else None, env=self.env, spawn=self.spawn))
         elif name == "clutch_engine_start":
             pid, output = serve.start_detached(checkout.repo, cfg.state_dir, args.mode, config_path=self.config_path if checkout.repo == self.cwd else None, env=self.env, spawn=self.spawn)
             value = {"pid": pid, "output": output}
         elif name == "clutch_engine_control":
             value = observe.ping_engine(cfg.state_dir) if args.action == "ping" else asyncio.run(runner.control_engine(checkout, args.action))
         elif name == "clutch_engine_retro":
-            value = asyncio.run(_submit_only(checkout, "retro"))
+            value = asyncio.run(_submit_or_detach(checkout, "retro", config_path=self.config_path if checkout.repo == self.cwd else None, env=self.env, spawn=self.spawn))
         else:
             text, catalog = self.prompt(checkout, ctx, args.kind, args.stems, args.name)
             value = catalog if catalog is not None else {"text": text}
