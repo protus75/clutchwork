@@ -1,0 +1,13 @@
+Observed failure in Antigravity ClutchWork dashboard (2026-12-04):
+
+Engine state in top bar: "Engine: stopped" (Drain / Serve buttons visible; Bulk Triage and Run Retro hidden from top bar).
+Action: Clicked "Bulk Triage" button inside the Suggestion Box section.
+
+Error banner displayed:
+  ⚠ engine_not_running
+  engine is not running
+  start the engine with clutch_engine_start or run clutch box triage / clutch engine retro from the CLI
+
+Cause:
+- clutch/mcp.py dispatches clutch_box_triage and clutch_engine_retro to _submit_only(), which raises Refusal(..., code="engine_not_running") whenever no serve/drain engine holds the lock, instead of spawning a detached CLI process like clutch_engine_start does.
+- clutch/ui/app.js hides Bulk Triage (line 226) and Run Retro (line 225) from .top-bar when the engine is stopped, while still rendering Bulk Triage (line 188) and Triage (lines 170, 190) in the Suggestion Box section.
