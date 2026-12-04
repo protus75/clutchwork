@@ -51,7 +51,7 @@ Make `clutch_box_triage` and `clutch_engine_retro` spawn a detached CLI process 
 - observable change: `.top-bar` renders **Run Retro** whether the engine is running or stopped, and renders **Bulk Triage** whenever `(snap.boxCounts?.pending ?? 0) > 0` whether the engine is running or stopped. Clicking either shows `Triage started (pid <pid>)` / `Triage started` or `Retro started (pid <pid>)` / `Retro started` when the tool returns `started`/`pid`, while preserving `Triage submitted...` / `Retro submitted...` for inbox receipts.
 - compatibility: running-engine toolbar buttons, icons, and inbox confirmation notices remain unchanged.
 - acceptance: stopped-engine renders include **Run Retro** and (when pending > 0) **Bulk Triage** in `.top-bar`, hide **Bulk Triage** when pending == 0, and surface detached-start confirmation in `.notice`.
-- tests: `tests/mcp_app_dashboard.js` (via `tests/integration/test_mcp_app_dashboard.py`) and `tests/regress_mcp_triage_retro_when_stopped.py`
+- tests: `tests/mcp_app_dashboard.js` (via `tests/integration/test_mcp_app_dashboard.py`), `tests/mcp_app_dashboard_stopped.js`, and `tests/regress_mcp_triage_retro_when_stopped.py`
 - post-merge source of truth: `clutch/ui/app.js`
 
 ## Scope in / Scope out
@@ -62,7 +62,8 @@ Scope in:
 - `tests/unit/test_mcp_surface_contract.py` and `tests/unit/test_mcp_control_and_tickets.py`: update the idle-lock assertions for `clutch_box_triage` and `clutch_engine_retro` from `engine_not_running` to detached spawn via injected `server.spawn`.
 - `tests/mcp_app_dashboard.js`: update the stopped-engine `.top-bar` assertion so **Run Retro** and **Bulk Triage** (when pending > 0) remain visible in `.top-bar`, and assert detached-start notice rendering (`{started: true, pid: ...}` and `{started: true}`).
 - `tests/unit/test_mcp_triage_retro_detached.py`: new unit tests covering `serve.start_detached` with `group`/`args` and `clutch_box_triage` / `clutch_engine_retro` detached spawn argv, `config_path`, `env`, output path, and response shape.
-- `tests/regress_mcp_triage_retro_when_stopped.py`: standalone regression script speaking the `regression_result` JSON protocol that checks both `clutch_box_triage` / `clutch_engine_retro` idle behavior (with fake `spawn` and unlocked `_locked`) and the built dashboard `.top-bar` when stopped.
+- `tests/mcp_app_dashboard_stopped.js`: new standalone Node DOM harness (modeling `tests/mcp_app_dashboard_switch_errors.js`) that renders the built dashboard bundle with `engineRunning=false`, `snap.engine=false`, and `snap.boxCounts.pending=2` and asserts `.top-bar` includes **Bulk Triage** and **Run Retro** and displays detached-start confirmation in `.notice`.
+- `tests/regress_mcp_triage_retro_when_stopped.py`: standalone regression script speaking the `regression_result` JSON protocol that checks `clutch_box_triage` / `clutch_engine_retro` idle behavior (with fake `spawn` and unlocked `_locked`) and builds the UI bundle with `dev.build_ui_bundle` to run `node tests/mcp_app_dashboard_stopped.js <bundle>`.
 
 Scope out:
 - `vscode-clutchwork/`, `clutch/runner.py`, `clutch/triage.py`, `clutch/retro.py`, `clutch/antigravity.py`, and `clutch/docs/`.
@@ -76,6 +77,7 @@ Scope out:
 - tests/unit/test_mcp_control_and_tickets.py
 - tests/unit/test_mcp_triage_retro_detached.py
 - tests/mcp_app_dashboard.js
+- tests/mcp_app_dashboard_stopped.js
 - tests/regress_mcp_triage_retro_when_stopped.py
 
 ## Acceptance criteria
@@ -104,3 +106,4 @@ Scope out:
 uv run python tests/regress_mcp_triage_retro_when_stopped.py
 ```
 - carries: tests/regress_mcp_triage_retro_when_stopped.py
+- carries: tests/mcp_app_dashboard_stopped.js
