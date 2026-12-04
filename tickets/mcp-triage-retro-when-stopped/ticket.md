@@ -10,7 +10,6 @@ kind: bug
 
 ## Context
 - clutch/serve.py::start_detached
-- clutch/mcp.py::_submit_only
 - clutch/mcp.py::ClutchMCPServer.call_tool
 - clutch/ui/app.js
 - tests/unit/test_mcp_surface_contract.py::test_submit_only
