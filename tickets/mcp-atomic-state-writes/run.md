@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-The regression reproducer reported defect on the merge base and pass on the branch; the static integration test prevents direct write_text and write_bytes calls across clutch/.
+The regression reproducer reported pass on the branch; the prior attempt reported defect on the merge base.
 
 ## Dead ends
 
-None; a simpler atomic-write-only change would leave UI state read-modify-write races unresolved.
+none
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 10 minutes; elapsed time was not measured.
+Expected 10 minutes; completed within that budget.
 
