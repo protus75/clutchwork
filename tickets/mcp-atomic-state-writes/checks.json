@@ -1,7 +1,7 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "7780312471e4ed13e030776ecae40dc44ce6b200",
+  "produced_at_sha": "4c12af058ee25cc1a138d8c6770791de9afe5888",
   "stem": "mcp-atomic-state-writes",
   "passed": true,
   "changed_files": [
@@ -10,7 +10,7 @@
     "tests/repro_mcp_atomic_state_writes.py",
     "tests/unit/test_mcp_atomic_state_writes.py"
   ],
-  "inserted_lines": 177,
+  "inserted_lines": 179,
   "bypassed": [],
   "reports": [
     {
@@ -67,8 +67,8 @@
           "python",
           "tests/repro_mcp_atomic_state_writes.py"
         ],
-        "head_sha": "7780312471e4ed13e030776ecae40dc44ce6b200",
-        "base_sha": "a5d9f8e115bc250abd4f608eab2e09126b480005",
+        "head_sha": "4c12af058ee25cc1a138d8c6770791de9afe5888",
+        "base_sha": "c95c8b992182c8be2cda9f66bacd6ebf13102261",
         "overlay_paths": [
           "tests/repro_mcp_atomic_state_writes.py"
         ],
@@ -83,7 +83,7 @@
         "base": {
           "rc": 1,
           "regression_result": "defect",
-          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-atomic-state-writes\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-atomic-state-writes\nInstalled 31 packages in 47ms\n"
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-atomic-state-writes\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-atomic-state-writes\nInstalled 31 packages in 21ms\n"
         }
       }
     },
@@ -105,25 +105,18 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 25.874719,
+        "seconds": 25.926442,
         "passed": 2541,
         "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.907118648290634,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.7073279747273773,
-          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.650751917855814,
-          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.4455506328959018,
-          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.345126933651045,
-          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.3430503651034087,
-          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.2110418328084052,
-          "tests/unit/test_index_build.py::test_incremental_and_deletion": 1.137459556106478,
-          "tests/unit/test_images_checks.py::test_bad_artifact_names_path[None]": 1.0989655300509185,
-          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.0666536891367286,
-          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.057255884166807,
-          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.027011695317924,
-          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 1.0222276712302119,
-          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.0036493360530585
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.2518881340511143,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.4019675152376294,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.2536425578873605,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.2222750892397016,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.0883425942156464,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.0617523062974215,
+          "tests/unit/test_evidence_scoped_key.py::test_scoped_key_evidence": 1.0218009070958942
         }
       },
       "coverage": {
@@ -139,16 +132,16 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 19.223667,
+        "seconds": 15.8329,
         "passed": 327,
         "failed": 0,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.183751280186698,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.5889005451463163,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.4457024461589754,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1501382598653436,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0045830651652068
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.3013643210288137,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.5829777768813074,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.540523984003812,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.2935832312796265,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0077771332580596
         }
       }
     },
@@ -178,9 +171,9 @@
         "tests/integration/test_no_raw_file_writes.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/unit/test_mcp_atomic_state_writes.py tests/unit/test_mcp_repo_resolution.py tests/unit/test_mcp_recent_repos.py tests/unit/test_mcp_ui_state_and_config.py tests/integration/test_no_raw_file_writes.py\nbringing up nodes...\nbringing up nodes...\n\n........                                                                 [100%]\n8 passed in 3.40s\n",
+      "tail": "$ uv run pytest -q tests/unit/test_mcp_atomic_state_writes.py tests/unit/test_mcp_repo_resolution.py tests/unit/test_mcp_recent_repos.py tests/unit/test_mcp_ui_state_and_config.py tests/integration/test_no_raw_file_writes.py\nbringing up nodes...\nbringing up nodes...\n\n........                                                                 [100%]\n8 passed in 1.82s\n",
       "base_red": false,
-      "seconds": 9.59747
+      "seconds": 6.325361
     }
   ]
 }
