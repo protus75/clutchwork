@@ -321,6 +321,7 @@ class ClutchMCPServer:
         self.ui_state_path = (
             ui_state_path if ui_state_path is not None else (Path(self.env["XDG_CONFIG_HOME"]) if self.env.get("XDG_CONFIG_HOME") else Path.home() / ".config") / "clutch" / "dashboard-state.json"
         )
+        self._state_lock = threading.Lock()
         self._snapshot_lock = threading.Lock()
         self._snapshots = {}
         self.client_supports_roots = False
@@ -352,19 +353,25 @@ class ClutchMCPServer:
         git = self.git_factory(exec_, env={**child_env(self.env, cfg), "GIT_OPTIONAL_LOCKS": "0"}, timeout=30.0, commit_lock=CommitLock(cfg.state_dir, clock=self.clock, sleep=asyncio.sleep))
         checkout = runner.Checkout(root, cfg, self.env, exec_, git, Journal(cfg.state_dir, self.clock), fs, self.clock)
         ctx = observe.Context(root, cfg.state_dir, (path or root / "config.yaml"), exec_, git, {**child_env(self.env, cfg), "GIT_OPTIONAL_LOCKS": "0"})
-        try:
-            self.last_repo_path.parent.mkdir(parents=True, exist_ok=True)
-            self.last_repo_path.write_text(str(root), encoding="utf-8")
-        except OSError:
-            pass
-        state = _read_ui_state(self.ui_state_path)
-        recent = state.get("recentRepos")
-        state["recentRepos"] = _recent_repos([str(root.resolve()), *(recent if isinstance(recent, list) else [])])
-        try:
-            self.ui_state_path.parent.mkdir(parents=True, exist_ok=True)
-            self.ui_state_path.write_text(json.dumps(state), encoding="utf-8")
-        except OSError:
-            pass
+        with self._state_lock:
+            try:
+                try:
+                    remembered = self.last_repo_path.read_text(encoding="utf-8").strip()
+                except OSError, UnicodeError:
+                    remembered = ""
+                if remembered != str(root):
+                    fs.write(self.last_repo_path, str(root).encode("utf-8"))
+            except OSError:
+                pass
+            state = _read_ui_state(self.ui_state_path)
+            recent = state.get("recentRepos")
+            updated = _recent_repos([str(root.resolve()), *(recent if isinstance(recent, list) else [])])
+            if recent != updated:
+                state["recentRepos"] = updated
+                try:
+                    fs.write(self.ui_state_path, json.dumps(state).encode("utf-8"))
+                except OSError:
+                    pass
         return checkout, ctx
 
     def prompt(self, checkout, ctx, kind, stems, name=None):
@@ -415,18 +422,18 @@ class ClutchMCPServer:
                     if incoming.get(field) in allowed:
                         state[field] = incoming[field]
 
-            incoming = _read_ui_state(self.ui_state_path)
-            merge(incoming)
-            state["recentRepos"] = _recent_repos(incoming.get("recentRepos"))
-            saved = [key for key, value in incoming.get("open", {}).items() if key in keys and isinstance(value, bool)] if isinstance(incoming.get("open"), dict) else []
-            if args.action == "set":
-                merge(args.state)
-                try:
-                    self.ui_state_path.parent.mkdir(parents=True, exist_ok=True)
-                    self.ui_state_path.write_text(json.dumps(state), encoding="utf-8")
-                except OSError:
-                    pass
-            result = {**state, "saved": saved}
+            with self._state_lock:
+                incoming = _read_ui_state(self.ui_state_path)
+                merge(incoming)
+                state["recentRepos"] = _recent_repos(incoming.get("recentRepos"))
+                saved = [key for key, value in incoming.get("open", {}).items() if key in keys and isinstance(value, bool)] if isinstance(incoming.get("open"), dict) else []
+                if args.action == "set":
+                    merge(args.state)
+                    try:
+                        LocalFileSystem().write(self.ui_state_path, json.dumps(state).encode("utf-8"))
+                    except OSError:
+                        pass
+                result = {**state, "saved": saved}
             return result, "ok"
         if name == "clutch_open_dashboard" and args.repo is None and self.default_repo() is None:
             value = {"repo": None, "tab": args.tab, "ready": False, "version": version("clutchwork"), "message": "Supply a ClutchWork checkout path to load the dashboard."}
