@@ -1,0 +1,23 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "7780312471e4ed13e030776ecae40dc44ce6b200",
+  "stem": "mcp-atomic-state-writes",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "retry",
+  "lessons": [
+    "In tests/unit/test_mcp_atomic_state_writes.py test_unwritable_state_paths (~line 75), stop pointing server.last_repo_path and server.ui_state_path at tmp_path itself. LocalFileSystem.write (clutch/seams.py) writes .<name>.tmp next to the target, which puts a stray file in pytest's shared base",
+    "Fix it with the reviewer's paved road: blocked = tmp_path / \"blocked\"; blocked.mkdir(); then set server.last_repo_path = blocked and server.ui_state_path = blocked, so the leftover temp file stays inside tmp_path. Keep the test's assertions as they are.",
+    "Leave clutch/mcp.py, tests/integration/test_no_raw_file_writes.py and tests/repro_mcp_atomic_state_writes.py unchanged. Review found the fix correct, and the reproducer gave defect on base and pass on the branch.",
+    "After the edit, rerun the ticket's ## Verification command exactly as written (./dev.py test ... tests/integration/test_no_raw_file_writes.py) and confirm all tests pass."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    0
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
