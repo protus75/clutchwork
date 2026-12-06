@@ -1,0 +1,186 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "7780312471e4ed13e030776ecae40dc44ce6b200",
+  "stem": "mcp-atomic-state-writes",
+  "passed": true,
+  "changed_files": [
+    "clutch/mcp.py",
+    "tests/integration/test_no_raw_file_writes.py",
+    "tests/repro_mcp_atomic_state_writes.py",
+    "tests/unit/test_mcp_atomic_state_writes.py"
+  ],
+  "inserted_lines": 177,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/repro_mcp_atomic_state_writes.py"
+        ],
+        "head_sha": "7780312471e4ed13e030776ecae40dc44ce6b200",
+        "base_sha": "a5d9f8e115bc250abd4f608eab2e09126b480005",
+        "overlay_paths": [
+          "tests/repro_mcp_atomic_state_writes.py"
+        ],
+        "evidence_paths": [
+          "tickets/mcp-atomic-state-writes/evidence/media_1796592759565_8d6cfc38.png"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-atomic-state-writes\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-atomic-state-writes\nInstalled 31 packages in 47ms\n"
+        }
+      }
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 25.874719,
+        "passed": 2541,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.907118648290634,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.7073279747273773,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.650751917855814,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.4455506328959018,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.345126933651045,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.3430503651034087,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.2110418328084052,
+          "tests/unit/test_index_build.py::test_incremental_and_deletion": 1.137459556106478,
+          "tests/unit/test_images_checks.py::test_bad_artifact_names_path[None]": 1.0989655300509185,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.0666536891367286,
+          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.057255884166807,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.027011695317924,
+          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 1.0222276712302119,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.0036493360530585
+        }
+      },
+      "coverage": {
+        "percent": 79.38720888427277,
+        "files": {
+          "clutch/mcp.py": 96.09756097560975
+        }
+      }
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 19.223667,
+        "passed": 327,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.183751280186698,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.5889005451463163,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.4457024461589754,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1501382598653436,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0045830651652068
+        }
+      }
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_mcp_atomic_state_writes.py",
+        "tests/unit/test_mcp_repo_resolution.py",
+        "tests/unit/test_mcp_recent_repos.py",
+        "tests/unit/test_mcp_ui_state_and_config.py",
+        "tests/integration/test_no_raw_file_writes.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_mcp_atomic_state_writes.py tests/unit/test_mcp_repo_resolution.py tests/unit/test_mcp_recent_repos.py tests/unit/test_mcp_ui_state_and_config.py tests/integration/test_no_raw_file_writes.py\nbringing up nodes...\nbringing up nodes...\n\n........                                                                 [100%]\n8 passed in 3.40s\n",
+      "base_red": false,
+      "seconds": 9.59747
+    }
+  ]
+}
