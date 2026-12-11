@@ -53,7 +53,7 @@ Scope in:
 - `clutch/serve.py`:
   - Catch `TreeMismatch` in `Serve.merge`, log `merge_tree_mismatch` with stem and `hold_id`, deliver any completed deliveries and settle the held ticket's admission writer cleanly, and return from the poll pass without failing the merge consumer worker so `serve` stays alive.
 - `tests/integration/test_serve_admission.py`:
-  - Update the `case == "tree-mismatch"` branch of `test_admission_hold_and_failure_isolation` (or the `tree-mismatch` test case) to assert that `serve` does not crash (`failures == []`), keeps the worktree unretired and `TREE_MISMATCH` hold active until `resume --hold <hold_id>`, and exits 0 when stopped cleanly.
+  - Update the `case == "tree-mismatch"` branch of `test_serve_admission_holds_and_cleanup` to assert that `serve` does not crash: replace the `await run == 1` exit-code assertion and `len(failures) == 1 and isinstance(failures[0], TreeMismatch)` check with asserting `failures == []`, keeping the worktree unretired and `TREE_MISMATCH` hold active until `resume --hold <hold_id>` releases it (after `release.set()`), and exiting `0` on clean stop (`finish(rig, run)`).
 - `tests/unit/test_mergequeue_external_main_move.py`:
   - New unit test file using fakes/in-memory seams covering: (a) external non-ticket commit on `main` between rebase and `write_squash` re-queues the ticket without calling `write_squash` or raising `TreeMismatch`; (b) `TICKETS_DIR` or `roadmap.ROADMAP` commit on `main` between rebase and `write_squash` still proceeds to `write_squash`; (c) `Serve.merge` catches `TreeMismatch`, keeps the daemon alive, settles the waiter, and leaves the queue paused on `hold_id`.
 - `tests/regression/test_mergequeue_external_main_move.py`:
