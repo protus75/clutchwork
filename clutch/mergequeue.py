@@ -85,6 +85,10 @@ def regate_receipts(events) -> dict[str, dict]:
 class TreeMismatch(RuntimeError):
     """Main has moved, but differs from the checked tree: pause without retiring the branch."""
 
+    def __init__(self, message, *, ticket=None, attempt=None, result=None):
+        super().__init__(message)
+        self.ticket, self.attempt, self.result = ticket, attempt, result
+
 
 class MergeQueue:
     def __init__(self, ctx: StageContext, *, escalate: Callable[[Event], None], control: "PauseConsumer | None" = None) -> None:
@@ -133,6 +137,8 @@ class MergeQueue:
                 try:
                     self.ctx = self.contexts.get(ticket.stem, self.ctx)
                     result = await self._admit(ticket, attempt)
+                    if result is None:
+                        break
                     results.append(result)
                     self.deliveries.append((ticket, attempt, result))
                 finally:
@@ -186,7 +192,8 @@ class MergeQueue:
             matches = True
         if not matches:
             self._hold(ticket.stem, {"kind": TREE_MISMATCH, "checked_tree": checked_tree, "main_tree": main_tree})
-            raise TreeMismatch(f"{ticket.stem}: checked tree {checked_tree} differs from main tree {main_tree}")
+            result = StageResult(outcome="ok", artifact=admission, findings=list(findings), cost=Cost(seconds=(self.ctx.driver.clock() - started).total_seconds()))
+            raise TreeMismatch(f"{ticket.stem}: checked tree {checked_tree} differs from main tree {main_tree}", ticket=ticket, attempt=attempt, result=result)
         await merge.retire(self.ctx, ticket.stem)
         return StageResult(outcome="ok", artifact=admission, findings=list(findings), cost=Cost(seconds=(self.ctx.driver.clock() - started).total_seconds()))
 
@@ -497,6 +504,22 @@ class MergeQueue:
 
             if findings := await merge.dirty_overlap(ctx, stem):
                 return refused(findings, elapsed())
+            if tree_check and candidate_base is not None:
+                from clutch import roadmap
+
+                try:
+                    current_main = await ctx.git.rev_parse(ctx.repo, "main")
+                    paths = (
+                        (await ctx.git._run(ctx.repo, "diff", "--name-only", candidate_base, current_main)).splitlines()
+                        if current_main != candidate_base and not ctx.driver.effects.recorded(f"merge/{stem}/{attempt}")
+                        else []
+                    )
+                    moved = any(not (path.startswith(TICKETS_DIR + "/") or path == roadmap.ROADMAP) for path in paths)
+                except GitError:
+                    moved = True
+                if moved:
+                    self.offer(ticket, attempt=attempt, ctx=ctx)
+                    return None
             await Effects(ctx.driver.journal).run(receipt_action, key=key, ticket=stem)
             return await self._finish(ticket, attempt, reviewed, checked_tree, started, [f for g in safety + integration for f in g.findings])
         finally:

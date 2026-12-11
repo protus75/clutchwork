@@ -23,7 +23,7 @@ from clutch.git import GitError
 from clutch.journal import TERMINAL_STATES, EventType, JournalCorruption, last_transition, run_seq
 from clutch.lockfile import CommitLockTimeout, Lockfile
 from clutch.merge import AdmissionBoundary
-from clutch.mergequeue import regate_receipts
+from clutch.mergequeue import TreeMismatch, regate_receipts
 from clutch.providers import ProviderSetupError
 from clutch.redact import Redactor
 from clutch.retro import Retro
@@ -541,7 +541,12 @@ class Serve:
                 if self.queue is None:
                     return
                 self.queue.deliveries = []
-                await self.queue.process()
+                try:
+                    await self.queue.process()
+                except TreeMismatch as exc:
+                    self.log.event("merge_tree_mismatch", stem=exc.ticket.stem if exc.ticket is not None else None, hold_id=self.queue.hold_id)
+                    if exc.ticket is not None and exc.attempt is not None and exc.result is not None:
+                        self.queue.deliveries.append((exc.ticket, exc.attempt, exc.result))
                 for ticket, attempt, result in self.queue.deliveries:
                     owner = self.writers.get(ticket.stem) or next(w for w in self.writers.values() if w.ctx is self.queue.contexts.get(ticket.stem))
                     self.writers[ticket.stem] = owner

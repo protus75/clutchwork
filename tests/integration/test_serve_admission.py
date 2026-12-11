@@ -5,8 +5,8 @@
 # purpose: Tests serve merge admission: queue routing, rebase and regate, red-streak and tree-mismatch holds, cleanup, refusals and conflict reruns
 # relates: [clutch/audit.py, clutch/caps.py, clutch/control.py, clutch/daemon.py, clutch/journal.py, clutch/lockfile.py, clutch/merge.py, clutch/mergequeue.py]
 # owner: clutch/mergequeue.py
-# verified: 58c46bba
-# hash: 42e97901f056cfa1d33a84b00113fb38e44962aafc6f338bc3ec440990c6ce19
+# verified: 4101c980
+# hash: 0e3b28a2ad545e2fa6581160846bdd743bcb6df2b809f2197d7d922031457b4d
 
 import asyncio
 import json
@@ -310,10 +310,13 @@ async def test_serve_admission_holds_and_cleanup(root, monkeypatch, case):
             assert event.body == {"kind": TREE_MISMATCH, "checked_tree": checked, "main_tree": main, "hold_id": identity}
             assert queue.paused and queue.active == "work" and not rig.returns
             request(rig, "resume", "wrong", hold="wrong")
+            release.set()
+            await until(rig, lambda: ("work", "merged") in rig.returns)
+            assert queue.paused and not run.done()
             request(rig, "resume", "release", hold=identity)
             await until(rig, lambda: identity in rig.owner.control.projection.released_hold_ids)
-            assert queue.paused and queue.active == "work" and not rig.returns
-            release.set()
+            await until(rig, lambda: not queue.paused)
+            await finish(rig, run)
         elif case in {"cancel", "kill"}:
             assert queue._slot.locked() and queue.active == "work" and not terminals(rig, "work")
             if case == "kill":
@@ -328,8 +331,8 @@ async def test_serve_admission_holds_and_cleanup(root, monkeypatch, case):
             assert not any(e.body.get("kind") == "kill_applied" for e in rig.journal.read())
             abort_release.set()
         await until(rig, run.done)
-        assert await run == (0 if case in {"cancel", "kill"} else 1)
-        assert rig.returns == [] and queue.active is None and not queue._slot.locked()
+        assert await run == (0 if case in {"cancel", "kill", "tree-mismatch"} else 1)
+        assert rig.returns == ([("work", "merged")] if case == "tree-mismatch" else []) and queue.active is None and not queue._slot.locked()
         assert rig.owner.tasks.tasks == () and all(t.done() for t in rig.owner.workers)
         assert all(t.cancelled() or not t._log_traceback for t in rig.owner.workers)
         assert not rig.owner.core.admission.occupied() and not rig.owner.core.admission.occupied()
@@ -341,7 +344,7 @@ async def test_serve_admission_holds_and_cleanup(root, monkeypatch, case):
         if case == "tree-mismatch":
             assert len(terminals(rig, "work")) == 1 and terminals(rig, "work")[0].body["to"] == "merged"
             assert await rig.checkout.git.rev_parse(root, "main") != rig.before
-            assert len(failures) == 1 and isinstance(failures[0], TreeMismatch)
+            assert failures == []
         else:
             assert chronology == ["abort"] and not terminals(rig, "work")
             assert await rig.checkout.git.rev_parse(root, "work") == rig.pinned
