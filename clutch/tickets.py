@@ -21,7 +21,7 @@ from clutch.gates import ENGINE_GATE_CODES
 from clutch.git import Git, NothingToCommit
 from clutch.journal import EventType, Journal
 from clutch.llm import AgentEffort, AgentTier
-from clutch.seams import FileSystem
+from clutch.seams import ExecutableNotFound, FileSystem
 
 TICKETS_DIR = "tickets"
 TICKET_FILE = "ticket.md"
@@ -990,7 +990,31 @@ async def intake_pending(repo, git, entries):
     return pending, evidence, _intake_stray(repo, entries, evidence)
 
 
-async def intake(repo: Path, git: Git, journal: Journal, fs: FileSystem, *, stems: Collection[str] | None) -> IntakeResult:
+async def run_ticket_lint_checks(repo, rel_path, checks, *, exec_, env):
+    findings = []
+    for entry in checks:
+        try:
+            rc, out, err = await exec_.run([*entry.argv, rel_path], cwd=repo, env=env, timeout=30.0)
+            if rc == 0:
+                continue
+            detail = " ".join((err or out).split())[:500] or f"exit code {rc}"
+        except (ExecutableNotFound, OSError, TimeoutError) as exc:
+            detail = f"{type(exc).__name__}: {exc}".strip()
+        findings.append(Finding(code=entry.code, path=rel_path, message=f"Ticket hygiene check failed: {detail}", paved_road="fix the ticket or the configured hygiene command and retry"))
+    return findings
+
+
+def ticket_lint_kwargs(checkout):
+    config = getattr(checkout, "config", None)
+    checks = getattr(getattr(config, "review", None), "ticket_lint", ())
+    if not checks:
+        return {}
+    from clutch.providers import child_env
+
+    return {"ticket_lint": checks, "exec_": checkout.exec_, "env": child_env(checkout.env, config)}
+
+
+async def intake(repo: Path, git: Git, journal: Journal, fs: FileSystem, *, stems: Collection[str] | None, ticket_lint=(), exec_=None, env=None, hygiene_fn=None) -> IntakeResult:
     """Validate pending hand-authored ticket files and ticket-plane-commit each clean one.
 
     Intake holds main_write throughout, with separate commit-lock sections for the
@@ -1018,6 +1042,10 @@ async def intake(repo: Path, git: Git, journal: Journal, fs: FileSystem, *, stem
             async with git._commit_lock:
                 rel = ticket_path(stem)
                 text, stamped, decision = _intake_plan_stem(repo, stem, pending[stem], evidence[stem], states.get(stem))
+                if not isinstance(decision, list) and states.get(stem) not in {"merged", "already_satisfied", "rejected"} and ticket_lint:
+                    findings = await (hygiene_fn or run_ticket_lint_checks)(repo, rel, ticket_lint, exec_=exec_, env=env)
+                    if findings:
+                        decision = findings
                 if isinstance(decision, list):
                     refused[stem] = decision
                 else:
@@ -1226,6 +1254,7 @@ async def lint_tickets(
     evidence_fn=evidence_findings,
     judge_fn=None,
     stuck_ceiling_fn=None,
+    hygiene_fn=None,
 ):
     from clutch import status
     from clutch.git import GitError
@@ -1278,6 +1307,10 @@ async def lint_tickets(
                 ceiling_finding = stuck_ceiling_fn(ticket.stuck_minutes, checkout.config.drain.max_ticket_minutes)
                 paths = await checkout.git._run(checkout.repo, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", f"tickets/{stem}/evidence/")
                 findings = lint_fn(ticket, checkout.repo) + evidence_fn(ticket, checkout.repo, paths=paths.split("\0"))
+                kwargs = ticket_lint_kwargs(checkout)
+                if not findings and kwargs:
+                    checks = kwargs.pop("ticket_lint")
+                    findings += await (hygiene_fn or run_ticket_lint_checks)(checkout.repo, rel, checks, **kwargs)
             except TicketInvalid as exc:
                 findings = exc.findings
             for finding in findings:

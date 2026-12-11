@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, assert_never, cast
 from uuid import uuid4
 
-from clutch import control
+from clutch import control, tickets
 
 if TYPE_CHECKING:
     from clutch.daemon import PauseConsumer
@@ -728,7 +728,7 @@ async def verdict(stem: str, checkout: Checkout, *, kill: bool, extension: bool 
 
 async def verdict_locked(stem: str, checkout: Checkout, *, kill: bool, extension: bool = False, reason: str | None = None) -> int:
     """Apply verdict rules with the writer lock already held."""
-    intake_result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem})
+    intake_result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout))
     if refused := intake_result.refused.get(stem):
         raise Refusal(f"{ticket_path(stem)} failed intake: " + "; ".join(f.message for f in refused), "fix the ticket and retry the verdict")
     history = checkout.journal.read()
@@ -837,7 +837,7 @@ async def _dead_dependents(dead: str, checkout: Checkout) -> None:
 async def _admit(stem: str, checkout: Checkout) -> Ticket:
     """Intake the named ticket, then validate it for dispatch; refuse anything not dispatchable."""
     repo = checkout.repo
-    result = await intake(repo, checkout.git, checkout.journal, checkout.fs, stems={stem})
+    result = await intake(repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout))
     path = repo / ticket_path(stem)
     exists = path.is_file()
     ticket = None
@@ -925,7 +925,7 @@ async def submit_engine(checkout, exc, verb, *, stem=None, extension=False, ids=
     if stem is not None and await ticket_pending(checkout.git, checkout.repo, stem):
         from clutch.tickets import intake
 
-        result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem})
+        result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout))
         if refused := result.refused.get(stem):
             raise Refusal(f"{ticket_path(stem)} failed intake: " + "; ".join(f.message for f in refused), "fix the ticket and retry the verdict")
     try:

@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: 6a2c89a7
-hash: 219836f4f66fe05ae3c5fd3321572a1d51b5e42e35a2ba40e19866ddf01166b6
+verified: f5e71645
+hash: 5b0a7c36e5a5e51236d9464b8e9fc75859f8075abde82489f63fef3397a9320d
 -->
 # Host contract
 
@@ -235,7 +235,10 @@ Candidate:
   defaults: {model: unset}
 Review:
   required: []
-  defaults: {coverage_map: unset, autofix: [], mechanical: [], gate_severity: {}}
+  defaults: {coverage_map: unset, autofix: [], mechanical: [], ticket_lint: [], gate_severity: {}}
+TicketLintCheck:
+  required: [code, argv]
+  defaults: {}
 CoverageMap:
   required: [argv, report]
   defaults: {}
@@ -307,6 +310,8 @@ are nonnegative, count fields are integers at least 1, and retry must not exceed
 diagnosis. Providers, routing, route candidates, argv and strategy paths are
 nonempty lists where declared. Retro uses nested `merges`, `settled`, and `spikes` blocks, each with an `enabled` switch; their overdue thresholds are `every`, `every`, and `count`, reported by `view status` and `host doctor`. Retro and Calibration run only when invoked with `engine retro` and `engine calibrate`; `calibration.every` is both its overdue threshold and its report window. `spikes.kinds` is a nonempty allowlist with each kind listed once. Override is measured and reported when a retro runs, but cannot make a retro due. If all triggers are disabled, set `retro.enabled: false` or enable a trigger. The master switch disables retro overdue reminders without blocking a forced retro. Notify requires a nonblank executable and
 NUL-free strings.
+
+Each `review.ticket_lint` command runs during `clutch ticket lint` and intake, receiving the repo-relative `tickets/<stem>/ticket.md` path as its final argument.
 
 `release ship` runs each configured package after the tag and names the paths kept by the run.
 

@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to writing ticket content: the authoring workflow, what each section holds, how to keep tickets apart, unit vs integration test I/O rules, path matching, and how graphics and bug tickets prove their results
 relates: [clutch/docs/host-running.md]
 owner: clutch/docs/host-running.md
-verified: b40a386d
-hash: 3539ae85036a1525459cd8012f66cfee7c31598f42c366624c22c36f2635b7ca
+verified: f5e71645
+hash: 60a11cc9320bc9224643149755021cd5c0a86ab010f2a5ecd3c855a3e1e9b287
 -->
 # Host ticket authoring
 
@@ -26,7 +26,8 @@ what content its tickets carry, never the format. See the [host run guide](host-
    not settled or rejected in the journal (all tickets when there is no journal). In a linked
    worktree, lint with no stems uses the main checkout's journal. Lint applies
    intake's claims, evidence and time budget checks and the `drain.max_ticket_minutes` stuck ceiling without taking the lock or writing anything; it prints
-   findings with fixes and a valid/total summary. Exit 0 means all valid, 1 means findings, and
+   findings with fixes and a valid/total summary. Lint and intake also run host-configured
+   `review.ticket_lint` checks against `tickets/<stem>/ticket.md`. Exit 0 means all valid, 1 means findings, and
    2 means a named ticket is missing or the tickets directory is unreadable.
 3. Before review, check that no criterion contradicts merged behavior or an existing test outside
    the fence, and that all criteria can hold together. Check that every invariant the ticket states

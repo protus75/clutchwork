@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from clutch import git, observe, runner, seams, triage
+from clutch import git, observe, runner, seams, tickets, triage
 from clutch.config import ConfigError, snapshot_config
 from clutch.daemon import DaemonTasks, TicketWriter, WorkerFailureObserver, WorkerStop, _protected_cleanup, _stop_workers, checkpoint_push
 from clutch.drain import record_reoffer, reexec_argv
@@ -369,7 +369,7 @@ class Serve:
             return {}
         c = self.checkout
         try:
-            await intake(c.repo, c.git, c.journal, c.fs, stems=None)
+            await intake(c.repo, c.git, c.journal, c.fs, stems=None, **tickets.ticket_lint_kwargs(c))
         except IntakeRefused as exc:
             # A stray staged file belongs to a person; refusing intake must not stop serve or its runs.
             if str(exc) != self.intake_refusal:

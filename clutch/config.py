@@ -14,7 +14,7 @@ from typing import Annotated, Any, Literal, get_args
 import yaml
 from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
-from clutch.artifacts import StrictModel, is_repo_relative
+from clutch.artifacts import NonBlank, StrictModel, is_repo_relative
 from clutch.llm import AgentTier
 from clutch.seams import FileSystem
 
@@ -164,6 +164,11 @@ class AutofixCommand(StrictModel):
     files: Annotated[list[str], Field(min_length=1)]
 
 
+class TicketLintCheck(StrictModel):
+    code: NonBlank
+    argv: Argv
+
+
 class CoverageMap(StrictModel):
     argv: Argv
     report: str
@@ -178,6 +183,7 @@ class Review(StrictModel):
     coverage_map: CoverageMap | None = None
     autofix: list[AutofixCommand] = []
     mechanical: list[MechanicalCheck] = []
+    ticket_lint: list[TicketLintCheck] = []
     gate_severity: dict[str, Severity] = {}
 
 

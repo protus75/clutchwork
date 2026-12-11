@@ -2188,7 +2188,7 @@ async def _review(checkout: runner.Checkout, stem: str) -> int:
     if admission.outcome == "refuse":
         raise runner.Refusal(admission.message, admission.paved_road)
     pending = await runner.ticket_pending(checkout.git, checkout.repo, stem)
-    result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem}) if pending else None
+    result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout)) if pending else None
     path = checkout.repo / ticket_path(stem)
     intake_decision = result.refused.get(stem) if result else None
     history = checkout.journal.read() if path.is_file() and not intake_decision else ()
