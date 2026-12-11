@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "8582a84015c8d968f929d4bcbd2b1d962d015142",
+  "stem": "ticket-lint-host-hygiene",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "retry",
+  "lessons": [
+    "The only failure is tests/integration/test_git_fake_adoption.py: it flags tests/unit/test_ticket_lint_host_hygiene.py because the file builds its own Git stand-in (`class FakeGit`/`Git`, `git = SimpleNamespace(...)`, Mock, or `spec=Git`). The feature code and the Verification run passed.",
+    "In tests/unit/test_ticket_lint_host_hygiene.py, replace the hand-built git double with `from tests.git_fake import GitFake` and pass overrides as keywords. tests/unit/test_intake_plan.py:41 shows how: `GitFake(main_write=..., status_porcelain=..., _run=...)`.",
+    "Rename any helper, variable or fixture called `fake_git`/`FakeGit` in the new test file. The adoption regex in tests/integration/test_git_fake_adoption.py:14 rejects those names on sight. Do not edit that test or its EXCLUDED set, because they are outside the fence.",
+    "Before finishing, run `./dev.py test tests/integration/test_git_fake_adoption.py` as well as the ticket's Verification command, so this repo-wide test convention is caught before Check runs."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
