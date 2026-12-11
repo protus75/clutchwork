@@ -1,0 +1,18 @@
+Observed on clutchwork 0.6.3 in .clutch/engine.log (2 occurrences):
+
+1. 2026-12-09T14:23:14Z (pid 902107):
+   worker_failure -> serve_cleanup_failed -> engine_stop outcome: error: TreeMismatch
+   ticket: strategy-2026-feedback-sleeves
+
+2. 2026-12-11T17:01:00Z (pid 3776357):
+   worker_failure -> serve_cleanup_failed -> engine_stop outcome: error: TreeMismatch
+   ticket: vectorize-bullpen-leverage-24col
+   context: external docs commit 2008dbb7 landed on main during merge
+
+Defect location: clutch/mergequeue.py:171-190 (_finish, class TreeMismatch)
+Between post-rebase check (checked_tree) and merge.write_squash(...), an external
+commit landed on main touching a path outside tickets/ and docs/roadmap.md.
+write_squash still merged the ticket onto main, so main_tree contained both the
+ticket and the external commit. _finish only tolerated diffs under tickets/ or
+roadmap.ROADMAP, raised TreeMismatch, triggered serve_cleanup_failed, and
+terminated the entire serve daemon even though the ticket had already merged.
