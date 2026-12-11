@@ -1,0 +1,23 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "64e5382b6216fff973c3524235f80c6511612532",
+  "stem": "mergequeue-external-main-move",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "retry",
+  "lessons": [
+    "tests/unit/test_merge_admission_params.py::test_serve_parameters_use_integration_stage_and_signal_conflict fails: the new pre-squash check at clutch/mergequeue.py:507 reads ctx.driver.effects.recorded, but that test's rig() driver has no `effects`. The test is outside the fence, so fix",
+    "Change the check order in MergeQueue._admit: first get current_main with ctx.git.rev_parse(ctx.repo, 'main') and compare it to candidate_base. Read ctx.driver.effects and run the diff only when they differ. The rig's GitFake(rev_parse='sha') returns the same sha for both, so it never reaches them.",
+    "Before committing, run the full unit suite with `./dev.py test tests/unit`, not just the Verification files. Check runs every unit test, and the mergequeue changes break other rigs in tests/unit/test_merge_admission_params.py that the targeted command never ran.",
+    "Keep the rest of the branch. The Verification command passes, and the regression reproducer reports defect on the base commit and pass on the branch head. Only the effects lookup order in _admit needs to change."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    0
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
