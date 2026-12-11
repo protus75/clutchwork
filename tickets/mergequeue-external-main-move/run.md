@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-Verification passed with 10 tests passed and 20 existing real-I/O integration tests skipped by repository configuration. The regression reproducer reports defect on the base commit and pass on the branch. In-memory regression tests cover the recurring failure class.
+Final verification passed with 10 tests passed and 20 integration tests skipped; the regression reproducer passed, and the previously failing retry test passed.
 
 ## Dead ends
 
-none
+Confirmed the retry test fails when the original lookup order is restored.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 20 minutes; actual time was not measured.
+none
 
