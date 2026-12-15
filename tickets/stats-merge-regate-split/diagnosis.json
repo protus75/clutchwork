@@ -1,17 +1,17 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "0ffe606ef3c9e5b226cc3516b3e92161ee05156a",
+  "produced_at_sha": "a5e3a0fff42026bdb9d5ef565060f064a904322b",
   "stem": "stats-merge-regate-split",
-  "attempt": 0,
-  "terminal": "gate_failed",
-  "stage": "check",
+  "attempt": 1,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "The ticket requires _admit to wrap _finish's result via result.outcome and dataclasses.replace. That breaks tests/unit/test_merge_admission_params.py::test_serve_parameters_use_integration_stage_and_signal_conflict, which mocks _finish to return the string \"finished\". That test file is outside the",
-    "Revise the ticket to add tests/unit/test_merge_admission_params.py to ## Scope fence. That test mocks queue._finish with AsyncMock(return_value=\"finished\") and asserts _admit returns it. Have it return a StageResult(outcome=\"ok\", ...) and assert regate is set instead.",
-    "Don't add an isinstance or getattr guard in clutch/mergequeue.py::_admit just to let a string mock pass. That is the defensive dual path CLAUDE.md bans. _finish returns a StageResult, so fix the test mock instead.",
-    "Before re-confirming, grep tests/ for other mocks of MergeQueue._finish or _admit that return non-StageResult values. Fence each one, because the replace(result, regate=not skip) wrapping forces an edit there too."
+    "The fence is missing a file the change forces. tests/unit/test_merge_admission_params.py:91 mocks MergeQueue._finish with AsyncMock(return_value=\"finished\"). The Boundary contract requires _admit to read result.outcome on that return, so this test raises AttributeError. Add the file to ## Scope",
+    "With the fence amended, change line 91 to return a real clutch/artifacts.py::StageResult with outcome \"ok\". Change the line 94 assertion to check that the result's outcome is \"ok\" and regate is True. That case has receipt and tree_check on by default, so skip is false.",
+    "Keep the committed implementation on the branch (a5e3a0fff). It passed the Verification command (34 passed, 4 skipped). Only the test_merge_admission_params.py mock and assertion still need to change. Do not add a production guard for non-StageResult values; that would be a defensive dual path.",
+    "Add tests/unit/test_merge_admission_params.py to the Verification command so the next attempt checks the fixed admission test before Check runs."
   ],
   "mechanical": null,
   "trimmed_lessons": [
