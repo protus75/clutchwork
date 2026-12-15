@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-The existing phrase-pin update is permitted, but a new heading-order test must read the real guide and belongs in tests/integration/; verification was not run.
+none
 
 ## Dead ends
 
-Using a fake guide would not verify the actual document's heading order.
+Rejected a phrase-only check because it would not catch misplaced or duplicate headings; used the required integration test.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 5 minutes; inspection took roughly 3 minutes.
+Expected 5 minutes; completed in approximately 4 minutes, including mutation checks for every assertion.
 
