@@ -14,7 +14,7 @@ kind: chore
 - clutch/config.py::_check_references
 - clutch/providers.py::candidates
 - clutch/providers.py::panel_slots_finding
-- clutch/doctor.py
+- clutch/providers.py::judge_independence_finding
 - config.yaml
 
 ## Goal / Why
@@ -28,12 +28,12 @@ none
 
 ## Scope in / Scope out
 Scope in:
-- Create `tests/integration/test_repository_config_valid.py`. It loads the repository `config.yaml` through `load_config` (which already refuses unknown keys, wrong types, explicit nulls and dangling references) and then, in a named helper `config_problems(config)` returning a list of problem strings, checks combinations through existing owners: every `routing` row's candidates resolve through `candidates(...)` without `ProviderSetupError` (no placeholder left), `panel_slots_finding(config)` is `None`, and every check `clutch/doctor.py` already exposes as a pure function over a loaded config (parallel provider concurrency against `scheduler.parallel.max_runs`, graphics judge independence) reports no problem. The test asserts `config_problems(real_config) == []`.
-- The same file proves the helper catches each class, using copies of the loaded config built in the test with `model_copy(update=...)` or a `model_dump` edit re-validated: an unknown key is refused by `load_config` from a temp file under `tmp_path`; a non-positive provider concurrency; a route naming a provider not in `providers`; a candidate model set to the placeholder; a panel larger than its candidates; and an empty `routing` list, each yielding a problem or `ConfigError`, never a pass.
+- Create `tests/integration/test_repository_config_valid.py`. It loads the repository `config.yaml` through `load_config` (which already refuses unknown keys, wrong types, explicit nulls and dangling references with `ConfigError`) and then, in a named helper `config_problems(config)` returning a list of problem strings, checks combinations through the existing pure owners only: `routing` is non-empty; every `routing` row's candidates resolve through `candidates(...)` without `ProviderSetupError` (no placeholder left); `panel_slots_finding(config)` is `None`; `judge_independence_finding(config)` is `None`. The test asserts `config_problems(real_config) == []`.
+- The same file proves each class is caught. Every bad case starts from the loaded repository file's YAML mapping, edits one thing, writes the result under `tmp_path`, and calls `load_config`. The observation per case: an unknown key, a non-positive provider concurrency, and a route naming a provider not in `providers` each raise `ConfigError`; a candidate model set to the placeholder, a panel larger than its candidates, and an empty `routing` list each make `config_problems(loaded)` return a non-empty list.
 - Delete `tests/integration/test_config_implement_sol.py`.
 
 Scope out:
-- `config.yaml`, `clutch/config.py`, `clutch/providers.py` and `clutch/doctor.py` are unchanged; a doctor check that needs I/O or a process is not called.
+- `config.yaml`, `clutch/config.py`, `clutch/providers.py` and `clutch/doctor.py` are unchanged; the doctor's inline parallel-concurrency check is not duplicated here.
 - Other tests that read `config.yaml` are not swept here.
 
 ## Scope fence
@@ -42,8 +42,8 @@ Scope out:
 
 ## Acceptance criteria
 1. `config_problems(load_config(config.yaml))` returns `[]` for the repository file, and the test file contains no model, provider, tier or surface name literal and no number copied from `config.yaml`; checked by `tests/integration/test_repository_config_valid.py` and by inspection in review.
-2. Each bad-config case listed in Scope in (unknown key, non-positive concurrency, unknown provider reference, placeholder model, oversized panel, empty routing) is rejected, with a problem string or `ConfigError`, not accepted; checked by `tests/integration/test_repository_config_valid.py`.
-3. Editing the repository `config.yaml` to another valid model, tier route or concurrency leaves the test green, because no expectation depends on a file value; checked by `tests/integration/test_repository_config_valid.py` building a valid altered copy from the loaded config and asserting `config_problems(altered) == []`.
+2. Each bad-config case in Scope in is rejected with its stated observation: `ConfigError` for the unknown key, non-positive concurrency and unknown provider reference, and a non-empty `config_problems` result for the placeholder model, oversized panel and empty routing, not accepted; checked by `tests/integration/test_repository_config_valid.py`.
+3. A valid altered copy (a different model name taken from another configured route, written to `tmp_path` and loaded through `load_config`) yields `config_problems(altered) == []`, so no expectation depends on a file value; checked by `tests/integration/test_repository_config_valid.py`.
 4. `tests/integration/test_config_implement_sol.py` no longer exists; checked by `tests/integration/test_repository_config_valid.py` asserting that file's path is absent next to itself.
 
 ## Verification
