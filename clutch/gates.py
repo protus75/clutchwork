@@ -6,6 +6,7 @@ Severity never lives in a gate: the runner applies it from config.
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from time import monotonic
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -85,6 +86,7 @@ class GateReport(BaseModel):
     bug_evidence: BugEvidence | None = Field(default=None, exclude_if=lambda v: v is None)
     timing: TestTiming | None = Field(default=None, exclude_if=lambda v: v is None)
     coverage: TestCoverage | None = Field(default=None, exclude_if=lambda v: v is None)
+    duration_s: float | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
 class Gate(Protocol):
@@ -126,9 +128,12 @@ def run_gates(
     for gate in gates:
         if gate.code not in severity:
             raise GateContractError(f"gate {gate.code!r} has no severity; declare it under review.gate_severity (engine codes) or its review entry's severity (host checks)")
+        started = monotonic()
         report = gate.check(artifact, workspace)
+        duration_s = monotonic() - started
         if problems := _report_problems(gate, report):
             raise GateContractError("; ".join(problems))
+        report = report.model_copy(update={"duration_s": duration_s})
         reports.append(report)
         if report.verdict == "fail":
             (hard if severity[gate.code] == "hard" else soft).append(report)

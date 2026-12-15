@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from statistics import median
 from types import MappingProxyType
 
 from pydantic import ValidationError
@@ -24,6 +25,8 @@ class SurfaceScorecardRow:
     bypass_count: int
     catch_rate: float
     escape_rate: float
+    total_hours: float
+    p50_seconds: float | None
     prune_candidate: bool
 
 
@@ -73,6 +76,7 @@ def project_scorecard(window: Window) -> Scorecard:
     evaluated, caught, bypasses, pending, used_bypasses = {}, {}, {}, {}, {}
     seen = set()
     escapes = {}
+    durations = {}
     groups, merges, signals_by_group = {}, {}, {}
 
     def observe(surface, ticket, failed=False, bypassed=False):
@@ -93,6 +97,9 @@ def project_scorecard(window: Window) -> Scorecard:
                 for match in result["matches"]:
                     for surface in match["surfaces"]:
                         escapes.setdefault(surface, set()).add((result["box_id"], match["ticket"]))
+            for code, seconds in window.check_durations.get(event.key, ()):
+                if seconds is not None:
+                    durations.setdefault(code, []).append(seconds)
             used = set()
             for ticket, code, verdict, bypassed in window.completed_checks.get(event.key, ()):
                 observe(code, ticket, verdict == "fail", bypassed)
@@ -195,8 +202,20 @@ def project_scorecard(window: Window) -> Scorecard:
     for surface in sorted(evaluated.keys() | escapes.keys()):
         count, catches = len(evaluated.get(surface, ())), len(caught.get(surface, ()))
         escaped = len(escapes.get(surface, ()))
+        samples = durations.get(surface, [])
         rows.append(
-            SurfaceScorecardRow(surface, count, catches, escaped, bypasses.get(surface, 0), catches / count if count else 0, escaped / count if count else 0, count >= 25 and catches == escaped == 0)
+            SurfaceScorecardRow(
+                surface,
+                count,
+                catches,
+                escaped,
+                bypasses.get(surface, 0),
+                catches / count if count else 0,
+                escaped / count if count else 0,
+                sum(samples) / 3600,
+                median(samples) if samples else None,
+                count >= 25 and catches == escaped == 0,
+            )
         )
     tokens = MappingProxyType({direction: MappingProxyType(dict(evidence[f"{direction}_tokens"])) for direction in ("input", "output")})
     signals = MappingProxyType(dict(evidence["spikes"]))

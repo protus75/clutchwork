@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: e5d83bb8
-hash: 25a60d6c83a73270703c661918f9f24468ecbe5fbdd7779a6f0de44612d9b863
+verified: 136b9c3e
+hash: 31bb71d6468f56ea89d9def12de90f95f20214e523490346888190b293108aed
 -->
 # How ClutchWork works
 
@@ -763,7 +763,9 @@ scorecard, proposals) and files new proposals as `retro_finding` messages. It su
 ### 9.6 Scorecard and baseline
 
 - The **scorecard** counts, per gate and review surface, catches, escapes, and bypasses, and flags
-  a surface with 25+ evaluations and no catch and no escape as a prune candidate.
+  a surface with 25+ evaluations and no catch and no escape as a prune candidate. Retro receipts
+  also show each gate’s total hours and p50 seconds from completed Check report durations;
+  historical reports without duration contribute no time and display `-` for p50.
 - The **panel scorecard** folds journaled review replies and costs by member slot, counting unique findings confirmed by a later merge per 100 reviews and the total cost relative to the lowest present slot. It also reads journaled `panel_facts` signals to separate distinct-model (`models`) from repeated-sample (`samples`) reviews. Its outcomes are `no_panel_reviews`, `no_cost_data`, and `measured`.
 - The **review baseline** is a GO / NO_GO verdict recorded by the eval harness
   (`eval/harness.py`). GO counts only while the recorded review and author models and spec

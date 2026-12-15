@@ -5,8 +5,8 @@
 # purpose: Tests surface scorecard catches, escapes, rates, prune candidates and totals over real check invoices and the production retro composition.
 # relates: [clutch/artifacts.py, clutch/driver.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/retro.py, clutch/scorecard.py, clutch/stages.py]
 # owner: clutch/scorecard.py
-# verified: ff6ac88d
-# hash: 4fefa37b968c55e245cc66f1dfb395134e3502c15a1c74cac1075b0c880ab15b
+# verified: 136b9c3e
+# hash: 8dca15630dfbb7f809c00bd9c4c89a3cd9da0ff45aabffd25999a72942fc5406
 
 import asyncio
 import json
@@ -252,10 +252,14 @@ def test_scorecard_totals_and_rendering(tmp_path, monkeypatch):
     assert card.tokens["output"] == {"known": 0, "unknown_calls": 2}
     assert card.signal_counts == {"override": 1, "rework": 1, "gate-failure": 1, "integration-red": 1, "reject": 0, "premise-failed": 0, "infra-error": 0, "flake": 0, "escape": 0}
     assert card.gate_failure_count == 1
-    assert "| scope_fence | 1 | 0 | 0 | 1 | 0.0000 | 0.0000 | false |" in text
+    surface_lines = text.split("## Surface scorecard\n\n", 1)[1].splitlines()
+    assert surface_lines[0].endswith("| Total hours | p50 seconds | Prune candidate |")
+    assert all(len(line.split("|")) == len(surface_lines[0].split("|")) for line in surface_lines if line.startswith("|"))
+    scope = rows(card)["scope_fence"]
+    assert f"| scope_fence | 1 | 0 | 0 | 1 | 0.0000 | 0.0000 | {scope.total_hours:.4f} | {scope.p50_seconds:.4f} | false |" in text
     empty = project_window([])
     empty_text = render_report(empty, measurements(empty), {}, [], RetroArtifact(proposals=[]))
-    assert empty_text.endswith("| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n")
+    assert empty_text.endswith("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |\n")
     assert project_scorecard(empty).spend_usd == project_scorecard(empty).merged_ticket_count == 0
     assert project_scorecard(empty).tokens["input"] == {"known": 0, "unknown_calls": 0}
     assert all(count == 0 for count in project_scorecard(empty).signal_counts.values())

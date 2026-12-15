@@ -4,8 +4,8 @@
 # purpose: test stages host lock
 # relates: [clutch/gates.py, clutch/stages.py]
 # owner: engine
-# verified: 9a610809
-# hash: d9a445c1da0b1673319f88a0be0d9a84a8eb566f0cb55ed6cb7b4bc9dd1b418f
+# verified: 136b9c3e
+# hash: 2f597b591287d6a4148ba4d745731a2042214c90184fbf77f35092c1932fc306
 import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -35,6 +35,6 @@ def test_host_commands_are_serialized(monkeypatch, tmp_path):
         ticket = SimpleNamespace(stem="work", stuck_minutes=3)
         results = await asyncio.gather(*(stages.run_host_command(ctx, ticket, 2, ["command"], "check", "log") for _ in range(2)))
         assert maximum == 1
-        assert results == [(stages.CommandResult(argv=["command"], rc=0, tail="outputerror", base_red=False, seconds=0.0), GateReport(code="check", verdict="pass", findings=[]))] * 2
+        assert results == [(stages.CommandResult(argv=["command"], rc=0, tail="outputerror", base_red=False, seconds=0.0), GateReport(code="check", verdict="pass", findings=[], duration_s=0.0))] * 2
 
     asyncio.run(exercise())

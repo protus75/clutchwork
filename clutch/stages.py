@@ -922,7 +922,7 @@ async def run_host_command(ctx, ticket, attempt, argv, code, name, *, cwd=None, 
     tail = ctx.driver.redactor.scrub((out + err)[-OUTPUT_TAIL_CHARS:])
     result = CommandResult(argv=list(argv), rc=rc, tail=tail, base_red=False, seconds=seconds)
     findings = [] if rc == 0 else [Finding(message=ctx.driver.redactor.scrub(f"{argv!r} exited {rc}: {tail.strip() or '(no output)'}"), paved_road=road, code=code)]
-    return result, GateReport(code=code, verdict="fail" if findings else "pass", findings=findings)
+    return result, GateReport(code=code, verdict="fail" if findings else "pass", findings=findings, duration_s=result.seconds)
 
 
 class Evidence(FrozenModel):
@@ -1460,14 +1460,17 @@ async def check_render(ctx, ticket, attempt):
         return [], []
     road = "correct the Render declaration or renderer output and retry Check"
 
+    duration_s = None
+
     def fail(message):
         finding = Finding(code="render", message=message, paved_road=road)
-        return [_report("render", [finding])], [finding]
+        return [_report("render", [finding]).model_copy(update={"duration_s": duration_s})], [finding]
 
     if errors:
         return fail("invalid Render declaration")
     stdout = []
     result, _ = await run_host_command(ctx, ticket, attempt, fields["command"][0], "render", "check/render.txt", stdout_capture=stdout)
+    duration_s = result.seconds
     decoded = decode_render(stdout[0], result.rc)
     if decoded is None:
         return fail("invalid render result protocol or exit status")
@@ -1491,7 +1494,7 @@ async def check_render(ctx, ticket, attempt):
         artifacts.append((path, data))
     for path, data in artifacts:
         ctx.fs.write(render_scratch_dir(ctx.config.state_dir, ticket.stem, attempt) / path, data)
-    return [_report("render", [])], []
+    return [_report("render", []).model_copy(update={"duration_s": duration_s})], []
 
 
 async def check_hosts(ctx, ticket, changed_files, attempt):
@@ -1500,7 +1503,9 @@ async def check_hosts(ctx, ticket, changed_files, attempt):
         if entry.results is None:
             _, report = await run_host_command(ctx, ticket, attempt, entry.argv, entry.code, f"check/host-{n:02d}.txt")
         else:
+            started = ctx.driver.clock()
             report = await _check_host_results(ctx, ticket, entry, n, attempt, changed_files)
+            report = report.model_copy(update={"duration_s": (ctx.driver.clock() - started).total_seconds()})
         if report.verdict == "fail":
             base = await ctx.git.merge_base(ctx.repo, MAIN, ticket.stem)
             base_worktree = await _base_worktree(ctx, ".base", ticket.stem, base)
@@ -1518,7 +1523,7 @@ async def check_hosts(ctx, ticket, changed_files, attempt):
                     box.enqueue(
                         message_class="failure_report", origin=ticket.stem, stage="check", outcome="base_red", summary=summary, occurrence_id=arrival_id("base-red", ticket.stem, attempt, "check", n)
                     )
-                report = _report(entry.code, [])
+                report = _report(entry.code, []).model_copy(update={"duration_s": report.duration_s})
             elif entry.severity == "hard":
                 hard.extend(report.findings)
         reports.append(report)

@@ -5,8 +5,8 @@
 # purpose: Verify journal panel attribution and scorecard rendering.
 # relates: [clutch/journal.py, clutch/retro.py, clutch/scorecard.py, clutch/status.py]
 # owner: engine
-# verified: fc08bb14
-# hash: 635d7c8e32a9e07a5b2140f586ecabacc2e217a2ec40c638975c42c544b590c3
+# verified: 136b9c3e
+# hash: 7506ac334888d1eb29147c3054058df953a4fce35417e8918b6927f9a3a8805a
 
 import json
 
@@ -68,7 +68,7 @@ def test_worked_and_rendering(monkeypatch):
     monkeypatch.setattr("clutch.status.panel_lines", lambda card: [])
     assert report == render_report(empty, measurements(empty), {}, [], RetroArtifact(proposals=[]))
     assert status_text == render(empty_status)
-    assert report.endswith("| review | 1 | 0 | 0 | 0 | 0.0000 | 0.0000 | false |\n")
+    assert report.endswith("| review | 1 | 0 | 0 | 0 | 0.0000 | 0.0000 | 0.0000 | - | false |\n")
     assert status_text.endswith("| review | 1 | 0 | 0 | 0 | 0.0000 | 0.0000 | false |\n")
 
 

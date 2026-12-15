@@ -97,6 +97,7 @@ class Window:
     sequence: int
     evidence: dict = field(default_factory=dict, init=False, compare=False)
     completed_checks: dict = field(default_factory=dict, init=False, compare=False)
+    check_durations: dict = field(default_factory=dict, init=False, compare=False)
 
 
 def project_window(events) -> Window:
@@ -265,6 +266,8 @@ async def production_evidence(window, checkout):
     evidence["check_observations"] = observations
     window.completed_checks.clear()
     window.completed_checks.update({key: tuple((invoice.stem, report.code, report.verdict, report.code in invoice.bypassed) for report in invoice.reports) for key, invoice in invoices.items()})
+    window.check_durations.clear()
+    window.check_durations.update({key: tuple((report.code, report.duration_s) for report in invoice.reports) for key, invoice in invoices.items()})
     window.evidence.clear()
     window.evidence.update(evidence)
     return evidence
@@ -288,13 +291,14 @@ def render_report(window: Window, evidence: dict, provenance: dict, tombstones: 
     table = [
         "## Surface scorecard",
         "",
-        "| Surface | Evaluated tickets | Catches | Escapes | Bypass count | Catch rate | Escape rate | Prune candidate |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        "| Surface | Evaluated tickets | Catches | Escapes | Bypass count | Catch rate | Escape rate | Total hours | p50 seconds | Prune candidate |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ]
     for row in card.surfaces:
         surface = row.surface.replace("|", "\\|").replace("\n", " ")
+        p50 = f"{row.p50_seconds:.4f}" if row.p50_seconds is not None else "-"
         table.append(
-            f"| {surface} | {row.evaluated_tickets} | {row.catches} | {row.escapes} | {row.bypass_count} | {row.catch_rate:.4f} | {row.escape_rate:.4f} | {str(row.prune_candidate).lower()} |"
+            f"| {surface} | {row.evaluated_tickets} | {row.catches} | {row.escapes} | {row.bypass_count} | {row.catch_rate:.4f} | {row.escape_rate:.4f} | {row.total_hours:.4f} | {p50} | {str(row.prune_candidate).lower()} |"
         )
     table.extend(panel_lines(card))
     return "# Retro receipt\n\n```json\n" + json.dumps(record, indent=2, sort_keys=True) + "\n```\n\n" + "\n".join(table) + "\n"
