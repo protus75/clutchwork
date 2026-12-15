@@ -1,17 +1,17 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "757999979224172f6ce1d57e8e35cad21904b5f8",
+  "produced_at_sha": "c8910bf0584621cbd814e11a3bb99ba6d0026528",
   "stem": "gate-report-duration",
-  "attempt": 0,
+  "attempt": 1,
   "terminal": "gate_failed",
   "stage": "check",
-  "verdict": "reject",
+  "verdict": "retry",
   "lessons": [
-    "The fence leaves out two tests the change is forced to edit. Add tests/unit/test_panel_scorecard.py and tests/unit/test_stages_host_lock.py to ## Scope fence. The ticket wrongly says no other tests are affected.",
-    "tests/unit/test_panel_scorecard.py:71-72 pins the full Surface scorecard row ending '| 0.0000 | 0.0000 | false |'. Criterion 5's new Total hours and p50 seconds columns before Prune candidate must change that expected row, e.g. '| 0.0000 | 0.0000 | 0.0000 | - | false |'.",
-    "tests/unit/test_stages_host_lock.py:38 expects GateReport(code='check', verdict='pass', findings=[]) from run_host_command. Criterion 3 makes that report carry duration_s=0.0 (the CommandResult seconds), so the expected GateReport there must add duration_s=0.0.",
-    "Keep the rest of the diff (gates.py, stages.py, retro.py, scorecard.py, the docs and the new test). Check passed apart from these two pinned tests outside the fence. Only widen the fence and update the two expectations."
+    "Check failed on tests/integration/test_git_fake_adoption.py: tests/unit/test_gate_report_duration.py builds its own Git stand-in. That file's PATTERN matches `git = SimpleNamespace(`/`Mock(`, `class FakeGit`/`Git`, `spec=Git`, or `FakeGit`/`fake_git` anywhere.",
+    "In tests/unit/test_gate_report_duration.py, replace the hand-built git stand-in with the shared `from tests.git_fake import GitFake` (e.g. `git=GitFake(...)` with overrides), as tests/unit/test_mcp_tools.py does. Also rename any `fake_git` identifier.",
+    "Keep the rest of the diff as it is. The ticket's Verification command passed (14 passed). Only the new test file needs the change.",
+    "Before committing, also run `./dev.py test tests/integration/test_git_fake_adoption.py`. Check runs the whole suite, so the five-file Verification list alone misses repo-wide lint tests like this one."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
