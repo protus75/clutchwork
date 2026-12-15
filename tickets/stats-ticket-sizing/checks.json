@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "d0ed1502bac87ea979818bb85d1dc9ce2cb2af9a",
+  "produced_at_sha": "ece28dfef76a168c77d2e668f00da190eac51ed2",
   "stem": "stats-ticket-sizing",
-  "passed": false,
+  "passed": true,
   "changed_files": [
     "clutch/docs/host-running.md",
     "clutch/help.py",
@@ -12,7 +12,7 @@
     "tests/integration/test_stats.py",
     "tests/unit/test_stats_sizing.py"
   ],
-  "inserted_lines": 248,
+  "inserted_lines": 249,
   "bypassed": [],
   "reports": [
     {
@@ -20,70 +20,70 @@
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.059562
+      "duration_s": 11.103135
     },
     {
       "code": "ruff-format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 6.809917
+      "duration_s": 8.58824
     },
     {
       "code": "scope_fence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.000014242948964238167
+      "duration_s": 0.000017300015315413475
     },
     {
       "code": "verification",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 5.199108272790909e-6
+      "duration_s": 5.641020834445953e-6
     },
     {
       "code": "run_record",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.00001195492222905159
+      "duration_s": 0.000012852950021624565
     },
     {
       "code": "diff_budget",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 2.259155735373497e-6
+      "duration_s": 2.3799948394298553e-6
     },
     {
       "code": "core_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.0003509628586471081
+      "duration_s": 0.00037975399754941463
     },
     {
       "code": "bug_evidence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 2.130866050720215e-6
+      "duration_s": 2.2330787032842636e-6
     },
     {
       "code": "image_quality",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.6721896827220917e-6
+      "duration_s": 2.108979970216751e-6
     },
     {
       "code": "meta_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 2.016080543398857e-6
+      "duration_s": 2.273824065923691e-6
     },
     {
       "code": "unit",
@@ -91,15 +91,21 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 24.17618,
+        "seconds": 29.074653,
         "passed": 2600,
         "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.3055064091458917,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.4131804092321545,
-          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.0844531022012234,
-          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.078274458181113
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.868827392347157,
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.835584264015779,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.252981750993058,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.2073176130652428,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.1709384110290557,
+          "tests/unit/test_evidence_prune_verb.py::test_prune_command": 1.1001390509773046,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.0630706390365958,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.061538581037894,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[True]": 1.0502083469182253,
+          "tests/unit/test_index_build.py::test_incremental_and_deletion": 1.034369848202914
         }
       },
       "coverage": {
@@ -109,51 +115,41 @@
           "clutch/stats.py": 96.59863945578232
         }
       },
-      "duration_s": 24.213859
+      "duration_s": 29.118259
     },
     {
       "code": "integration",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "integration",
-          "path": null,
-          "line": null,
-          "message": "tests/integration/test_git_fake_adoption.py::test_git_fake_adoption failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        }
-      ],
+      "verdict": "pass",
+      "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 20.27235,
-        "passed": 343,
-        "failed": 1,
+        "seconds": 20.942186,
+        "passed": 344,
+        "failed": 0,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.095675779040903,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.549198177177459,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.5473212969955057,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1864046179689467,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.014600965892896
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.4656815088819712,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.7065801681019366,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.6916566621512175,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.5318546451162547,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0091967517510056
         }
       },
-      "duration_s": 28.87471
+      "duration_s": 20.984864
     },
     {
       "code": "lint",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 7.047663
+      "duration_s": 7.686609
     },
     {
       "code": "format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.089941
+      "duration_s": 7.775002
     }
   ],
   "seeds": [],
@@ -169,9 +165,9 @@
         "tests/unit/test_stats_utilization.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/unit/test_stats_sizing.py tests/integration/test_stats.py tests/unit/test_help.py tests/integration/test_help.py tests/unit/test_stats_utilization.py\nbringing up nodes...\nbringing up nodes...\n\n..s.....s.................s..s........                                   [100%]\n34 passed, 4 skipped in 1.62s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "tail": "$ uv run pytest -q tests/unit/test_stats_sizing.py tests/integration/test_stats.py tests/unit/test_help.py tests/integration/test_help.py tests/unit/test_stats_utilization.py\nbringing up nodes...\nbringing up nodes...\n\n.......s.........s.....s............s.                                   [100%]\n34 passed, 4 skipped in 1.78s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 10.144595
+      "seconds": 8.035046
     }
   ]
 }
