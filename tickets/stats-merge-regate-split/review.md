@@ -1,6 +1,6 @@
 # Review: approve
 
-The diff records `regate=not skip` on both successful `_admit` returns, leaves it `None` on refused results, sends it to the merge `stage_end` line only when it is set, and adds a `merge_split` projection that counts only merges with a recorded `regate` value inside the window, without changing `durations.merge`; help, the pinned key list, both docs and the tests cover all acceptance criteria and stay in the fence.
+The diff records `regate=not skip` on both ok returns of `_admit` and on no others, adds it to the merge `stage_end` line only when it is set, and projects the additive `merge_split` section from explicit booleans inside the window; help, docs, the pinned key list and the tests are updated as the ticket requires.
 
 ## Findings
 
@@ -12,10 +12,10 @@ none
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "8d59d2986579cd0bbff4a10a5e6a477544e7d8e7",
+  "produced_at_sha": "04a65919815bd75c6878cb703ae4e6262d3911df",
   "stem": "stats-merge-regate-split",
-  "reviewed_sha": "8d59d2986579cd0bbff4a10a5e6a477544e7d8e7",
-  "summary": "The diff records `regate=not skip` on both successful `_admit` returns, leaves it `None` on refused results, sends it to the merge `stage_end` line only when it is set, and adds a `merge_split` projection that counts only merges with a recorded `regate` value inside the window, without changing `durations.merge`; help, the pinned key list, both docs and the tests cover all acceptance criteria and stay in the fence.",
+  "reviewed_sha": "04a65919815bd75c6878cb703ae4e6262d3911df",
+  "summary": "The diff records `regate=not skip` on both ok returns of `_admit` and on no others, adds it to the merge `stage_end` line only when it is set, and projects the additive `merge_split` section from explicit booleans inside the window; help, docs, the pinned key list and the tests are updated as the ticket requires.",
   "findings": [],
   "spec_version": "1.9",
   "provider": "claude",
