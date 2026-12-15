@@ -1,0 +1,20 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "d6a5fcafe71d19020b78ca81c98d61e992d1ae7c",
+  "stem": "codex-implement-sol-floor",
+  "attempt": 0,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "reject",
+  "lessons": [
+    "Ticket cannot pass as written: its scope fence omits tests/integration/test_repo_requisition_sonnet.py, which pins the old Implement models at lines 28, 29 and 31 (low gpt-6-luna, medium gpt-6.1-terra, max gpt-6-astra) and fails once config.yaml pins gpt-6.1-sol.",
+    "Add tests/integration/test_repo_requisition_sonnet.py to the ticket's ## Scope fence and ## Context, and add a Scope-in line to change its implement expectations for low, medium and max to gpt-6.1-sol. Leave its review and requisition_review rows as they are.",
+    "The next attempt starts from the failed branch rebased onto main. The config.yaml pins and tests/integration/test_config_implement_sol.py are already committed, so only edit lines 28, 29 and 31 of test_repo_requisition_sonnet.py, then run both test files with ./dev.py test."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
