@@ -1,5 +1,5 @@
 # Instance config (host plane; schema in clutch/docs/host-contract.md). Operator-owned: edit between runs.
-# Claude, codex, and antigravity use ambient CLI login. IMPLEMENT/AUTHOR inherit models_by_tier[tier]; REVIEW pins
+# Claude, codex, and antigravity use ambient CLI login. AUTHOR inherits models_by_tier[tier]; IMPLEMENT pins codex sol and REVIEW pins
 # claude's strongest model at every tier (diversity from codex IMPLEMENT is a preference, not a gate).
 schema_version: 1
 state_dir: .clutch/state
@@ -20,18 +20,18 @@ providers:
     models_by_tier: {low: gemini-3.8-flash-low, medium: gemini-4-neon-medium, high: gemini-4-neon-high, max: gemini-4-carbon-high}
     limits: {concurrency: 1, est_cost_per_call_usd: 0.25}
 routing:
-  - {tier: low, surface: implement, candidates: [{provider: codex}]}
+  - {tier: low, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
   - {tier: low, surface: author, candidates: [{provider: claude}]}
   - {tier: low, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
   - {tier: low, surface: requisition_review, candidates: [{provider: claude, model: claude-sonnet-5-5}]}
-  - {tier: medium, surface: implement, candidates: [{provider: codex}]}
+  - {tier: medium, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
   - {tier: medium, surface: author, candidates: [{provider: claude}]}
   - {tier: medium, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
   - {tier: medium, surface: requisition_review, candidates: [{provider: claude, model: claude-sonnet-5-5}]}  
-  - {tier: high, surface: implement, candidates: [{provider: codex}]}
+  - {tier: high, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
   - {tier: high, surface: author, candidates: [{provider: claude}]}
   - {tier: high, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
-  - {tier: max, surface: implement, candidates: [{provider: codex}]}
+  - {tier: max, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
   - {tier: max, surface: author, candidates: [{provider: claude}]}
   - {tier: max, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
 scheduler:

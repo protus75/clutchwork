@@ -4,8 +4,8 @@
 # purpose: Repository provider routing by tier and surface
 # relates: [clutch/config.py, clutch/providers.py]
 # owner: engine
-# verified: 530e3e82
-# hash: fc0ba48e6ef23d3e1c1358634a68605af597d5ffd9cf86f960b0aa7145bb6b39
+# verified: bebc26dd
+# hash: d2fb7dcceaa2bee0e1fc8f2f3034bbb22a8d0d19061f3cd9998df263a9f78884
 from pathlib import Path
 
 import pytest
@@ -25,10 +25,10 @@ from clutch.providers import resolve
         ("medium", "review", "claude", "claude-opus-5-5"),
         ("high", "review", "claude", "claude-opus-5-5"),
         ("max", "review", "claude", "claude-opus-5-5"),
-        ("low", "implement", "codex", "gpt-6-luna"),
-        ("medium", "implement", "codex", "gpt-6.1-terra"),
+        ("low", "implement", "codex", "gpt-6.1-sol"),
+        ("medium", "implement", "codex", "gpt-6.1-sol"),
         ("high", "implement", "codex", "gpt-6.1-sol"),
-        ("max", "implement", "codex", "gpt-6-astra"),
+        ("max", "implement", "codex", "gpt-6.1-sol"),
     ],
 )
 def test_repository_routes(tier, surface, provider, model):
