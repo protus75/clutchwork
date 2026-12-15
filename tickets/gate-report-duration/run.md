@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-No prior implementation remained on this branch. Required-artifact reports retain None because no separate duration exists. Existing integration tests are skipped, so in-memory tests also verify rendering. Regression tests prevent timing loss and aggregation errors; adding columns alone would miss persisted costs.
+Existing implementation retained; integration scorecard tests remain skipped by repository policy, with rendering covered by unit tests. Mutation checks detected deliberate regressions, all restored before committing.
 
 ## Dead ends
 
-Replaced an invalid BaseModel test fixture with an existing concrete model; all deliberate mutations were detected and restored.
+Rejected suppressing the adoption check; using the shared fake is the smallest correction.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Estimated 30 minutes; completed in approximately 5 minutes.
+Within the ticket’s 30-minute estimate.
 
