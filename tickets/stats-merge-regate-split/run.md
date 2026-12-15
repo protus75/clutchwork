@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-Final sequential verification: 43 passed, 4 skipped by repository policy; lint and format passed; 21 mutation checks failed as intended and were restored.
+Final sequential verification: 43 passed, 4 skipped by repository policy; lint and formatting passed. All 24 mutation checks failed as intended and were restored; the skipped CLI key assertion was checked against the pure projection.
 
 ## Dead ends
 
-none
+Rejected inferring clean merges from missing flags because older records lack admission evidence.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Completed within the 20-minute expected budget.
+Completed within the expected 20-minute budget.
 
