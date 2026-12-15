@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "0ffe606ef3c9e5b226cc3516b3e92161ee05156a",
+  "produced_at_sha": "8d59d2986579cd0bbff4a10a5e6a477544e7d8e7",
   "stem": "stats-merge-regate-split",
-  "passed": false,
+  "passed": true,
   "changed_files": [
     "clutch/artifacts.py",
     "clutch/docs/host-running.md",
@@ -13,9 +13,10 @@
     "clutch/stats.py",
     "docs/how-clutch-works.md",
     "tests/integration/test_stats.py",
+    "tests/unit/test_merge_admission_params.py",
     "tests/unit/test_stats_merge_split.py"
   ],
-  "inserted_lines": 154,
+  "inserted_lines": 162,
   "bypassed": [],
   "reports": [
     {
@@ -80,37 +81,29 @@
     },
     {
       "code": "unit",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_merge_admission_params.py::test_serve_parameters_use_integration_stage_and_signal_conflict failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        }
-      ],
+      "verdict": "pass",
+      "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 20.705557,
-        "passed": 2575,
-        "failed": 1,
+        "seconds": 23.239772,
+        "passed": 2576,
+        "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.1230996660888195,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.331582203740254,
-          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.215401321882382,
-          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.1504655010066926
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.4348939487244934,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.5093954401090741,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.1946627122815698,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.0961270520929247,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.0503725649323314,
+          "tests/unit/test_evidence_prune_verb.py::test_prune_command": 1.0181596090551466
         }
       },
       "coverage": {
-        "percent": 79.70291146761735,
+        "percent": 79.69895028718558,
         "files": {
           "clutch/artifacts.py": 69.56521739130434,
           "clutch/help.py": 100.0,
-          "clutch/mergequeue.py": 78.08219178082192,
+          "clutch/mergequeue.py": 78.27788649706459,
           "clutch/runner.py": 73.2258064516129,
           "clutch/stats.py": 92.02127659574468
         }
@@ -122,16 +115,16 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 28.106518,
+        "seconds": 17.914451,
         "passed": 343,
         "failed": 0,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.056395039195195,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.7515285059344023,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.5049816858954728,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.2347807709593326,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0047061368823051
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.0375881132204086,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.6100196491461247,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.4618003820069134,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.2902763581369072,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0145824919454753
         }
       }
     },
@@ -155,15 +148,17 @@
         "./dev.py",
         "test",
         "tests/unit/test_stats_merge_split.py",
+        "tests/unit/test_merge_admission_params.py",
+        "tests/unit/test_conflict_rerun_swap.py",
         "tests/integration/test_stats.py",
         "tests/unit/test_help.py",
         "tests/integration/test_help.py",
         "tests/unit/test_stats_utilization.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/unit/test_stats_merge_split.py tests/integration/test_stats.py tests/unit/test_help.py tests/integration/test_help.py tests/unit/test_stats_utilization.py\nbringing up nodes...\nbringing up nodes...\n\n.....s....s.............s.s...........                                   [100%]\n34 passed, 4 skipped in 1.62s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "tail": "$ uv run pytest -q tests/unit/test_stats_merge_split.py tests/unit/test_merge_admission_params.py tests/unit/test_conflict_rerun_swap.py tests/integration/test_stats.py tests/unit/test_help.py tests/integration/test_help.py tests/unit/test_stats_utilization.py\nbringing up nodes...\nbringing up nodes...\n\n......s.....s.........s...............s........                          [100%]\n43 passed, 4 skipped in 1.85s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 7.29998
+      "seconds": 11.026452
     }
   ]
 }
