@@ -1,0 +1,177 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "d0ed1502bac87ea979818bb85d1dc9ce2cb2af9a",
+  "stem": "stats-ticket-sizing",
+  "passed": false,
+  "changed_files": [
+    "clutch/docs/host-running.md",
+    "clutch/help.py",
+    "clutch/stats.py",
+    "docs/how-clutch-works.md",
+    "tests/integration/test_stats.py",
+    "tests/unit/test_stats_sizing.py"
+  ],
+  "inserted_lines": 248,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.059562
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.809917
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000014242948964238167
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.199108272790909e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00001195492222905159
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.259155735373497e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0003509628586471081
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.130866050720215e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6721896827220917e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.016080543398857e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 24.17618,
+        "passed": 2600,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.3055064091458917,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.4131804092321545,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.0844531022012234,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.078274458181113
+        }
+      },
+      "coverage": {
+        "percent": 79.87210358031027,
+        "files": {
+          "clutch/help.py": 100.0,
+          "clutch/stats.py": 96.59863945578232
+        }
+      },
+      "duration_s": 24.213859
+    },
+    {
+      "code": "integration",
+      "verdict": "fail",
+      "findings": [
+        {
+          "code": "integration",
+          "path": null,
+          "line": null,
+          "message": "tests/integration/test_git_fake_adoption.py::test_git_fake_adoption failed on rerun",
+          "paved_road": "fix the failing test",
+          "kind": null,
+          "unit": null
+        }
+      ],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 20.27235,
+        "passed": 343,
+        "failed": 1,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.095675779040903,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.549198177177459,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.5473212969955057,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1864046179689467,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.014600965892896
+        }
+      },
+      "duration_s": 28.87471
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 7.047663
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.089941
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_stats_sizing.py",
+        "tests/integration/test_stats.py",
+        "tests/unit/test_help.py",
+        "tests/integration/test_help.py",
+        "tests/unit/test_stats_utilization.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_stats_sizing.py tests/integration/test_stats.py tests/unit/test_help.py tests/integration/test_help.py tests/unit/test_stats_utilization.py\nbringing up nodes...\nbringing up nodes...\n\n..s.....s.................s..s........                                   [100%]\n34 passed, 4 skipped in 1.62s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 10.144595
+    }
+  ]
+}
