@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-Required verification reports have no separate elapsed measurement, so their duration remains omitted. Added an in-memory rendering test because the existing integration tests are skipped. Regression tests prevent missing durations and incorrect scorecard aggregation; simply adding columns without preserving per-check durations would not satisfy the ticket.
+No prior implementation remained on this branch. Required-artifact reports retain None because no separate duration exists. Existing integration tests are skipped, so in-memory tests also verify rendering. Regression tests prevent timing loss and aggregation errors; adding columns alone would miss persisted costs.
 
 ## Dead ends
 
-The first verification run exposed an invalid Pydantic test fixture; corrected it before the final pass.
+Replaced an invalid BaseModel test fixture with an existing concrete model; all deliberate mutations were detected and restored.
 
 ## Second problems filed
 
@@ -17,10 +17,10 @@ none
 ## Resolved engine/model
 
 - provider: codex
-- model: gpt-6.1-terra
+- model: gpt-6.1-sol
 - spec: implement 2.29
 
 ## Predicted vs actual
 
-The ticket estimated 30 minutes; actual time was not measured.
+Estimated 30 minutes; completed in approximately 5 minutes.
 
