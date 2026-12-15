@@ -1,14 +1,14 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-Four existing integration tests are intentionally skipped by repository policy; 22 mutation checks caught classification and flag defects, and 30 guarded unit tests passed.
+Final verification: 34 passed, 4 skipped; all 26 mutation checks detected defects and were restored. The admission test fails on this branch but passes on base 3fdc4763d. Existing commits remain intact; no new changes were committed.
 
 ## Dead ends
 
-Rejected inferring clean merges from missing flags because older logs cannot establish admission behavior; reused existing interval pairing and percentile calculations.
+A production guard accepting string results would violate the StageResult contract; the test mock must change instead.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 20 minutes; completed within budget.
+Investigation completed within the expected 20 minutes.
 
