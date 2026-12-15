@@ -1,0 +1,318 @@
+diff --git a/clutch/artifacts.py b/clutch/artifacts.py
+index f9dfea139..e48ecef76 100644
+--- a/clutch/artifacts.py
++++ b/clutch/artifacts.py
+@@ -144,6 +144,7 @@ class StageResult:
+     artifact: Artifact | None
+     findings: list[Finding]
+     cost: Cost
++    regate: bool | None = None
+ 
+     def __post_init__(self) -> None:
+         if self.outcome not in OUTCOMES:
+diff --git a/clutch/docs/host-running.md b/clutch/docs/host-running.md
+index ad9e4ab71..5838aa9d2 100644
+--- a/clutch/docs/host-running.md
++++ b/clutch/docs/host-running.md
+@@ -4,8 +4,8 @@ kind: guide
+ purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
+ relates: [clutch/docs/host-contract.md]
+ owner: clutch/docs/host-contract.md
+-verified: e5d83bb8
+-hash: 62830cb1a90a9e664a948fde627307a1ae4155b32278d546ff9546258879e0ae
++verified: 704904b9
++hash: a834f68764718d62d2e92e20a469984b1053f207ddf1255284d517463cb5e8c0
+ -->
+ # Running ClutchWork on a host
+ 
+@@ -25,7 +25,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
+ | `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
+ | `view snapshot` | Yes | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a count or `all` (configured defaults are 20). |
+ | `view status` | Yes | Show the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows. |
+-| `view stats` | Yes | Show the read-only health and efficiency projection, including serve utilization, concurrency and check overlap figures; `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. |
++| `view stats` | Yes | Show the read-only health and efficiency projection, including serve utilization, concurrency, check overlap figures and merge durations split into clean merges and merges that re-ran post-rebase gates; `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. |
+ | `view events` | Yes | Stream actionable engine changes after a silent baseline; `--once` returns JSON, `--cursor` resumes, and `--timeout` sets the wait in seconds. |
+ | `ticket lint` | Yes | Validate tickets and graphics judge independence without writing. |
+ | `engine retro` | Yes | Run a retro report only when invoked, now or queued on the running engine; status and doctor report overdue thresholds. |
+diff --git a/clutch/help.py b/clutch/help.py
+index df9bfaf9d..93647b750 100644
+--- a/clutch/help.py
++++ b/clutch/help.py
+@@ -188,6 +188,7 @@ _add(
+         "window": "Describes the selected statistics window.",
+         "throughput": "Summarizes intake and settled tickets.",
+         "durations": "Summarizes stage and attempt durations.",
++        "merge_split": "Splits merge stage durations into clean merges and merges that re-ran the post-rebase gates.",
+         "verification": "Summarizes verification command durations.",
+         "cycles": "Summarizes attempts and review cycles.",
+         "ladder": "Summarizes escalations and their outcomes.",
+diff --git a/clutch/mergequeue.py b/clutch/mergequeue.py
+index 5cbaa1f2f..97bc1d15a 100644
+--- a/clutch/mergequeue.py
++++ b/clutch/mergequeue.py
+@@ -4,6 +4,7 @@ import asyncio
+ import json
+ import re
+ from collections.abc import Callable, Sequence
++from dataclasses import replace
+ from typing import TYPE_CHECKING, Literal
+ from uuid import uuid4
+ 
+@@ -481,7 +482,9 @@ class MergeQueue:
+                     return refused(findings, elapsed())
+                 admission = await merge.write_squash(ctx, ticket, reviewed, attempt=attempt)
+                 await merge.retire(ctx, stem)
+-                return StageResult(outcome="ok", artifact=admission, findings=[f for g in integration + safety for f in g.findings], cost=Cost(seconds=(ctx.driver.clock() - started).total_seconds()))
++                return StageResult(
++                    outcome="ok", artifact=admission, findings=[f for g in integration + safety for f in g.findings], cost=Cost(seconds=(ctx.driver.clock() - started).total_seconds()), regate=not skip
++                )
+             checked_tree = await ctx.git.rev_parse(worktree, "HEAD^{tree}")
+             candidate_sha = await ctx.git.rev_parse(worktree, "HEAD")
+             key = f"{MERGE_REGATE}/{stem}/{attempt}/{candidate_base}/{candidate_sha}"
+@@ -521,7 +524,8 @@ class MergeQueue:
+                     self.offer(ticket, attempt=attempt, ctx=ctx)
+                     return None
+             await Effects(ctx.driver.journal).run(receipt_action, key=key, ticket=stem)
+-            return await self._finish(ticket, attempt, reviewed, checked_tree, started, [f for g in safety + integration for f in g.findings])
++            result = await self._finish(ticket, attempt, reviewed, checked_tree, started, [f for g in safety + integration for f in g.findings])
++            return replace(result, regate=not skip) if result.outcome == "ok" else result
+         finally:
+             if rebasing:
+                 # Shield cleanup from the cancellation that triggered unwinding.
+diff --git a/clutch/runner.py b/clutch/runner.py
+index ecdb74af5..900bd1f0f 100644
+--- a/clutch/runner.py
++++ b/clutch/runner.py
+@@ -268,7 +268,7 @@ async def drive(ctx: StageContext, ticket: Ticket, *, admission=None) -> str:
+     if stage == "review" and result.outcome == "ok":
+         with ctx.driver.stage(stem=ticket.stem, attempt=run.attempt, surface="merge") as event:
+             stage, result = "merge", await (admission(ticket, attempt=run.attempt) if admission is not None else merge(ctx, ticket, attempt=run.attempt))
+-            event.end(result.outcome)
++            event.end(result.outcome, **({"regate": result.regate} if result.regate is not None else {}))
+         if any(f.code == "merge_conflict_rerun" for f in result.findings):
+             # The queue's writer has retired the discarded attempt before delivery.
+             return result.outcome
+diff --git a/clutch/stats.py b/clutch/stats.py
+index b916a4710..a6d32e76d 100644
+--- a/clutch/stats.py
++++ b/clutch/stats.py
+@@ -250,6 +250,14 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
+                 surface_row[direction] += value
+     for row in providers.values():
+         row["output_tokens_per_merge"] = row["output_tokens"] / states["merged"] if states["merged"] else None
++    merge_minutes = {"clean": [], "post_rebase_regate": []}
++    for surface, _, _, begin, end, fields in stage_intervals(stage_events):
++        if surface == "merge" and start <= begin <= end <= now and isinstance(fields.get("regate"), bool):
++            merge_minutes["post_rebase_regate" if fields["regate"] else "clean"].append((end - begin).total_seconds() / 60)
++    merge_split = {}
++    for name, values in merge_minutes.items():
++        summary = _summary(values) if values else {"n": 0, "p50": None, "p90": None}
++        merge_split[name] = {"n": summary["n"], "total_hours": sum(values, 0.0) / 60, "p50": summary["p50"], "p90": summary["p90"]}
+     return {
+         "window": {"spec": window, "start": start.isoformat(), "end": now.isoformat(), "events": len(selected)},
+         "throughput": {
+@@ -282,6 +290,7 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
+         },
+         "usage": {"by_provider": providers, "by_surface": surfaces},
+         "utilization": _utilization(stage_events, start, now),
++        "merge_split": merge_split,
+     }
+ 
+ 
+diff --git a/tests/integration/test_stats.py b/tests/integration/test_stats.py
+index 44c115947..0e33ec22c 100644
+--- a/tests/integration/test_stats.py
++++ b/tests/integration/test_stats.py
+@@ -4,8 +4,8 @@
+ # purpose: Tests the stats projection (windows, stage durations, cycles, ladder, verification timings), the `view stats` JSON and tree output, and refusal of a bad window.
+ # relates: [clutch/__main__.py, clutch/journal.py, clutch/stats.py, tests/integration/test_cli.py, tests/integration/test_drain.py]
+ # owner: clutch/stats.py
+-# verified: e5d83bb8
+-# hash: 7e6da0a43645d882415fc6dd49612538388576dc713828462fd992c5dee27045
++# verified: 704904b9
++# hash: 518e785641d924bc88434a541cbcd64fbeaf33a62d5d4ca3099feef9393a5bdd
+ import json
+ from datetime import timedelta
+ from types import SimpleNamespace
+@@ -75,7 +75,7 @@ def test_cli_json_refusal_and_no_write(tmp_path, capsys):
+     journal.append(EventType.STATE_TRANSITION, {"to": "merged"}, ticket="done")
+     before = {p: p.read_bytes() for p in journal.dir.glob("*")}
+     assert main(["view", "stats", "--json"], cwd=root, env=ENV, clock=clock) == 0
+-    assert list(json.loads(capsys.readouterr().out)) == ["window", "throughput", "durations", "verification", "cycles", "ladder", "failures", "holds", "usage", "utilization"]
++    assert list(json.loads(capsys.readouterr().out)) == ["window", "throughput", "durations", "verification", "cycles", "ladder", "failures", "holds", "usage", "utilization", "merge_split"]
+     assert {p: p.read_bytes() for p in journal.dir.glob("*")} == before
+     assert main(["view", "stats", "--window", "0d"], cwd=root, env=ENV, clock=clock) == 2
+     assert capsys.readouterr().err == "clutch view: bad window 0d -- use <N>h, <N>d, or <N>t\n"
+diff --git a/tests/unit/test_merge_admission_params.py b/tests/unit/test_merge_admission_params.py
+index f5b1cdd60..3b53e2ca1 100644
+--- a/tests/unit/test_merge_admission_params.py
++++ b/tests/unit/test_merge_admission_params.py
+@@ -4,8 +4,8 @@
+ # purpose: Merge admission reuses supplied safety evidence, keeps the inline gather stage with facts suppressed, and serve admission uses the merge-integration stage and journals conflict facts
+ # relates: [clutch/artifacts.py, clutch/gates.py, clutch/git.py, clutch/merge.py, clutch/mergequeue.py, clutch/stages.py]
+ # owner: engine
+-# verified: 452057e3
+-# hash: 1e070b8eaa3dbb3933eeaef0ee1f95c2f2eede4e240a6bf6c8586ef00a3c0a51
++# verified: d427ed00
++# hash: a21ec58dba39e7c522570700f823c0b467cc112e5f93e1a6e23431a1b78cf259
+ import asyncio
+ from datetime import UTC, datetime
+ from pathlib import Path
+@@ -13,7 +13,7 @@ from types import SimpleNamespace
+ from unittest.mock import AsyncMock
+ 
+ from clutch import merge, stages
+-from clutch.artifacts import Finding
++from clutch.artifacts import Cost, Finding, StageResult
+ from clutch.gates import GateRunResult
+ from clutch.git import GitError
+ from clutch.mergequeue import MergeQueue
+@@ -88,10 +88,13 @@ def test_serve_parameters_use_integration_stage_and_signal_conflict(monkeypatch)
+     queue, ticket, events, gather = rig(monkeypatch)
+     queue._scoped = lambda evidence, ticket: (evidence, [])
+     queue.host_checks = AsyncMock(return_value=([], []))
+-    queue._finish = AsyncMock(return_value="finished")
++    queue._finish = AsyncMock(return_value=StageResult(outcome="ok", artifact=None, findings=[], cost=Cost()))
+     monkeypatch.setattr(stages, "served_review", AsyncMock(return_value=(None, None)))
+     monkeypatch.setattr("clutch.mergequeue.Effects.run", AsyncMock(return_value={}))
+-    assert asyncio.run(queue._admit(ticket, 1)) == "finished"
++    result = asyncio.run(queue._admit(ticket, 1))
++    # Dropping the finish outcome or failing to mark the integration regate must fail.
++    assert result.outcome == "ok"
++    assert result.regate is True
+     assert gather.await_args.kwargs["stage"] == "merge-integration"
+     events.clear()
+     queue.ctx.git._overrides["rebase_stop_at_conflict"] = GitError(["git"], 1, "", "conflict")
+diff --git a/tests/unit/test_stats_merge_split.py b/tests/unit/test_stats_merge_split.py
+new file mode 100644
+index 000000000..1376ab059
+--- /dev/null
++++ b/tests/unit/test_stats_merge_split.py
+@@ -0,0 +1,127 @@
++"""Recorded admission flags split merge timings without changing journal durations."""
++# clutch:meta
++# schema: clutch.meta/1.0
++# kind: test
++# purpose: Tests that recorded post-rebase regate flags split merge stage timings into clean and regate buckets in stats without changing the journal's merge durations, and that merge admission and the runner emit those flags correctly.
++# relates: [clutch/artifacts.py, clutch/driver.py, clutch/help.py, clutch/merge.py, clutch/mergequeue.py, clutch/runner.py, clutch/stages.py, clutch/stats.py]
++# owner: engine
++# verified: 704904b9
++# hash: 480c4a17e5e76ff5469720cc42da0a421bf27087f8263cbc79f90084943175e9
++
++from datetime import UTC, datetime, timedelta
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import AsyncMock
++
++import pytest
++
++from clutch import merge, runner, stages
++from clutch.artifacts import Cost, Finding, StageResult
++from clutch.driver import Driver
++from clutch.help import topic_text
++from clutch.mergequeue import MergeQueue
++from clutch.stats import project_stats
++from tests.fakes import FakeClock, FakeJournal
++from tests.git_fake import GitFake
++
++NOW = datetime(2026, 1, 8, 12, tzinfo=UTC)
++
++
++def pair(stem, minutes, *, surface="merge", offset=0, **fields):
++    common = {"surface": surface, "stem": stem, "attempt": 0}
++    begin = NOW - timedelta(hours=1) + timedelta(minutes=offset)
++    return [dict(common, event="stage_start", ts=begin.isoformat()), dict(common, event="stage_end", ts=(begin + timedelta(minutes=minutes)).isoformat(), **fields)]
++
++
++def test_split_recorded_merges_and_preserve_journal_durations():
++    records = pair("clean", 5, regate=False) + pair("regate-a", 10, regate=True) + pair("regate-b", 20, regate=True)
++    journal = FakeJournal(FakeClock(NOW - timedelta(minutes=40)))
++    journal.append(stages.EventType.STATE_TRANSITION, {"to": "running"}, ticket="clean")
++    journal.append(stages.EventType.EFFECT_COMPLETION, {}, ticket="clean", key="llm/clean/0/review/0/1")
++    journal.clock.advance(7 * 60)
++    journal.append(stages.EventType.STATE_TRANSITION, {"to": "merged"}, ticket="clean")
++    result = project_stats(journal.read(), {}, {}, now=NOW, window="7d", stage_events=records)
++    # Swapped buckets, duplicate inclusion, seconds as minutes, and nearest-rank percentiles all differ.
++    assert result["merge_split"] == {
++        "clean": {"n": 1, "total_hours": pytest.approx(5 / 60), "p50": 5.0, "p90": 5.0},
++        "post_rebase_regate": {"n": 2, "total_hours": 0.5, "p50": 15.0, "p90": 19.0},
++    }
++    # Replacing the journal merge duration with the 5-minute engine timing would change this.
++    assert result["durations"]["merge"] == {"n": 1, "p50": 7.0, "p90": 7.0, "max": 7.0}
++
++
++@pytest.mark.parametrize(
++    "excluded",
++    [
++        pair("legacy", 13),
++        pair("refused", 13, regate=None),
++        pair("invalid", 13, regate="false"),
++        pair("check", 13, surface="check", regate=True),
++        pair("old", 13, offset=-8 * 24 * 60, regate=False),
++        pair("future", 13, offset=61, regate=True),
++    ],
++)
++def test_only_explicit_merge_booleans_in_window_count(excluded):
++    records = pair("clean", 5, regate=False) + pair("regate", 10, regate=True)
++    baseline = project_stats([], {}, {}, now=NOW, window="7d", stage_events=records)["merge_split"]
++    # Each excluded pair is otherwise valid; removing its specific filter adds a distinct duration.
++    assert project_stats([], {}, {}, now=NOW, window="7d", stage_events=records + excluded)["merge_split"] == baseline
++
++
++def test_empty_buckets_and_help():
++    result = project_stats([], {}, {}, now=NOW, window="7d")
++    # Empty input must still expose both complete buckets, rather than None or an omitted section.
++    assert result["merge_split"] == {name: {"n": 0, "total_hours": 0.0, "p50": None, "p90": None} for name in ("clean", "post_rebase_regate")}
++    # A copied durations description would not explain the recorded admission distinction.
++    assert topic_text("stat.merge_split") == "Splits merge stage durations into clean merges and merges that re-ran the post-rebase gates."
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize("early", [False, True])
++@pytest.mark.parametrize("skip", [False, True])
++@pytest.mark.parametrize("refusal", [False, True])
++async def test_admit_marks_both_ok_returns_only(monkeypatch, early, skip, refusal):
++    clock = FakeClock(NOW)
++    ctx = SimpleNamespace(
++        repo=Path("repo"),
++        worktree=lambda stem: Path("work"),
++        git=GitFake(rev_parse="tree"),
++        driver=SimpleNamespace(clock=clock, journal=FakeJournal(clock), effects=SimpleNamespace(recorded=lambda key: [])),
++    )
++    evidence = SimpleNamespace(changed_files=["code.py"])
++    monkeypatch.setattr(stages, "ticket_change_findings", AsyncMock(return_value=[]))
++    monkeypatch.setattr(merge, "main_code_unchanged", AsyncMock(return_value=skip))
++    monkeypatch.setattr(stages, "gather_safety_evidence", AsyncMock(return_value=evidence))
++    monkeypatch.setattr(stages, "gather_evidence", AsyncMock(return_value=evidence))
++    monkeypatch.setattr(merge, "read_candidate", lambda *args: None)
++    monkeypatch.setattr(stages, "check_severity", lambda *args: None)
++    monkeypatch.setattr("clutch.mergequeue.run_gates", lambda *args, **kwargs: SimpleNamespace(hard_failures=[], findings=[]))
++    monkeypatch.setattr(stages, "served_review", AsyncMock(return_value=(None, None)))
++    finding = Finding(code="blocked", message="overlap", paved_road="clear overlap")
++    monkeypatch.setattr(merge, "dirty_overlap", AsyncMock(return_value=[finding] if refusal else []))
++    monkeypatch.setattr(merge, "write_squash", AsyncMock(return_value=None))
++    monkeypatch.setattr(merge, "retire", AsyncMock())
++    queue = MergeQueue(ctx, escalate=lambda event: None)
++    monkeypatch.setattr(queue, "host_checks", AsyncMock(return_value=([], [])))
++    result = await queue._admit(SimpleNamespace(stem="one"), 0, receipt=not early, tree_check=not early, safety_tier=False, strategy_scope=False, conflict_facts=False)
++    # A missing flag on either return, inverted skip, or flag on a refused admission differs.
++    expected = ("gate_failed", None) if refusal else ("ok", not skip)
++    assert (result.outcome, result.regate) == expected
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize("regate", [False, True, None])
++async def test_runner_emits_present_flags_and_omits_unknown(monkeypatch, regate):
++    records = []
++    driver = SimpleNamespace(_open_stage=None, log=SimpleNamespace(event=lambda event, **fields: records.append(dict(event=event, **fields))))
++    driver.stage = lambda **kwargs: Driver.stage(driver, **kwargs)
++    ctx = SimpleNamespace(driver=driver, boundary=SimpleNamespace(run=object(), next_stage=None))
++    result = StageResult(outcome="ok", artifact=None, findings=[], cost=Cost(), regate=regate)
++    completed = stages.StagesRun(attempt=3, results={"review": result}, ticket_sha="ticket")
++    monkeypatch.setattr(runner, "run_stages", AsyncMock(return_value=completed))
++    monkeypatch.setattr(runner, "ticket_change_findings", AsyncMock(return_value=[]))
++    await runner.drive(ctx, SimpleNamespace(stem="one"), admission=AsyncMock(return_value=result))
++    # Truthiness drops False; unconditional forwarding leaks null; ignoring the result drops True.
++    assert [record for record in records if record["event"] == "stage_end"] == [
++        dict(event="stage_end", stem="one", attempt=3, surface="merge", outcome="ok", **({"regate": regate} if regate is not None else {}))
++    ]
