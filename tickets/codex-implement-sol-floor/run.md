@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-The ticket verification passed all 16 cases; a routing mutation made all 16 fail. The existing routing test fails for low, medium, and max because it expects the former models.
+The prior commit already contained the routing configuration and new coverage; this commit updates the three remaining expectations.
 
 ## Dead ends
 
-none
+The first edit command used unavailable python; reran it with python3.
 
 ## Second problems filed
 
