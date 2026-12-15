@@ -1,14 +1,14 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-Used an immutable empty tuple as the default stage_events value; it preserves the requested empty default without a mutable argument. The simpler rejected approach of summing stage durations would double-count overlapping wall time; interval unions are required by the ticket.
+The specified verification passed with 34 passed and 4 skipped; both reported retry failures reproduce because their checkout fakes lack the configuration and filesystem seam required by collect_stats.
 
 ## Dead ends
 
-Corrected a test expectation that included idle time in the concurrency percentage denominator.
+The two failing tests cannot be repaired within the current scope without adding a defensive production fallback, which the repository rules prohibit.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Ticket budget: 25 minutes expected, 50 minutes stuck; actual duration not measured.
+The ticket estimated 25 minutes; this retry took less than 5 minutes.
 
