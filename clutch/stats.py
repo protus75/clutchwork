@@ -7,8 +7,10 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 
 from clutch.driver import unwrap_fence
+from clutch.enginelog import BACKUPS, engine_log_path
 from clutch.help import TOPICS, topic_text
 from clutch.journal import EventType
+from clutch.stagetimes import concurrency_seconds, stage_intervals, union_seconds
 from clutch.status import CLOSED
 from clutch.tickets import KINDS
 
@@ -107,7 +109,38 @@ def _summary(values):
     return {"n": len(values), "p50": percentile(0.5), "p90": percentile(0.9), "max": round(values[-1], 1)}
 
 
-def project_stats(events, kinds, checks, *, now, window):
+IDLE_GAP_MINUTES = 30
+
+
+def _utilization(records, start, now):
+    intervals = sorted((row for row in stage_intervals(records) if start <= row[3] <= row[4] <= now), key=lambda row: row[3])
+    sessions = []
+    for row in intervals:
+        if not sessions or row[3] - sessions[-1][1] >= timedelta(minutes=IDLE_GAP_MINUTES):
+            sessions.append([row[3], row[4]])
+        else:
+            sessions[-1][1] = max(sessions[-1][1], row[4])
+    span = sum((end - begin).total_seconds() for begin, end in sessions)
+    busy = union_seconds(intervals)
+    concurrency = concurrency_seconds(intervals, "implement")
+    implements = [row for row in intervals if row[0] == "implement"]
+    checks = {"solo": [], "overlapped": []}
+    for row in intervals:
+        if row[0] == "check":
+            overlap = any(row[3] < other[4] and other[3] < row[4] for other in implements)
+            checks["overlapped" if overlap else "solo"].append((row[4] - row[3]).total_seconds() / 60)
+    return {
+        "sessions": len(sessions),
+        "span_hours": span / 3600,
+        "busy_hours": busy / 3600,
+        "idle_hours": (span - busy) / 3600,
+        "implement_concurrency_pct": {key: seconds * 100 / busy if busy else 0.0 for key, seconds in concurrency.items()},
+        "union_hours": {surface: union_seconds([row for row in intervals if row[0] == surface]) / 3600 for surface in ("implement", "check", "merge")},
+        "check_minutes": {key: _summary(values) if values else None for key, values in checks.items()},
+    }
+
+
+def project_stats(events, kinds, checks, *, now, window, stage_events=()):
     events = [e for e in events if datetime.fromisoformat(e.ts) <= now]
     start = window_start(events, now, window)
 
@@ -248,6 +281,7 @@ def project_stats(events, kinds, checks, *, now, window):
             "droughts": sum(e.body.get("reason") == "provider_drought" for e in terminals),
         },
         "usage": {"by_provider": providers, "by_surface": surfaces},
+        "utilization": _utilization(stage_events, start, now),
     }
 
 
@@ -306,4 +340,17 @@ async def collect_stats(checkout, events, now, window):
         if e.type == EventType.EFFECT_COMPLETION and e.ticket and re.fullmatch(r"ticket-plane/[^/]+/\d+/checks", e.key or "") and start <= datetime.fromisoformat(e.ts) <= now:
             text = await checkout.git._run(checkout.repo, "show", f"{e.body['result']['commit']}:{artifact_path(e.ticket, CHECKS_FILE)}")
             checks[e.key] = Invoice.model_validate_json(text)
-    return project_stats(events, kinds, checks, now=now, window=window)
+    log = engine_log_path(checkout.config.state_dir)
+    stage_events = []
+    for index in range(BACKUPS, -1, -1):
+        path = log.with_name(f"{log.name}.{index}") if index else log
+        try:
+            lines = checkout.fs.read_bytes(path).decode(errors="replace").splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            try:
+                stage_events.append(json.loads(line))
+            except ValueError:
+                continue
+    return project_stats(events, kinds, checks, now=now, window=window, stage_events=stage_events)

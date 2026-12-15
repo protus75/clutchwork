@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 6a2c89a7
-hash: f0d8c647e0c901ee306529b9f0b17aaee4563f14a632563266eb58d663792430
+verified: e5d83bb8
+hash: 25a60d6c83a73270703c661918f9f24468ecbe5fbdd7779a6f0de44612d9b863
 -->
 # How ClutchWork works
 
@@ -59,7 +59,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `mcp serve` | no | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
 | `view snapshot` | no | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a nonnegative count or `all`, defaulting to configured limits. |
 | `view status` | no | Print the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows (section 10.3). |
-| `view stats [--window W] [--split ISO] [--json] [--tree]` | no | Prints a read-only health and efficiency projection over a time or ticket window (default `7d`); `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. It is not an authority. |
+| `view stats [--window W] [--split ISO] [--json] [--tree]` | no | Prints a read-only health and efficiency projection over a time or ticket window (default `7d`); `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. It includes serve utilization, concurrency and check overlap figures. It is not an authority. |
 | `view events` | no | Streams actionable engine changes after a silent baseline until Ctrl-C; `--once` returns JSON, `--cursor` resumes, and `--timeout` sets the wait in seconds. |
 | `ticket lint [stem ...]` | no | Validates ticket grammar, intake claims, committable bug evidence, the time budget limits (over 30m requires a reason when not split, over 60m always splits, and `stuck` is twice `expected`), and the `drain.max_ticket_minutes` stuck ceiling and graphics judge independence without running tickets or writing files, journal events, or git state. With no stems, checks every ticket except those settled or rejected in the journal; with no journal, checks all tickets. Prints each finding and its fix, then `lint: <valid>/<total> tickets valid`. Exits 0 when valid, 1 for findings, or 2 for a missing named ticket or unreadable tickets directory. |
 | `evidence show` | no | Print call envelopes and stored normalized event lines. |

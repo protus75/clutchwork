@@ -193,6 +193,7 @@ _add(
         "ladder": "Summarizes escalations and their outcomes.",
         "failures": "Summarizes terminal failures and diagnoses.",
         "holds": "Summarizes holds and operator keeps.",
+        "utilization": "Summarizes active serve sessions: busy and idle wall-clock hours, how often 0, 1 or 2+ implement stages ran at once, and solo versus overlapped check durations.",
         "usage": "Summarizes token usage and calls per provider; tokens are never summed across providers because they are not the same unit.",
     },
     "2.1 Verbs",

@@ -386,7 +386,7 @@ def _parser() -> argparse.ArgumentParser:
         "stats",
         summary="project journal health over a window (read-only)",
         does="Print a health and efficiency projection over a time or ticket window, or compare periods with --split; --json prints JSON and --tree the extension's tree.",
-        reads="Config, journal, tickets and committed checks records.",
+        reads="Config, journal, engine log and rotated backups, tickets and committed checks records.",
         writes="Nothing.",
         lock="None.",
         exits="0 when printed; 2 on refusal (a bad window or split).",

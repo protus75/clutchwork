@@ -4,8 +4,8 @@
 # purpose: test tickets tolerant reader
 # relates: [clutch/__main__.py, clutch/observe.py, clutch/stats.py, clutch/tickets.py]
 # owner: engine
-# verified: 9a610809
-# hash: 3285641acd29120483cd4c98e45eca92e09ffe032ecf673f623cde36d646bebb
+# verified: 65f3db12
+# hash: 7d861c25ebb2a64b3cf5e242567a0d35e2167a7e4d4eece9fe2231ef16becb9b
 import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -66,5 +66,10 @@ def test_stats_reads_kind_from_invalid_ticket(tmp_path, monkeypatch):
     events = [SimpleNamespace(ticket=stem, type=None) for stem in ("first", "second")]
     captured = {}
     monkeypatch.setattr(stats, "project_stats", lambda events, kinds, checks, **kw: captured.update(kinds))
-    asyncio.run(entry._stats(SimpleNamespace(repo=tmp_path), events, datetime(2026, 1, 1, tzinfo=UTC), "1d"))
+
+    def missing_log(path):
+        raise FileNotFoundError(path)
+
+    checkout = SimpleNamespace(repo=tmp_path, config=SimpleNamespace(state_dir=tmp_path), fs=SimpleNamespace(read_bytes=missing_log))
+    asyncio.run(entry._stats(checkout, events, datetime(2026, 1, 1, tzinfo=UTC), "1d"))
     assert captured == {"first": "bug"}

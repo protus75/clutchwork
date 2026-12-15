@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: 6a2c89a7
-# hash: a41a37382705bb80d687ee3c79858f39f2f54d086e6bfc8827c6d60b5b387117
+# verified: 65f3db12
+# hash: 6ec45ee6c29db5929a816f27f9379e1055a698a085b32be46d6474132b2978cc
 from types import SimpleNamespace
 
 import pytest
@@ -323,7 +323,12 @@ def test_collect_stats_filters_invoices(tmp_path, monkeypatch):
     git_seam = GitFake(_run=lambda *args: calls.append(args) or "invoice")
     monkeypatch.setattr(Invoice, "model_validate_json", lambda text: "parsed invoice")
     monkeypatch.setattr(stats, "project_stats", lambda events, kinds, checks, **kwargs: seen.append((kinds, checks)) or "projection")
-    result = asyncio.run(stats.collect_stats(SimpleNamespace(repo=tmp_path, git=git_seam), events, now, "2d"))
+
+    def missing_log(path):
+        raise FileNotFoundError(path)
+
+    checkout = SimpleNamespace(repo=tmp_path, git=git_seam, config=SimpleNamespace(state_dir=tmp_path), fs=SimpleNamespace(read_bytes=missing_log))
+    result = asyncio.run(stats.collect_stats(checkout, events, now, "2d"))
     assert result == "projection"
     assert calls == [(tmp_path, "show", "abc:tickets/demo/checks.json")]
     assert seen == [({"demo": "bug"}, {"ticket-plane/demo/1/checks": "parsed invoice"})]
