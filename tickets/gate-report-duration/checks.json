@@ -1,7 +1,7 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "757999979224172f6ce1d57e8e35cad21904b5f8",
+  "produced_at_sha": "c8910bf0584621cbd814e11a3bb99ba6d0026528",
   "stem": "gate-report-duration",
   "passed": false,
   "changed_files": [
@@ -11,9 +11,11 @@
     "clutch/stages.py",
     "docs/how-clutch-works.md",
     "tests/integration/test_scorecard.py",
-    "tests/unit/test_gate_report_duration.py"
+    "tests/unit/test_gate_report_duration.py",
+    "tests/unit/test_panel_scorecard.py",
+    "tests/unit/test_stages_host_lock.py"
   ],
-  "inserted_lines": 156,
+  "inserted_lines": 168,
   "bypassed": [],
   "reports": [
     {
@@ -78,22 +80,38 @@
     },
     {
       "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 37.711627,
+        "passed": 2562,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.2587958339136094,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.528722272720188
+        }
+      },
+      "coverage": {
+        "percent": 79.64041028078096,
+        "files": {
+          "clutch/gates.py": 73.26732673267327,
+          "clutch/retro.py": 82.19461697722568,
+          "clutch/scorecard.py": 93.44978165938865,
+          "clutch/stages.py": 71.25140924464488
+        }
+      }
+    },
+    {
+      "code": "integration",
       "verdict": "fail",
       "findings": [
         {
-          "code": "unit",
+          "code": "integration",
           "path": null,
           "line": null,
-          "message": "tests/unit/test_panel_scorecard.py::test_worked_and_rendering failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_stages_host_lock.py::test_host_commands_are_serialized failed on rerun",
+          "message": "tests/integration/test_git_fake_adoption.py::test_git_fake_adoption failed on rerun",
           "paved_road": "fix the failing test",
           "kind": null,
           "unit": null
@@ -101,46 +119,16 @@
       ],
       "autofix_applied": false,
       "timing": {
-        "seconds": 28.311923,
-        "passed": 2554,
-        "failed": 2,
-        "skipped": 0,
-        "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.2153004189021885,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.4165455929469317,
-          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.272016430273652,
-          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.1028409961145371,
-          "tests/unit/test_images_checks.py::test_no_inputs_and_blank": 1.0708467680960894,
-          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.0111759160645306,
-          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.0018993739504367
-        }
-      },
-      "coverage": {
-        "percent": 79.54228855721394,
-        "files": {
-          "clutch/gates.py": 73.26732673267327,
-          "clutch/retro.py": 82.19461697722568,
-          "clutch/scorecard.py": 93.44978165938865,
-          "clutch/stages.py": 70.93679458239278
-        }
-      }
-    },
-    {
-      "code": "integration",
-      "verdict": "pass",
-      "findings": [],
-      "autofix_applied": false,
-      "timing": {
-        "seconds": 28.263186,
-        "passed": 327,
-        "failed": 0,
+        "seconds": 43.843556,
+        "passed": 342,
+        "failed": 1,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 3.091519483132288,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.7562222462147474,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.7105666850693524,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.4191763361450285,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.005796765210107
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.0077363636810333,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.5004057791084051,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.485355090117082,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1922603230923414,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0132780889980495
         }
       }
     },
@@ -165,12 +153,14 @@
         "test",
         "tests/unit/test_gate_report_duration.py",
         "tests/integration/test_scorecard.py",
-        "tests/unit/test_retro_measurements.py"
+        "tests/unit/test_retro_measurements.py",
+        "tests/unit/test_panel_scorecard.py",
+        "tests/unit/test_stages_host_lock.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py\nbringing up nodes...\nbringing up nodes...\n\nss.....ss...ss.                                                          [100%]\n9 passed, 6 skipped in 1.94s\n",
+      "tail": "$ uv run pytest -q tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py tests/unit/test_panel_scorecard.py tests/unit/test_stages_host_lock.py\nbringing up nodes...\nbringing up nodes...\n\n.s.......s..s...sss.                                                     [100%]\n14 passed, 6 skipped in 1.64s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 11.413992
+      "seconds": 14.937713
     }
   ]
 }
