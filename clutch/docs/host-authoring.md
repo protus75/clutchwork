@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to writing ticket content: the authoring workflow, what each section holds, how to keep tickets apart, unit vs integration test I/O rules, path matching, and how graphics and bug tickets prove their results
 relates: [clutch/docs/host-running.md]
 owner: clutch/docs/host-running.md
-verified: f5e71645
-hash: 60a11cc9320bc9224643149755021cd5c0a86ab010f2a5ecd3c855a3e1e9b287
+verified: 47790f89
+hash: 5fdaf29ca3f12a5d8e5f2111b139d334c20976d684a573944e245d6dc2fcecf4
 -->
 # Host ticket authoring
 
@@ -131,6 +131,10 @@ what content its tickets carry, never the format. See the [host run guide](host-
   Both `expected` and `stuck` are AI time: the actual Implement minutes on the model that runs the ticket, never human working time.
   Estimate from the latest calibration table, which `clutch engine calibrate` journals and prints and Author's prompt carries as its `calibration` block: per provider and model, the median estimate and the median and 90th-percentile actual Implement minutes of recent runs.
   `stuck` is twice `expected`. Over 30m, split when possible or add `- reason: <why it is not split>`; over 60m, always split into more tickets, each its own stem. Never raise the budget instead.
+
+## Ticket sizing
+
+Aim for cohesive tickets that take roughly 10-15 minutes of actual AI implementation time (around 200-450 inserted lines for one cohesive change plus its tests), rather than slicing related work into 1-2 minute (<150-line) tickets that each pay the full Check and merge-regate overhead. Keep a ticket small only when the work is genuinely tiny on its own (a minimal bug fix, a single gate or config edit, or an independent foundation), and split only when bundling would cross unrelated subsystems or exceed one Implement session.
 
 ## Keeping tickets apart
 
