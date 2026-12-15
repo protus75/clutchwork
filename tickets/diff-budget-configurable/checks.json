@@ -1,0 +1,176 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "4b608ca5b2c05237c5cb876f3927ae7edfdea4da",
+  "stem": "diff-budget-configurable",
+  "passed": true,
+  "changed_files": [
+    "clutch/config.py",
+    "clutch/docs/host-contract.md",
+    "clutch/stages.py",
+    "config.yaml",
+    "docs/how-clutch-works.md",
+    "tests/unit/test_diff_budget_config.py"
+  ],
+  "inserted_lines": 93,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.060164
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 9.258879
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000019664177671074867
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 7.535098120570183e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00003915885463356972
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 9.312992915511131e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00038606300950050354
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.8579961508512497e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6549602150917053e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.8039718270301819e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 31.92282,
+        "passed": 2607,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.5552706699818373,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.6595882440451533,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.5646011526696384,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.4090920560993254,
+          "tests/unit/test_evidence_envelope.py::test_route_fields[spill]": 1.1809963330160826,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.1466080672107637,
+          "tests/unit/test_images_gate.py::test_check_runs_render_before_gate": 1.1271302718669176,
+          "tests/unit/test_images_checks.py::test_no_inputs_and_blank": 1.0917041301727295,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.082234629895538,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.0452297488227487,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.0415718089789152,
+          "tests/unit/test_evidence_envelope.py::test_route_fields[breaker]": 1.0077168049756438
+        }
+      },
+      "coverage": {
+        "percent": 79.88158673771463,
+        "files": {
+          "clutch/config.py": 79.32489451476793,
+          "clutch/stages.py": 71.3641488162345
+        }
+      },
+      "duration_s": 31.971627
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 22.907106,
+        "passed": 344,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.5135758370161057,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.8248272899072617,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.66591552994214,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.3154713599942625,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0107332428451627
+        }
+      },
+      "duration_s": 22.934974
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 8.650272
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.088289
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_diff_budget_config.py",
+        "tests/integration/test_host_contract.py",
+        "tests/integration/test_closed_sets.py",
+        "tests/integration/test_gates.py",
+        "tests/integration/test_stages.py",
+        "tests/unit/test_help.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_diff_budget_config.py tests/integration/test_host_contract.py tests/integration/test_closed_sets.py tests/integration/test_gates.py tests/integration/test_stages.py tests/unit/test_help.py\nbringing up nodes...\nbringing up nodes...\n\nsss.ss.ssss.sss..ssssss.sssssss.ssssssssssssssssssssssssssssssssssssssss [ 37%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 75%]\nssssssssssssssssssssssssssssssssssss.sss...s..                           [100%]\n13 passed, 177 skipped in 2.23s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 8.475478
+    }
+  ]
+}
