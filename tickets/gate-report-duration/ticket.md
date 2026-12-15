@@ -47,8 +47,9 @@ Why: a gate that is slow and never catches anything cannot be seen today; the sc
 ## Scope in / Scope out
 Scope in:
 - Add `duration_s` in `clutch/gates.py` and set it in `run_gates` with a monotonic timer; set it on the host/autofix/render/verification reports in `clutch/stages.py`.
-- Carry duration through `clutch/retro.py` (`window.completed_checks` tuples gain the duration as a trailing element, and every unpacking site updates) into `clutch/scorecard.py`, then add the two columns in `render_report`.
-- Update `tests/integration/test_scorecard.py` only where its pinned header or row expectations change.
+- Carry duration through `clutch/retro.py` in a new `Window` field `check_durations` (check key to a tuple of `(code, duration_s)`) filled where `completed_checks` is filled; `completed_checks` tuples and `evidence["check_observations"]` stay 4-tuples, so existing fixtures and the measurements JSON are unchanged. `clutch/scorecard.py` reads `check_durations`; then add the two columns in `render_report`.
+- Create `tests/unit/test_gate_report_duration.py` covering criteria 1-4.
+- Update `tests/integration/test_scorecard.py` only where its pinned header or row expectations change (the new columns); `tests/unit/test_retro_measurements.py` and `tests/integration/test_stages.py` are unaffected by this design and stay unfenced.
 - Update the retro description in `docs/how-clutch-works.md` if it lists scorecard columns.
 
 Scope out:
@@ -74,7 +75,7 @@ Scope out:
 
 ## Verification
 ```
-./dev.py test tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py tests/integration/test_stages.py
+./dev.py test tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py
 ```
 
 ## Definition of rejected
