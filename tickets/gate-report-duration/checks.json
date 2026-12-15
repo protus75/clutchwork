@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "c8910bf0584621cbd814e11a3bb99ba6d0026528",
+  "produced_at_sha": "7f9e732228ddb1d7cbfe0835296f7e44173f25ce",
   "stem": "gate-report-duration",
-  "passed": false,
+  "passed": true,
   "changed_files": [
     "clutch/gates.py",
     "clutch/retro.py",
@@ -15,7 +15,7 @@
     "tests/unit/test_panel_scorecard.py",
     "tests/unit/test_stages_host_lock.py"
   ],
-  "inserted_lines": 168,
+  "inserted_lines": 169,
   "bypassed": [],
   "reports": [
     {
@@ -84,13 +84,17 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 37.711627,
+        "seconds": 25.047853,
         "passed": 2562,
         "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.2587958339136094,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.528722272720188
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 3.172075178241357,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 2.027307661017403,
+          "tests/unit/test_images_checks.py::test_no_inputs_and_blank": 1.128442854154855,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.053449731087312,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.028093223227188,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.0235125049948692
         }
       },
       "coverage": {
@@ -105,30 +109,20 @@
     },
     {
       "code": "integration",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "integration",
-          "path": null,
-          "line": null,
-          "message": "tests/integration/test_git_fake_adoption.py::test_git_fake_adoption failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        }
-      ],
+      "verdict": "pass",
+      "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 43.843556,
-        "passed": 342,
-        "failed": 1,
+        "seconds": 12.317559,
+        "passed": 343,
+        "failed": 0,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.0077363636810333,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.5004057791084051,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.485355090117082,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1922603230923414,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0132780889980495
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.2177161718718708,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.6392587069422007,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.5635906988754869,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.2678163931705058,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0139476407784969
         }
       }
     },
@@ -158,9 +152,9 @@
         "tests/unit/test_stages_host_lock.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py tests/unit/test_panel_scorecard.py tests/unit/test_stages_host_lock.py\nbringing up nodes...\nbringing up nodes...\n\n.s.......s..s...sss.                                                     [100%]\n14 passed, 6 skipped in 1.64s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
+      "tail": "$ uv run pytest -q tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py tests/unit/test_panel_scorecard.py tests/unit/test_stages_host_lock.py\nbringing up nodes...\nbringing up nodes...\n\nss......sss.s.......                                                     [100%]\n14 passed, 6 skipped in 1.86s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored; use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 14.937713
+      "seconds": 11.148395
     }
   ]
 }
