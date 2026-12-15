@@ -1,0 +1,23 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "d0ed1502bac87ea979818bb85d1dc9ce2cb2af9a",
+  "stem": "stats-ticket-sizing",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "retry",
+  "lessons": [
+    "Check failed only on tests/integration/test_git_fake_adoption.py: its PATTERN bans `git = SimpleNamespace(`/Mock stand-ins, and tests/unit/test_stats_sizing.py:167 builds `git = SimpleNamespace(_run=AsyncMock(...))` in test_collect_preserves_each_attempt_invoice. The sizing code and the",
+    "In test_stats_sizing.py, replace that stand-in with the shared fake: `from tests.git_fake import GitFake`; `payloads = iter([i.model_dump_json() for i in invoices])`; `git = GitFake(_run=lambda *args: next(payloads))`. GitFake accepts a `_run` override and calls a callable override with the call's",
+    "Do not edit test_git_fake_adoption.py or its EXCLUDED set, and do not rename the variable just to slip past the regex. Before committing, run `./dev.py test tests/integration/test_git_fake_adoption.py` along with the ticket's Verification command."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    0,
+    1
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
