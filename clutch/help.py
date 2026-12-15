@@ -188,6 +188,7 @@ _add(
         "window": "Describes the selected statistics window.",
         "throughput": "Summarizes intake and settled tickets.",
         "durations": "Summarizes stage and attempt durations.",
+        "merge_split": "Splits merge stage durations into clean merges and merges that re-ran the post-rebase gates.",
         "verification": "Summarizes verification command durations.",
         "cycles": "Summarizes attempts and review cycles.",
         "ladder": "Summarizes escalations and their outcomes.",

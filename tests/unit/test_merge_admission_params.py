@@ -4,8 +4,8 @@
 # purpose: Merge admission reuses supplied safety evidence, keeps the inline gather stage with facts suppressed, and serve admission uses the merge-integration stage and journals conflict facts
 # relates: [clutch/artifacts.py, clutch/gates.py, clutch/git.py, clutch/merge.py, clutch/mergequeue.py, clutch/stages.py]
 # owner: engine
-# verified: 452057e3
-# hash: 1e070b8eaa3dbb3933eeaef0ee1f95c2f2eede4e240a6bf6c8586ef00a3c0a51
+# verified: d0728122
+# hash: aa6cabe36a759cc8c0524d3ae4dd514282a31fc48b492a266eb7e28563b02c96
 import asyncio
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from clutch import merge, stages
-from clutch.artifacts import Finding
+from clutch.artifacts import Cost, Finding, StageResult
 from clutch.gates import GateRunResult
 from clutch.git import GitError
 from clutch.mergequeue import MergeQueue
@@ -88,10 +88,13 @@ def test_serve_parameters_use_integration_stage_and_signal_conflict(monkeypatch)
     queue, ticket, events, gather = rig(monkeypatch)
     queue._scoped = lambda evidence, ticket: (evidence, [])
     queue.host_checks = AsyncMock(return_value=([], []))
-    queue._finish = AsyncMock(return_value="finished")
+    queue._finish = AsyncMock(return_value=StageResult(outcome="ok", artifact=None, findings=[], cost=Cost()))
     monkeypatch.setattr(stages, "served_review", AsyncMock(return_value=(None, None)))
     monkeypatch.setattr("clutch.mergequeue.Effects.run", AsyncMock(return_value={}))
-    assert asyncio.run(queue._admit(ticket, 1)) == "finished"
+    result = asyncio.run(queue._admit(ticket, 1))
+    # Losing the finish outcome or omitting the regate marker must fail.
+    assert result.outcome == "ok"
+    assert result.regate is True
     assert gather.await_args.kwargs["stage"] == "merge-integration"
     events.clear()
     queue.ctx.git._overrides["rebase_stop_at_conflict"] = GitError(["git"], 1, "", "conflict")

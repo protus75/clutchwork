@@ -268,7 +268,7 @@ async def drive(ctx: StageContext, ticket: Ticket, *, admission=None) -> str:
     if stage == "review" and result.outcome == "ok":
         with ctx.driver.stage(stem=ticket.stem, attempt=run.attempt, surface="merge") as event:
             stage, result = "merge", await (admission(ticket, attempt=run.attempt) if admission is not None else merge(ctx, ticket, attempt=run.attempt))
-            event.end(result.outcome)
+            event.end(result.outcome, **({"regate": result.regate} if result.regate is not None else {}))
         if any(f.code == "merge_conflict_rerun" for f in result.findings):
             # The queue's writer has retired the discarded attempt before delivery.
             return result.outcome

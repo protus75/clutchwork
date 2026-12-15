@@ -250,6 +250,14 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
                 surface_row[direction] += value
     for row in providers.values():
         row["output_tokens_per_merge"] = row["output_tokens"] / states["merged"] if states["merged"] else None
+    merge_minutes = {"clean": [], "post_rebase_regate": []}
+    for surface, _, _, begin, end, fields in stage_intervals(stage_events):
+        if surface == "merge" and start <= begin <= end <= now and isinstance(fields.get("regate"), bool):
+            merge_minutes["post_rebase_regate" if fields["regate"] else "clean"].append((end - begin).total_seconds() / 60)
+    merge_split = {}
+    for name, values in merge_minutes.items():
+        summary = _summary(values) if values else {"n": 0, "p50": None, "p90": None}
+        merge_split[name] = {"n": summary["n"], "total_hours": sum(values, 0.0) / 60, "p50": summary["p50"], "p90": summary["p90"]}
     return {
         "window": {"spec": window, "start": start.isoformat(), "end": now.isoformat(), "events": len(selected)},
         "throughput": {
@@ -282,6 +290,7 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
         },
         "usage": {"by_provider": providers, "by_surface": surfaces},
         "utilization": _utilization(stage_events, start, now),
+        "merge_split": merge_split,
     }
 
 

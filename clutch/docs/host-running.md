@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: e5d83bb8
-hash: 62830cb1a90a9e664a948fde627307a1ae4155b32278d546ff9546258879e0ae
+verified: d0728122
+hash: a834f68764718d62d2e92e20a469984b1053f207ddf1255284d517463cb5e8c0
 -->
 # Running ClutchWork on a host
 
@@ -25,7 +25,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
 | `view snapshot` | Yes | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a count or `all` (configured defaults are 20). |
 | `view status` | Yes | Show the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows. |
-| `view stats` | Yes | Show the read-only health and efficiency projection, including serve utilization, concurrency and check overlap figures; `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. |
+| `view stats` | Yes | Show the read-only health and efficiency projection, including serve utilization, concurrency, check overlap figures and merge durations split into clean merges and merges that re-ran post-rebase gates; `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. |
 | `view events` | Yes | Stream actionable engine changes after a silent baseline; `--once` returns JSON, `--cursor` resumes, and `--timeout` sets the wait in seconds. |
 | `ticket lint` | Yes | Validate tickets and graphics judge independence without writing. |
 | `engine retro` | Yes | Run a retro report only when invoked, now or queued on the running engine; status and doctor report overdue thresholds. |

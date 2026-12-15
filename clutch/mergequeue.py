@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 
@@ -481,7 +482,9 @@ class MergeQueue:
                     return refused(findings, elapsed())
                 admission = await merge.write_squash(ctx, ticket, reviewed, attempt=attempt)
                 await merge.retire(ctx, stem)
-                return StageResult(outcome="ok", artifact=admission, findings=[f for g in integration + safety for f in g.findings], cost=Cost(seconds=(ctx.driver.clock() - started).total_seconds()))
+                return StageResult(
+                    outcome="ok", artifact=admission, findings=[f for g in integration + safety for f in g.findings], cost=Cost(seconds=(ctx.driver.clock() - started).total_seconds()), regate=not skip
+                )
             checked_tree = await ctx.git.rev_parse(worktree, "HEAD^{tree}")
             candidate_sha = await ctx.git.rev_parse(worktree, "HEAD")
             key = f"{MERGE_REGATE}/{stem}/{attempt}/{candidate_base}/{candidate_sha}"
@@ -521,7 +524,8 @@ class MergeQueue:
                     self.offer(ticket, attempt=attempt, ctx=ctx)
                     return None
             await Effects(ctx.driver.journal).run(receipt_action, key=key, ticket=stem)
-            return await self._finish(ticket, attempt, reviewed, checked_tree, started, [f for g in safety + integration for f in g.findings])
+            result = await self._finish(ticket, attempt, reviewed, checked_tree, started, [f for g in safety + integration for f in g.findings])
+            return replace(result, regate=not skip) if result.outcome == "ok" else result
         finally:
             if rebasing:
                 # Shield cleanup from the cancellation that triggered unwinding.

@@ -144,6 +144,7 @@ class StageResult:
     artifact: Artifact | None
     findings: list[Finding]
     cost: Cost
+    regate: bool | None = None
 
     def __post_init__(self) -> None:
         if self.outcome not in OUTCOMES:
