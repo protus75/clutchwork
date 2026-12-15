@@ -1,0 +1,23 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "0ffe606ef3c9e5b226cc3516b3e92161ee05156a",
+  "stem": "stats-merge-regate-split",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "reject",
+  "lessons": [
+    "The ticket requires _admit to wrap _finish's result via result.outcome and dataclasses.replace. That breaks tests/unit/test_merge_admission_params.py::test_serve_parameters_use_integration_stage_and_signal_conflict, which mocks _finish to return the string \"finished\". That test file is outside the",
+    "Revise the ticket to add tests/unit/test_merge_admission_params.py to ## Scope fence. That test mocks queue._finish with AsyncMock(return_value=\"finished\") and asserts _admit returns it. Have it return a StageResult(outcome=\"ok\", ...) and assert regate is set instead.",
+    "Don't add an isinstance or getattr guard in clutch/mergequeue.py::_admit just to let a string mock pass. That is the defensive dual path CLAUDE.md bans. _finish returns a StageResult, so fix the test mock instead.",
+    "Before re-confirming, grep tests/ for other mocks of MergeQueue._finish or _admit that return non-StageResult values. Fence each one, because the replace(result, regate=not skip) wrapping forces an edit there too."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    0
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
