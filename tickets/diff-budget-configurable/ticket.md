@@ -39,7 +39,7 @@ Scope in:
 - Add `diff_budget_inserted: 4000` under `review:` in `config.yaml`, with a one-line comment that the review prompt bound is `RENDER_BOUND_CHARS`.
 - In `clutch/docs/host-contract.md`, add `diff_budget_inserted: <engine default>` to the `Review` defaults line (as the schema table's existing form requires) and one sentence under the gate text: the cap keeps the rendered review prompt within its bound, so raise it only for hosts whose reviewers handle larger diffs.
 - In `docs/how-clutch-works.md`, change the `diff_budget` row to say the limit is `review.diff_budget_inserted`, default as in the engine constant.
-- Create `tests/unit/test_diff_budget_config.py`. Its tests pass every number they need explicitly (to `Evidence`, to `Review(...)`, to a built config) and compare defaults only against the `DIFF_BUDGET_INSERTED` constant; they never read `config.yaml` and never assert a literal that a config edit could change.
+- Create `tests/unit/test_diff_budget_config.py`. Its tests pass every number they need explicitly (to `Evidence`, to `Review(...)`, to a built config) and compare defaults only against the `DIFF_BUDGET_INSERTED` constant; they may load `config.yaml` to prove it validates, but never assert a value in it or any literal that a config edit could change.
 
 Scope out:
 - No existing test is edited: `test_closed_sets.py` and `test_stages.py` keep their current expectations because the engine default is unchanged.
@@ -66,7 +66,7 @@ Scope out:
 ```
 
 ## Definition of rejected
-- Any test asserts the value in `config.yaml` or a literal budget that editing the config would change.
+- Any test asserts a value from `config.yaml`, or a literal budget that editing the config would change (loading it to prove it is valid is fine).
 - A second hardcoded copy of the default appears beside `DIFF_BUDGET_INSERTED`.
 - The key accepts zero or a negative number.
 - The engine default changes.
