@@ -52,6 +52,8 @@ Scope in:
 - Add the `merge_split` entry to the `stat` topic in `clutch/help.py` ("Splits merge stage durations into clean merges and merges that re-ran the post-rebase gates.") and the pinned key list in `tests/integration/test_stats.py`.
 - Update the `view stats` rows in `docs/how-clutch-works.md` and `clutch/docs/host-running.md`.
 
+- Create `tests/unit/test_stats_merge_split.py` covering criteria 1-4, including the `_admit` ok-return tests (both returns) and the runner `stage_end` field, driven with the existing fakes.
+
 Scope out:
 - No change to when the regate runs or to gate behavior; no journal event.
 - Utilization and sizing are other tickets.
