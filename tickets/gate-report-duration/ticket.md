@@ -49,7 +49,7 @@ Scope in:
 - Add `duration_s` in `clutch/gates.py` and set it in `run_gates` with a monotonic timer; set it on the host/autofix/render/verification reports in `clutch/stages.py`.
 - Carry duration through `clutch/retro.py` in a new `Window` field `check_durations` (check key to a tuple of `(code, duration_s)`) filled where `completed_checks` is filled; `completed_checks` tuples and `evidence["check_observations"]` stay 4-tuples, so existing fixtures and the measurements JSON are unchanged. `clutch/scorecard.py` reads `check_durations`; then add the two columns in `render_report`.
 - Create `tests/unit/test_gate_report_duration.py` covering criteria 1-4.
-- Update `tests/integration/test_scorecard.py` only where its pinned header or row expectations change (the new columns); `tests/unit/test_retro_measurements.py` and `tests/integration/test_stages.py` are unaffected by this design and stay unfenced.
+- Update `tests/integration/test_scorecard.py` only where its pinned header or row expectations change (the new columns). In `tests/unit/test_panel_scorecard.py` (lines 71-72) the pinned review row gains the two new cells before `Prune candidate`, e.g. `| 0.0000 | 0.0000 | 0.0000 | - | false |`; in `tests/unit/test_stages_host_lock.py` (line 38) the expected `GateReport` gains `duration_s=0.0`. Nothing else changes in those two files. `tests/unit/test_retro_measurements.py` and `tests/integration/test_stages.py` are unaffected and stay unfenced.
 - Update the retro description in `docs/how-clutch-works.md` if it lists scorecard columns.
 
 Scope out:
@@ -64,6 +64,8 @@ Scope out:
 - clutch/scorecard.py
 - docs/how-clutch-works.md
 - tests/integration/test_scorecard.py
+- tests/unit/test_panel_scorecard.py
+- tests/unit/test_stages_host_lock.py
 - tests/unit/test_gate_report_duration.py
 
 ## Acceptance criteria
@@ -75,7 +77,7 @@ Scope out:
 
 ## Verification
 ```
-./dev.py test tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py
+./dev.py test tests/unit/test_gate_report_duration.py tests/integration/test_scorecard.py tests/unit/test_retro_measurements.py tests/unit/test_panel_scorecard.py tests/unit/test_stages_host_lock.py
 ```
 
 ## Definition of rejected
