@@ -10,46 +10,52 @@ kind: chore
 
 ## Context
 - tests/integration/test_config_implement_sol.py
-- clutch/providers.py::resolve
 - clutch/config.py::load_config
+- clutch/config.py::_check_references
+- clutch/providers.py::candidates
+- clutch/providers.py::panel_slots_finding
+- clutch/doctor.py
 - config.yaml
 
 ## Goal / Why
-`tests/integration/test_config_implement_sol.py` proves the repository `config.yaml` is valid and routable, and no longer asserts which provider or model any route names. Editing a model, tier or provider in `config.yaml` to another valid value fails no test; only an invalid config fails.
+The repository `config.yaml` is covered by a validity test, `tests/integration/test_repository_config_valid.py`, that fails on a bad key, a bad value or a bad combination and passes on any valid edit. It asserts no model, provider, tier, route or number that appears in the file, and it replaces `tests/integration/test_config_implement_sol.py`, which hardcodes every route's provider and model.
 
-Why: the test merged with `codex-implement-sol-floor` hardcodes every route's provider and model (`gpt-6.1-sol`, `claude-opus-5-5`, and so on), so an operator's normal config change breaks it (owner rule, repeated: tests never pin config values; they fail only on a bad value). Reading `config.yaml` in a test is fine; asserting what it says is not.
+Why: changing a model or a limit in `config.yaml` to another valid value fails the old test (owner rule, repeated: tests never pin config values; they fail only when the config is invalid). The test still reads `config.yaml`, because proving the real file is valid is the point.
 
 ## Boundary contract
 none
-- reason: tests encoding an existing contract; the test changes from pinning values to checking validity and no production code, config or format changes.
+- reason: tests encoding an existing contract; the existing loader, reference checks and resolution functions define validity, and no production code, config or format changes.
 
 ## Scope in / Scope out
 Scope in:
-- Rewrite `test_repository_routes` in `tests/integration/test_config_implement_sol.py` so that, with the repository `config.yaml` loaded through `load_config`, it enumerates every tier and surface pair present in the loaded `routing` rows (read from the config, not typed in the test) and asserts `resolve` returns a served route with a non-empty provider name that is one of `config.providers` and a non-empty model, never a specific name.
-- Rename the file to `tests/integration/test_repository_config_routes.py` with `git mv` semantics (create the new file, delete the old one); the old name encodes a value.
+- Create `tests/integration/test_repository_config_valid.py`. It loads the repository `config.yaml` through `load_config` (which already refuses unknown keys, wrong types, explicit nulls and dangling references) and then, in a named helper `config_problems(config)` returning a list of problem strings, checks combinations through existing owners: every `routing` row's candidates resolve through `candidates(...)` without `ProviderSetupError` (no placeholder left), `panel_slots_finding(config)` is `None`, and every check `clutch/doctor.py` already exposes as a pure function over a loaded config (parallel provider concurrency against `scheduler.parallel.max_runs`, graphics judge independence) reports no problem. The test asserts `config_problems(real_config) == []`.
+- The same file proves the helper catches each class, using copies of the loaded config built in the test with `model_copy(update=...)` or a `model_dump` edit re-validated: an unknown key is refused by `load_config` from a temp file under `tmp_path`; a non-positive provider concurrency; a route naming a provider not in `providers`; a candidate model set to the placeholder; a panel larger than its candidates; and an empty `routing` list, each yielding a problem or `ConfigError`, never a pass.
+- Delete `tests/integration/test_config_implement_sol.py`.
 
 Scope out:
-- `config.yaml`, `clutch/providers.py` and `clutch/config.py` are unchanged.
+- `config.yaml`, `clutch/config.py`, `clutch/providers.py` and `clutch/doctor.py` are unchanged; a doctor check that needs I/O or a process is not called.
 - Other tests that read `config.yaml` are not swept here.
 
 ## Scope fence
 - tests/integration/test_config_implement_sol.py
-- tests/integration/test_repository_config_routes.py
+- tests/integration/test_repository_config_valid.py
 
 ## Acceptance criteria
-1. `tests/integration/test_repository_config_routes.py` contains no model or provider name literal (no `gpt-`, `claude-`, `codex`, `claude` string) and no tier or surface list typed in the test; checked by `tests/integration/test_repository_config_routes.py` itself passing on the current `config.yaml` and by direct inspection in review.
-2. Pointing the loaded config at a route whose provider is not among `config.providers`, built in the test from a copy of the loaded config, makes the check fail, not pass vacuously; checked by `tests/integration/test_repository_config_routes.py`.
-3. The old file `tests/integration/test_config_implement_sol.py` no longer exists, so no value-pinning test remains for the sol routes; checked by `./dev.py test tests/integration/test_repository_config_routes.py`.
+1. `config_problems(load_config(config.yaml))` returns `[]` for the repository file, and the test file contains no model, provider, tier or surface name literal and no number copied from `config.yaml`; checked by `tests/integration/test_repository_config_valid.py` and by inspection in review.
+2. Each bad-config case listed in Scope in (unknown key, non-positive concurrency, unknown provider reference, placeholder model, oversized panel, empty routing) is rejected, with a problem string or `ConfigError`, not accepted; checked by `tests/integration/test_repository_config_valid.py`.
+3. Editing the repository `config.yaml` to another valid model, tier route or concurrency leaves the test green, because no expectation depends on a file value; checked by `tests/integration/test_repository_config_valid.py` building a valid altered copy from the loaded config and asserting `config_problems(altered) == []`.
+4. `tests/integration/test_config_implement_sol.py` no longer exists; checked by `tests/integration/test_repository_config_valid.py` asserting that file's path is absent next to itself.
 
 ## Verification
 ```
-./dev.py test tests/integration/test_repository_config_routes.py
+./dev.py test tests/integration/test_repository_config_valid.py
 ```
 
 ## Definition of rejected
-- Any test asserts a provider, model or tier name from `config.yaml`.
-- A test that passes when the routing list is empty.
+- Any test asserts a provider, model, tier or numeric value read from `config.yaml`.
+- A bad-config case passes unflagged, or the check passes when `routing` is empty.
+- The value-pinning test remains.
 
 ## Time budget
-- expected: 5m
-- stuck: 10m
+- expected: 12m
+- stuck: 24m
