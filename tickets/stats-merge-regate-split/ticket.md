@@ -29,7 +29,7 @@ The signal: `clutch/mergequeue.py` already computes `skip` (main's code is uncha
 - disposition: extend
 - owner: clutch/runner.py (the `with ctx.driver.stage(..., surface="merge") as event:` block that calls `event.end(result.outcome)`)
 - consumers: `clutch/stagetimes.py::stage_intervals` (created by `stats-serve-utilization`; its tuples carry the stage's extra fields), `clutch/stats.py`
-- observable change: `clutch/artifacts.py::StageResult` gains `regate: bool | None = None`. `MergeQueue._admit` sets `regate=not skip` on its successful (`ok`) return at the end of the function only. `runner.py` passes `regate=result.regate` to `event.end(...)` only when it is not `None`. A merge that ended earlier or was refused carries no `regate` field and is excluded from the split (the split covers admitted merges only)
+- observable change: `clutch/artifacts.py::StageResult` gains `regate: bool | None = None`. `MergeQueue._admit` sets `regate=not skip` on both of its successful returns: the early `not receipt and not tree_check` return that builds a `StageResult` directly, and the final `return await self._finish(...)`, where the result is wrapped with `dataclasses.replace(result, regate=not skip)` when `result.outcome == "ok"` (`_finish` itself is unchanged). Any non-`ok` result keeps `regate=None`. `runner.py` passes `regate=result.regate` to `event.end(...)` only when it is not `None`. A merge that ended earlier or was refused carries no `regate` field and is excluded from the split (the split covers admitted merges only)
 - compatibility: engine.log is non-authoritative and additive; older lines without `regate` are excluded from both buckets
 - acceptance: criteria 1 and 3
 - tests: `tests/unit/test_stats_merge_split.py`, plus the existing merge stage tests stay green
@@ -47,7 +47,7 @@ The signal: `clutch/mergequeue.py` already computes `skip` (main's code is uncha
 
 ## Scope in / Scope out
 Scope in:
-- Add `regate` to `StageResult` in `clutch/artifacts.py`, set it in `clutch/mergequeue.py::_admit`'s final `ok` return, and forward it in `clutch/runner.py` as described in the Boundary contract.
+- Add `regate` to `StageResult` in `clutch/artifacts.py`, set it on both `ok` returns of `clutch/mergequeue.py::_admit` as described in the Boundary contract, and forward it in `clutch/runner.py` as described in the Boundary contract.
 - Add the `merge_split` projection in `clutch/stats.py` from `stage_intervals` merge intervals, read through the `stage_events` keyword that `stats-serve-utilization` adds to `project_stats`; no new signature change and no caller edits.
 - Add the `merge_split` entry to the `stat` topic in `clutch/help.py` ("Splits merge stage durations into clean merges and merges that re-ran the post-rebase gates.") and the pinned key list in `tests/integration/test_stats.py`.
 - Update the `view stats` rows in `docs/how-clutch-works.md` and `clutch/docs/host-running.md`.
@@ -68,7 +68,7 @@ Scope out:
 - tests/unit/test_stats_merge_split.py
 
 ## Acceptance criteria
-1. `StageResult.regate` is `True` on an `_admit` ok result when `skip` is false and `False` when `skip` is true, not `None`, and `runner.py`'s merge `stage_end` line carries it (absent when `None`); checked by `tests/unit/test_stats_merge_split.py`.
+1. `StageResult.regate` is `True` on an `_admit` ok result (through either `ok` return) when `skip` is false and `False` when `skip` is true, not `None`, and stays `None` on a refused result, and `runner.py`'s merge `stage_end` line carries it (absent when `None`); checked by `tests/unit/test_stats_merge_split.py`.
 2. Given `stage_events` records (the keyword added by `stats-serve-utilization`) for one 5m clean merge and two regate merges of 10m and 20m, `merge_split` is `clean` n 1 / total_hours about 0.083 and `post_rebase_regate` n 2 / total_hours 0.5 / p50 15.0, and the two buckets sum to the merges counted, no merge in both; checked by `tests/unit/test_stats_merge_split.py`.
 3. A merge `stage_end` without a `regate` field is in neither bucket, not counted as clean; checked by `tests/unit/test_stats_merge_split.py`.
 4. With no engine.log records both buckets are `n` 0 with null percentiles, not a division error; the pinned key list and help topics agree; checked by `tests/unit/test_stats_merge_split.py`, `tests/integration/test_stats.py` and `tests/unit/test_help.py`.
