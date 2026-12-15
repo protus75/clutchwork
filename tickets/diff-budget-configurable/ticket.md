@@ -26,7 +26,7 @@ Why: the cap is hardcoded (`DIFF_BUDGET_INSERTED = 1_500`) and a host cannot mov
 - disposition: extend
 - owner: clutch/config.py::Review
 - consumers: `clutch/stages.py::gather_safety_evidence` (the production `Evidence` builder), `DiffBudgetGate`, the host-contract schema table
-- observable change: `Review` gains `diff_budget_inserted: PositiveInt = DIFF_BUDGET_INSERTED`-equivalent default 1500 (the constant stays the single owner of the default value; config imports or mirrors it without a second literal). `Evidence` gains `diff_budget: int = DIFF_BUDGET_INSERTED`, set from the config where Evidence is built. `DiffBudgetGate` compares `inserted_lines` to `artifact.diff_budget`, and its finding message reads `diff is N inserted lines, over the budget of B lines` with B the configured value
+- observable change: `DIFF_BUDGET_INSERTED = 1_500` moves from `clutch/stages.py` into `clutch/config.py` (its single owner; `clutch/stages.py` imports it, so `stages.DIFF_BUDGET_INSERTED` still resolves to 1500 for existing readers). `Review` gains `diff_budget_inserted: PositiveInt = DIFF_BUDGET_INSERTED` (`PositiveInt` from pydantic, imported in config). `Evidence` gains `diff_budget: int = DIFF_BUDGET_INSERTED`, set from `ctx.config.review.diff_budget_inserted` where `gather_safety_evidence` builds it. `DiffBudgetGate` compares `inserted_lines` to `artifact.diff_budget`, and its finding message reads `diff is N inserted lines, over the budget of B lines` with B the configured value
 - compatibility: a config without the key behaves exactly as before and the finding text for the default is byte-identical; the key is optional, so existing `config.yaml` files stay valid; zero and negative values are refused by config validation
 - acceptance: criteria 1-4
 - tests: `tests/unit/test_diff_budget_config.py`, `tests/integration/test_host_contract.py`
@@ -34,7 +34,7 @@ Why: the cap is hardcoded (`DIFF_BUDGET_INSERTED = 1_500`) and a host cannot mov
 
 ## Scope in / Scope out
 Scope in:
-- Add the config key, the `Evidence` field and the gate change described above; keep `DIFF_BUDGET_INSERTED = 1_500` as the default's owner.
+- Move the constant, add the config key, the `Evidence` field and the gate change described above.
 - In `clutch/docs/host-contract.md`, add `diff_budget_inserted: 1500` to the `Review` defaults line and one sentence under the gate text: the cap keeps the rendered review prompt within its bound, so raise it only for hosts whose reviewers handle larger diffs.
 - In `docs/how-clutch-works.md`, change the `diff_budget` row to say the limit defaults to 1,500 inserted lines and is set by `review.diff_budget_inserted`.
 - Create `tests/unit/test_diff_budget_config.py` covering the criteria with in-memory `Evidence`.
