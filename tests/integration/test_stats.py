@@ -4,8 +4,8 @@
 # purpose: Tests the stats projection (windows, stage durations, cycles, ladder, verification timings), the `view stats` JSON and tree output, and refusal of a bad window.
 # relates: [clutch/__main__.py, clutch/journal.py, clutch/stats.py, tests/integration/test_cli.py, tests/integration/test_drain.py]
 # owner: clutch/stats.py
-# verified: d0728122
-# hash: 518e785641d924bc88434a541cbcd64fbeaf33a62d5d4ca3099feef9393a5bdd
+# verified: 904fc5b7
+# hash: 9b6608b734836e01ea4b8fc960a794537f71b292b739d8bedb90a39f386f727f
 import json
 from datetime import timedelta
 from types import SimpleNamespace
@@ -45,7 +45,9 @@ def test_projection_windows_durations_cycles_and_invoices(tmp_path):
     emit(1, EventType.EFFECT_COMPLETION, {}, key="ticket-plane/one/0/checks")
     emit(1, EventType.EFFECT_COMPLETION, {}, key="ticket-plane/two/0/checks")
     checks = {
-        f"ticket-plane/{stem}/0/checks": SimpleNamespace(verification=[SimpleNamespace(argv=["test", "suite"], seconds=seconds), SimpleNamespace(argv=["old"], seconds=None)])
+        f"ticket-plane/{stem}/0/checks": SimpleNamespace(
+            inserted_lines=75, changed_files=["code.py"], verification=[SimpleNamespace(argv=["test", "suite"], seconds=seconds), SimpleNamespace(argv=["old"], seconds=None)]
+        )
         for stem, seconds in (("one", 60.0), ("two", 180.0))
     }
     result = project_stats(journal.read(), {"one": "feature", "two": "bug", "three": "bug"}, checks, now=clock(), window="7d")
@@ -75,7 +77,7 @@ def test_cli_json_refusal_and_no_write(tmp_path, capsys):
     journal.append(EventType.STATE_TRANSITION, {"to": "merged"}, ticket="done")
     before = {p: p.read_bytes() for p in journal.dir.glob("*")}
     assert main(["view", "stats", "--json"], cwd=root, env=ENV, clock=clock) == 0
-    assert list(json.loads(capsys.readouterr().out)) == ["window", "throughput", "durations", "verification", "cycles", "ladder", "failures", "holds", "usage", "utilization", "merge_split"]
+    assert list(json.loads(capsys.readouterr().out)) == ["window", "throughput", "durations", "verification", "cycles", "ladder", "failures", "holds", "usage", "utilization", "merge_split", "sizing"]
     assert {p: p.read_bytes() for p in journal.dir.glob("*")} == before
     assert main(["view", "stats", "--window", "0d"], cwd=root, env=ENV, clock=clock) == 2
     assert capsys.readouterr().err == "clutch view: bad window 0d -- use <N>h, <N>d, or <N>t\n"

@@ -191,6 +191,7 @@ _add(
         "merge_split": "Splits merge stage durations into clean merges and merges that re-ran the post-rebase gates.",
         "verification": "Summarizes verification command durations.",
         "cycles": "Summarizes attempts and review cycles.",
+        "sizing": "Breaks ticket outcomes, timing and AI share down by diff size, and incomplete implements by diagnosis verdict and cause.",
         "ladder": "Summarizes escalations and their outcomes.",
         "failures": "Summarizes terminal failures and diagnoses.",
         "holds": "Summarizes holds and operator keeps.",

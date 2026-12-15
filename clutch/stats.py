@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from clutch.driver import unwrap_fence
 from clutch.enginelog import BACKUPS, engine_log_path
 from clutch.help import TOPICS, topic_text
-from clutch.journal import EventType
+from clutch.journal import EventType, run_seq, run_terminals
 from clutch.stagetimes import concurrency_seconds, stage_intervals, union_seconds
 from clutch.status import CLOSED
 from clutch.tickets import KINDS
@@ -153,11 +153,16 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
     states = Counter(e.body["to"] for e in settled.values())
     durations, groups, attempts, intake = defaultdict(list), {}, {}, {}
 
-    def sample(name, begin, end):
-        if begin is not None and inside(end):
-            durations[name].append((datetime.fromisoformat(end.ts) - datetime.fromisoformat(begin.ts)).total_seconds() / 60)
+    timings = defaultdict(lambda: defaultdict(float))
 
-    for e in events:
+    def sample(name, begin, end, sequence=None):
+        if begin is not None and inside(end):
+            minutes = (datetime.fromisoformat(end.ts) - datetime.fromisoformat(begin.ts)).total_seconds() / 60
+            durations[name].append(minutes)
+            if sequence is not None:
+                timings[end.ticket, sequence][name] += minutes
+
+    for index, e in enumerate(events):
         if datetime.fromisoformat(e.ts) > now:
             continue
         stem, body = e.ticket, e.body
@@ -166,13 +171,13 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
         if e.type == EventType.STATE_TRANSITION and stem:
             state = body.get("to")
             if state == "running":
-                attempts[stem] = {"start": e, "implement": None, "review": None, "checked": False}
+                attempts[stem] = {"start": e, "implement": None, "review": None, "checked": False, "sequence": run_seq(events[:index], stem)}
             else:
                 attempt = attempts.pop(stem, None)
                 if attempt:
-                    sample("attempt", attempt["start"], e)
+                    sample("attempt", attempt["start"], e, attempt["sequence"])
                     if not attempt["checked"]:
-                        sample("check", attempt["implement"], e)
+                        sample("check", attempt["implement"], e, attempt["sequence"])
                     if state == "merged" or body.get("stage") == "merge":
                         sample("merge", attempt["review"], e)
                 if state == "merged":
@@ -189,7 +194,7 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
             if attempt and e.type == EventType.EFFECT_COMPLETION and parts[3] in {"implement", "review"}:
                 attempt[parts[3]] = e
             if attempt and e.type == EventType.EFFECT_INTENT and parts[3] == "review" and not attempt["checked"]:
-                sample("check", attempt["implement"], e)
+                sample("check", attempt["implement"], e, attempt["sequence"])
                 attempt["checked"] = True
     for data in groups.values():
         if data["end"]:
@@ -258,6 +263,48 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
     for name, values in merge_minutes.items():
         summary = _summary(values) if values else {"n": 0, "p50": None, "p90": None}
         merge_split[name] = {"n": summary["n"], "total_hours": sum(values, 0.0) / 60, "p50": summary["p50"], "p90": summary["p90"]}
+    latest = {}
+    for event in selected:
+        if event.type == EventType.EFFECT_COMPLETION and re.fullmatch(r"ticket-plane/[^/]+/\d+/checks", event.key or "") and event.key in checks:
+            latest[event.ticket] = checks[event.key]
+    implements = defaultdict(list)
+    for surface, stem, attempt, begin, end, _ in stage_intervals(stage_events):
+        if start <= begin <= end <= now:
+            minutes = (end - begin).total_seconds() / 60
+            if surface == "implement":
+                implements[stem, attempt].append(minutes)
+            elif surface == "merge":
+                timings[stem, attempt]["merge"] += minutes
+    buckets = {}
+    counts = Counter(e.ticket for e in events if e.type == EventType.STATE_TRANSITION and e.body.get("to") == "running")
+    for name, lower, upper in (("0-50", 0, 50), ("51-150", 51, 150), ("151-350", 151, 350), ("351-700", 351, 700), ("701+", 701, math.inf)):
+        stems = {stem for stem, invoice in latest.items() if lower <= invoice.inserted_lines <= upper}
+        merged = [counts[stem] for stem in stems if stem in settled and settled[stem].body["to"] == "merged"]
+        ai = [minutes for (stem, _), values in implements.items() if stem in stems for minutes in values]
+        gate = [values.get("check", 0) + values.get("merge", 0) for (stem, _), values in timings.items() if stem in stems and ("check" in values or "merge" in values)]
+        attempt_minutes = sum(values.get("attempt", 0) for (stem, _), values in timings.items() if stem in stems)
+        buckets[name] = {
+            "tickets": len(stems),
+            "first_pass_yield": round(sum(n == 1 for n in merged) / len(merged), 3) if merged else None,
+            "attempts_mean": round(sum(counts[stem] for stem in stems) / len(stems), 3) if stems else None,
+            "implement_minutes_p50": _summary(ai)["p50"] if ai else None,
+            "check_merge_minutes_p50": _summary(gate)["p50"] if gate else None,
+            "ai_share": sum(ai) / attempt_minutes if attempt_minutes else None,
+        }
+    verdicts = {}
+    for event in events:
+        if event.type == EventType.SIGNAL and event.body.get("signal") == "diagnosis":
+            verdicts[event.ticket] = event.body.get("verdict")
+    incomplete = {"by_verdict": dict.fromkeys(("split", "retry", "escalate", "none"), 0), "by_cause": dict.fromkeys(("fast_quit", "timeout_or_cap"), 0)}
+    for stem in {e.ticket for e in selected if e.ticket}:
+        for attempt, terminal in enumerate(run_terminals(events, stem)):
+            if not (start <= datetime.fromisoformat(terminal.ts) <= now and terminal.body.get("to") == "incomplete" and terminal.body.get("stage") == "implement"):
+                continue
+            verdict = verdicts.get(stem)
+            incomplete["by_verdict"][verdict if verdict in incomplete["by_verdict"] else "none"] += 1
+            invoice = checks.get(f"ticket-plane/{stem}/{attempt}/checks")
+            fast = invoice is not None and not invoice.changed_files and any(minutes < 1 for minutes in implements[stem, attempt])
+            incomplete["by_cause"]["fast_quit" if fast else "timeout_or_cap"] += 1
     return {
         "window": {"spec": window, "start": start.isoformat(), "end": now.isoformat(), "events": len(selected)},
         "throughput": {
@@ -291,6 +338,7 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
         "usage": {"by_provider": providers, "by_surface": surfaces},
         "utilization": _utilization(stage_events, start, now),
         "merge_split": merge_split,
+        "sizing": {"buckets": buckets, "incomplete_implement": incomplete},
     }
 
 
