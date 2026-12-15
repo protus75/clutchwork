@@ -1,0 +1,22 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "30621c29841679f5269a28941c326a7f7fa87c86",
+  "stem": "stats-serve-utilization",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "reject",
+  "lessons": [
+    "The diff in clutch/stats.py::collect_stats now reads checkout.config.state_dir and checkout.fs.read_bytes. tests/unit/test_mcp_tools.py::test_collect_stats_filters_invoices passes SimpleNamespace(repo, git) with neither attribute, so it raises AttributeError.",
+    "tests/unit/test_tickets_tolerant_reader.py::test_stats_reads_kind_from_invalid_ticket calls __main__._stats with SimpleNamespace(repo=tmp_path) only, so it fails the same way. Neither test file is in the Scope fence, but the ticket's required filesystem-seam read forces edits to both.",
+    "Fix the ticket before rerunning: add tests/unit/test_mcp_tools.py and tests/unit/test_tickets_tolerant_reader.py to the Scope fence and Context. Their fake checkouts need config.state_dir and an fs seam with read_bytes that raises OSError for a missing engine.log.",
+    "Do not fix this with getattr fallbacks or a second code path in collect_stats; CLAUDE.md bans defensive dual paths. Keep the single fs-seam read and update the two fakes once they are in the fence.",
+    "Everything else passed: the ## Verification command (34 passed), ruff, and format. On retry, keep the branch's stagetimes.py, stats.py, help, docs and tests, and change only the two fake checkouts."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
