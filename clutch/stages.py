@@ -43,7 +43,7 @@ from clutch.artifacts import (
     refused,
 )
 from clutch.baseline import resolve_visual_baseline
-from clutch.config import Config, ConfigSnapshot, Severity
+from clutch.config import DIFF_BUDGET_INSERTED, Config, ConfigSnapshot, Severity
 from clutch.context import hint_block
 from clutch.driver import Driver, LlmStage
 from clutch.enginelog import engine_log_path
@@ -86,8 +86,6 @@ LIFT_MAX_BYTES = 256 * 1024
 KNOWN_ARTIFACTS: Mapping[str, type[BaseModel]] = {
     REVIEW_BASELINE_REPORT: ReviewBaselineReport,
 }
-# Diff budget: sized so every rendered review prompt fits the serving provider's bound.
-DIFF_BUDGET_INSERTED = 1_500
 # The mechanical Check has no prompt spec; this versions its own contract in the provenance slot.
 CHECK_SPEC_VERSION = 1
 OUTPUT_TAIL_CHARS = 2_000
@@ -934,6 +932,7 @@ class Evidence(FrozenModel):
     scope_fence: list[str]
     changed_files: list[str]
     inserted_lines: int
+    diff_budget: int = DIFF_BUDGET_INSERTED
     verification: list[CommandResult]
     run_record: str | None  # the lifted run.md text, None when absent
     core_files: dict[str, bytes | None] = {}
@@ -1168,6 +1167,7 @@ async def gather_safety_evidence(
         scope_fence=list(ticket.scope_fence),
         changed_files=changed,
         inserted_lines=_inserted(await ctx.git.diff(ctx.repo, MAIN, stem)),
+        diff_budget=ctx.config.review.diff_budget_inserted,
         verification=[],
         is_bug=ticket.frontmatter.kind == "bug",
         is_graphics=ticket.frontmatter.kind == "graphics",
@@ -1630,14 +1630,14 @@ class DiffBudgetGate:
 
     def check(self, artifact: Evidence, workspace: Path) -> GateReport:
         inserted = artifact.inserted_lines
-        if inserted <= DIFF_BUDGET_INSERTED:
+        if inserted <= artifact.diff_budget:
             return _report(self.code, [])
         return _report(
             self.code,
             [
                 Finding(
                     code=self.code,
-                    message=f"diff is {inserted} inserted lines, over the budget of {DIFF_BUDGET_INSERTED} lines",
+                    message=f"diff is {inserted} inserted lines, over the budget of {artifact.diff_budget} lines",
                     paved_road="split the ticket into smaller stems, each under the diff budget",
                 )
             ],

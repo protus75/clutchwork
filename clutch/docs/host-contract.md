@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: f5e71645
-hash: 5b0a7c36e5a5e51236d9464b8e9fc75859f8075abde82489f63fef3397a9320d
+verified: 448f6e4f
+hash: 8bc07489c3901170886d6d41329b380c17bb21e0abaebe94d882fe448e436c1a
 -->
 # Host contract
 
@@ -235,7 +235,7 @@ Candidate:
   defaults: {model: unset}
 Review:
   required: []
-  defaults: {coverage_map: unset, autofix: [], mechanical: [], ticket_lint: [], gate_severity: {}}
+  defaults: {diff_budget_inserted: 1500, coverage_map: unset, autofix: [], mechanical: [], ticket_lint: [], gate_severity: {}}
 TicketLintCheck:
   required: [code, argv]
   defaults: {}
@@ -400,6 +400,8 @@ code, `pass | fail` verdict, findings (default []), autofix_applied (default
 false). Failure requires findings with paved roads; code must match the gate.
 Severity belongs to the runner, with all engine codes hard at merge unless
 `review.gate_severity` overrides them.
+
+`review.diff_budget_inserted` caps inserted lines to keep the rendered review prompt within its bound, so raise it only for hosts whose reviewers handle larger diffs.
 
 Check first runs `review.autofix` entries in order on existing changed files outside `tickets/`
 that match the entry's required nonempty `files` allowlist of fnmatch patterns, appending those

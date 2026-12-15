@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 904fc5b7
-hash: 5c6c0cabc43c3ad88d7c140509940735c5abe95458b55fc46006698be779513e
+verified: 448f6e4f
+hash: a8ee2e2b7cb65ae24827921d2c12d93e0d9b631eed4bfae3a1026647088aa3a1
 -->
 # How ClutchWork works
 
@@ -330,7 +330,7 @@ conflict is simply refused.
 | `scope_fence` | A changed file is outside `## Scope fence` (the stem's own outbox is exempt, except `ticket.md`). |
 | `verification` | A Verification command fails and was green at the base; or `already_satisfied` came with a diff; or a required report is missing or invalid. |
 | `run_record` | `run.md` is missing, or lacks its six fixed sections in order, or has an unknown outcome. |
-| `diff_budget` | More than 1,500 inserted lines: split the ticket. |
+| `diff_budget` | More inserted lines than `review.diff_budget_inserted` (default 1,500, from `clutch.config.DIFF_BUDGET_INSERTED`): split the ticket. |
 | `core_drift` | A routed conduct file's managed `clutch:core` block does not match the current template (section 12). |
 | `bug_evidence` | For `kind: bug` only: see section 5.2. |
 | `image_quality` | Judges command-mode graphics render artifacts with deterministic image checks. |

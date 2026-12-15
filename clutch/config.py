@@ -12,13 +12,15 @@ from types import MappingProxyType
 from typing import Annotated, Any, Literal, get_args
 
 import yaml
-from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, Field, PositiveInt, ValidationError, ValidationInfo, field_validator, model_validator
 
 from clutch.artifacts import NonBlank, StrictModel, is_repo_relative
 from clutch.llm import AgentTier
 from clutch.seams import FileSystem
 
 SCHEMA_VERSION = 1
+# Diff budget: sized so every rendered review prompt fits the serving provider's bound.
+DIFF_BUDGET_INSERTED = 1_500
 
 Severity = Literal["hard", "soft"]
 SpikeKind = Literal["override", "rework", "gate-failure", "integration-red", "reject", "premise-failed", "infra-error", "flake", "escape"]
@@ -180,6 +182,7 @@ class CoverageMap(StrictModel):
 
 
 class Review(StrictModel):
+    diff_budget_inserted: PositiveInt = DIFF_BUDGET_INSERTED
     coverage_map: CoverageMap | None = None
     autofix: list[AutofixCommand] = []
     mechanical: list[MechanicalCheck] = []
