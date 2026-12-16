@@ -1,0 +1,199 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "bdbb9d0488191a3cc44e88690368db86013538f5",
+  "stem": "mcp-dashboard-transient-proxy-recovery",
+  "passed": true,
+  "changed_files": [
+    "clutch/ui/app.js",
+    "tests/integration/test_mcp_app_dashboard.py",
+    "tests/mcp_app_dashboard_proxy_recovery.js",
+    "tests/regress_mcp_dashboard_proxy_recovery.py"
+  ],
+  "inserted_lines": 194,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 15.579532
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.069407
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000032361000194214284
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 9.314004273619503e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000020449995645321906
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.093999789096415e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0006598330000997521
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regress_mcp_dashboard_proxy_recovery.py"
+        ],
+        "head_sha": "bdbb9d0488191a3cc44e88690368db86013538f5",
+        "base_sha": "1854c4b3ff1f4357f62b0a3ff7aed9147f7e9aab",
+        "overlay_paths": [
+          "tests/mcp_app_dashboard_proxy_recovery.js",
+          "tests/regress_mcp_dashboard_proxy_recovery.py"
+        ],
+        "evidence_paths": [
+          "tickets/mcp-dashboard-transient-proxy-recovery/evidence/media_1797418891702_86c23438.jpg"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-transient-proxy-recovery\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-transient-proxy-recovery\nInstalled 31 packages in 37ms\nAssertionError [ERR_ASSERTION]: passive ticks reuse config\n    at /home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-transient-proxy-recovery/tests/mcp_app_dashboard_proxy_recovery.js:59:121 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: 1,\n  expected: 0,\n  operator: '==',\n  diff: 'simple'\n}\n\n"
+        }
+      },
+      "duration_s": 0.000010406998626422137
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.326000635046512e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.000998837407678e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 27.539342,
+        "passed": 2607,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 3.1840922589981346,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.9268308699975023,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.650977564000641,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.6207040579975,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.600030636007432,
+          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 1.255179895008041,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.1891647359952913,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.0867808999973931,
+          "tests/unit/test_evidence_envelope.py::test_cli_version_from_preflight[False]": 1.066422451993276,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[True]": 1.060303610000119,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.053760388007504,
+          "tests/unit/test_evidence_envelope.py::test_route_fields[spill]": 1.0521896350037423,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.044579638997675,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.0321004360084771,
+          "tests/unit/test_evidence_envelope.py::test_cli_version_from_preflight[True]": 1.0246228289906867,
+          "tests/unit/test_evidence_envelope.py::test_route_fields[breaker]": 1.018540168995969,
+          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.016929358993366
+        }
+      },
+      "coverage": {
+        "percent": 79.88158673771463,
+        "files": {}
+      },
+      "duration_s": 27.611407
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 14.414361,
+        "passed": 344,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.9092948120014626,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 2.0000062660037656,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.9584893840001314,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.4575527839988354,
+          "tests/integration/test_mcp_app_dashboard.py::test_dashboard_bundle": 1.0198075270018307,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.006373675991199
+        }
+      },
+      "duration_s": 14.461553
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 12.7891
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 15.6625
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_mcp_app_dashboard.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_mcp_app_dashboard.py\nbringing up nodes...\nbringing up nodes...\n\n.                                                                        [100%]\n1 passed in 2.80s\n",
+      "base_red": false,
+      "seconds": 14.19186
+    }
+  ]
+}
