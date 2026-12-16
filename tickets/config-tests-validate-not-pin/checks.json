@@ -1,0 +1,155 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "5d74080f910bb1ceb3fe9c161e51e5802dcc04f5",
+  "stem": "config-tests-validate-not-pin",
+  "passed": true,
+  "changed_files": [
+    "tests/integration/test_config_implement_sol.py",
+    "tests/integration/test_repository_config_valid.py"
+  ],
+  "inserted_lines": 87,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.725823
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.051464
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000010103998647537082
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.380999598652124e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000010910000128205866
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.996995706576854e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0003240469959564507
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.781998435035348e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.5550031093880534e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.4550023479387164e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 19.125332,
+        "passed": 2607,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.8303828320058528,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3951331760035828,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.21695321900188,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0738031079963548
+        }
+      },
+      "coverage": {
+        "percent": 79.88158673771463,
+        "files": {}
+      },
+      "duration_s": 19.163078
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 15.755401,
+        "passed": 336,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8859575780006708,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.1770241459962563,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.1135238259885227,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0041905539983418
+        }
+      },
+      "duration_s": 15.781734
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.062588
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.917193
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_repository_config_valid.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_repository_config_valid.py\nbringing up nodes...\nbringing up nodes...\n\n........                                                                 [100%]\n8 passed in 1.00s\n",
+      "base_red": false,
+      "seconds": 5.385875
+    }
+  ]
+}
