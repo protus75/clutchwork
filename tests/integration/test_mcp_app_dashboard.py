@@ -5,8 +5,8 @@
 # purpose: Builds the single-file MCP dashboard bundle with dev.build_ui_bundle. It reads the bundle back through the ClutchMCPServer ui://clutch/dashboard.html resource, checks the MIME type, size, inlined assets and embedded lifecycle SVG, then runs the node dashboard harness against it.
 # relates: [clutch/mcp.py, dev.py]
 # owner: engine
-# verified: 73a826be
-# hash: fafbba229956fc0873a1e1df81ad66658b179f7c809024fea1cb1d9ad31173b4
+# verified: 895b22f6
+# hash: 1102fa214e2c2ce4097ca552a7a5a1ab7d09b0d6918e9499aa0bfad9354a04a2
 
 import json
 import subprocess
@@ -29,3 +29,4 @@ def test_dashboard_bundle(tmp_path):
     assert (ROOT / "vscode-clutchwork/media/ticket-lifecycle.svg").read_text() in html
     subprocess.run(["node", str(ROOT / "tests/mcp_app_dashboard.js"), str(out), json.dumps(list(STEP_KINDS))], check=True, timeout=20)
     subprocess.run(["node", str(ROOT / "tests/mcp_app_dashboard_switch_errors.js"), str(out)], check=True, timeout=20)
+    subprocess.run(["node", str(ROOT / "tests/mcp_app_dashboard_proxy_recovery.js"), str(out)], check=True, timeout=20)

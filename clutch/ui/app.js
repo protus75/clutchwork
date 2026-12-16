@@ -14,8 +14,10 @@ export async function createDashboardApp(options = {}) {
   const button = (label, action) => { const n = el("button", label); n.addEventListener("click", () => { clearNotice(); Promise.resolve(action()).catch(showError); }); return n; };
   const notice = el("div", "", "notice");
   notice.hidden = true;
-  function clearNotice() { notice.replaceChildren(); notice.hidden = true; notice.className = "notice"; }
-  function showError(error) {
+  let noticeTransient = false;
+  function clearNotice() { noticeTransient = false; notice.replaceChildren(); notice.hidden = true; notice.className = "notice"; }
+  function showError(error, { transient = false } = {}) {
+    noticeTransient = transient || (error !== null && typeof error === "object" && !error.toolError);
     notice.className = "notice"; notice.hidden = false; notice.setAttribute("role", "alert");
     const content = el("div", undefined, "notice-content");
     content.append(el("strong", `⚠ ${error?.code || "Error"}`), el("div", error?.message || String(error)));
@@ -33,7 +35,7 @@ export async function createDashboardApp(options = {}) {
     else inFlight++;
     try {
       const result = await app.callServerTool({ name, arguments: { ...args, ...(repo ? { repo } : {}) } });
-      if (result.isError) { const error = new Error(result.structuredContent?.message || result.content?.[0]?.text || "Tool failed"); error.code = result.structuredContent?.code; error.pavedRoad = result.structuredContent?.paved_road; throw error; }
+      if (result.isError) { const error = new Error(result.structuredContent?.message || result.content?.[0]?.text || "Tool failed"); error.toolError = true; error.code = result.structuredContent?.code; error.pavedRoad = result.structuredContent?.paved_road; throw error; }
       return result.structuredContent;
     } finally { if (waiting.length) waiting.shift()(); else inFlight--; }
   }
@@ -79,7 +81,7 @@ export async function createDashboardApp(options = {}) {
   const repoButton = button("Load repository", () => { explicitRepo = repoInput.value.trim(); repoOpen = false; loading(explicitRepo); return refresh({ force: true, loading: true }); });
   const repoSwitcher = el("div", undefined, "repo-switcher"); repoSwitcher.append(repoInput, repoButton);
   let repoOpen = false, boxInitialized = false, hydrated = false, refreshing = false, timer;
-  let refreshGen = 0, statsGen = 0;
+  let refreshGen = 0, statsGen = 0, configRoot = null;
   let refreshSeconds = 15, playAction = "drain", recentRepos = [];
   let historyLimits = { merged: 20, resolvedBox: 20, steps: 20 };
   const toolbar = el("header", undefined, "top-bar"), promptBar = el("details", undefined, "agent-actions");
@@ -217,9 +219,16 @@ export async function createDashboardApp(options = {}) {
     const generation = ++refreshGen; refreshing = true;
     try {
       const [data, ping] = await Promise.all([callTool("clutch_app_snapshot", { merged_limit: historyLimits.merged, resolved_box_limit: historyLimits.resolvedBox, steps_limit: historyLimits.steps }), callTool("clutch_engine_control", { action: "ping" })]); if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
+      if (notice.className === "notice notice-loading" || noticeTransient) clearNotice();
+      if (!hydrated) {
+        const previousSeconds = refreshSeconds;
+        try { await hydrateUiState(); if (refreshSeconds !== previousSeconds) schedule(); }
+        catch (error) { showError(error, { transient: true }); }
+        if (generation !== refreshGen) return;
+      }
       if (snap.root) recentRepos = [snap.root, ...recentRepos.filter(path => path !== snap.root)].slice(0, 10);
       const running = ping.engine && snap.engine;
-      if (notice.className === "notice notice-loading") clearNotice(); repoInput.value = explicitRepo || snap.root || "";
+      repoInput.value = explicitRepo || snap.root || "";
       toolbar.replaceChildren(el("span", `Engine: ${running ? "running" : "stopped"}`));
       if (!running) for (const mode of playAction === "serve" ? ["serve", "drain"] : ["drain", "serve"]) toolbar.append(iconButton(mode === "drain" ? "Drain" : "Serve", "play", async () => { await callTool("clutch_engine_start", { mode }); await refresh({ force: true }); }));
       if (running) toolbar.append(iconButton("Stop", "stop", async () => { await callTool("clutch_engine_control", { action: "stop" }); await refresh({ force: true }); }));
@@ -250,11 +259,14 @@ export async function createDashboardApp(options = {}) {
         const link = entry?.link; if (link?.path) row.append(button(link.label, () => openFile(link.path))); else if (link?.url) { const anchor = el("a", link.label); anchor.href = link.url; anchor.target = "_blank"; row.append(anchor); }
         help.append(row);
       }
-      const config = await callTool("clutch_app_config", { action: "get" });
-      if (generation !== refreshGen) return;
-      for (const [path, input] of Object.entries(configInputs)) { if (dirtyConfig.has(path)) continue; const value = path.split(".").reduce((v, k) => v?.[k], config); if (input.type === "checkbox") input.checked = !!value; else input.value = value; }
+      if (!poll || changedRoot || configRoot !== snap.root) {
+        const config = await callTool("clutch_app_config", { action: "get" });
+        if (generation !== refreshGen) return;
+        configRoot = snap.root;
+        for (const [path, input] of Object.entries(configInputs)) { if (dirtyConfig.has(path)) continue; const value = path.split(".").reduce((v, k) => v?.[k], config); if (input.type === "checkbox") input.checked = !!value; else input.value = value; }
+      }
       if (sections.stats.open) await loadStats();
-    } catch (error) { if (generation === refreshGen && (error.code !== "invalid_repo" || explicitRepo || snap || isLoading)) showError(error); } finally { if (generation === refreshGen) refreshing = false; }
+    } catch (error) { if (generation === refreshGen && (error.code !== "invalid_repo" || explicitRepo || snap || isLoading)) showError(error, { transient: poll }); } finally { if (generation === refreshGen) refreshing = false; }
   }
   function renderPrompts() {
     promptBar.replaceChildren(); promptBar.hidden = !app.getHostCapabilities()?.message; if (promptBar.hidden) return;
@@ -267,14 +279,20 @@ export async function createDashboardApp(options = {}) {
   app.ontoolresult = result => { if (result?.structuredContent?.repo) { repoInput.value = result.structuredContent.repo; if (connected) refresh({ force: true }); } options.ontoolresult?.(result); };
   app.onhostcontextchanged = context => { applyContext(context); renderPrompts(); options.onhostcontextchanged?.(context); };
   await app.connect(); connected = true; applyContext(app.getHostContext()); renderPrompts();
-  const state = await callTool("clutch_app_ui_state", { action: "get" });
-  recentRepos = state.recentRepos || [];
-  historyLimits = { ...historyLimits, ...state.historyLimits };
-  for (const key of Object.keys(historyInputs)) syncHistoryInput(key);
-  for (const key of state.order || []) if (sections[key]) root.insertBefore(sections[key], menu);
-  for (const [key, section] of Object.entries(sections)) { if (typeof state.open?.[key] === "boolean") section.open = state.open[key]; if (state.heights?.[key] != null) bodies[key].style.height = `${state.heights[key]}px`; }
-  boxInitialized = state.saved?.includes("box") || false; refreshSeconds = state.refreshSeconds ?? 15; playAction = state.playAction || "drain"; windowSelect.value = state.statsWindow || "7d"; refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction; hydrated = true; schedule(); await refresh({ force: true });
+  async function hydrateUiState() {
+    const state = await callTool("clutch_app_ui_state", { action: "get" });
+    recentRepos = state.recentRepos || [];
+    historyLimits = { ...historyLimits, ...state.historyLimits };
+    for (const key of Object.keys(historyInputs)) syncHistoryInput(key);
+    for (const key of state.order || []) if (sections[key]) root.insertBefore(sections[key], menu);
+    for (const [key, section] of Object.entries(sections)) { if (typeof state.open?.[key] === "boolean") section.open = state.open[key]; if (state.heights?.[key] != null) bodies[key].style.height = `${state.heights[key]}px`; }
+    boxInitialized = state.saved?.includes("box") || false; refreshSeconds = state.refreshSeconds ?? 15; playAction = state.playAction || "drain"; windowSelect.value = state.statsWindow || "7d"; refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction; hydrated = true;
+  }
+  try { await hydrateUiState(); } catch (error) { showError(error, { transient: true }); }
+  refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction;
+  schedule();
   window.addEventListener("focus", () => refresh({ poll: true }));
+  await refresh({ force: true });
   return app;
 }
 if (typeof document !== "undefined" && !globalThis.__CLUTCH_DASHBOARD_NO_AUTOBOOT__) createDashboardApp();
