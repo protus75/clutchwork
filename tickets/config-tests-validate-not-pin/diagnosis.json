@@ -1,0 +1,22 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "98ce526ab9a02955a10da85405d0b8ba4b7590fd",
+  "stem": "config-tests-validate-not-pin",
+  "attempt": 2,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "retry",
+  "lessons": [
+    "Don't touch tests/integration/conftest.py. ioguard blocks every write-mode open, including under tmp_path. The fix fits inside the fence: build each bad or altered case with clutch/config.py::load_config_text(yaml.safe_dump(mapping), path=tmp_path / \"config.yaml\", cwd=tmp_path). It runs the real",
+    "Keep work 98ce526. In test_repository_config_valid.py, swap each tmp_path write_text + load_config call for load_config_text. Load the real file once with load_config(None, cwd=repo_root), where repo_root is Path(__file__).resolve().parents[2]. Reads are allowed.",
+    "Check all eight cases with ./dev.py test tests/integration/test_repository_config_valid.py, exactly as written. Calling the tests directly bypasses the conftest guard, so it does not count as verification."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    0
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
