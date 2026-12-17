@@ -1,0 +1,187 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "d82260290dd298c4b8a36975fd008d8c551618d4",
+  "stem": "mcp-dashboard-pin-action-repo",
+  "passed": true,
+  "changed_files": [
+    "clutch/ui/app.js",
+    "tests/integration/test_mcp_app_dashboard.py",
+    "tests/mcp_app_dashboard.js",
+    "tests/mcp_app_dashboard_pin_action_repo.js",
+    "tests/regress_mcp_dashboard_pin_action_repo.py"
+  ],
+  "inserted_lines": 154,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.148086
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.271439
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000023661996237933636
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.482004442252219e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000012677002814598382
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.9619986889883876e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0003778000100282952
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regress_mcp_dashboard_pin_action_repo.py"
+        ],
+        "head_sha": "d82260290dd298c4b8a36975fd008d8c551618d4",
+        "base_sha": "b4de959b66e2035a49808ff48e48ff294fdf6be2",
+        "overlay_paths": [
+          "tests/mcp_app_dashboard_pin_action_repo.js",
+          "tests/regress_mcp_dashboard_pin_action_repo.py"
+        ],
+        "evidence_paths": [
+          "tickets/mcp-dashboard-pin-action-repo/evidence/media_1797472821874_8c0966ee.png"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-pin-action-repo\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-pin-action-repo\nInstalled 31 packages in 19ms\nAssertionError [ERR_ASSERTION]: config get follows rendered repo\n    at pinned (/home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-pin-action-repo/tests/mcp_app_dashboard_pin_action_repo.js:39:9)\n    at /home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mcp-dashboard-pin-action-repo/tests/mcp_app_dashboard_pin_action_repo.js:68:2 {\n  generatedMessage: false,\n  code: 'ERR_ASSERTION',\n  actual: undefined,\n  expected: '/repo/fungo',\n  operator: '==',\n  diff: 'simple'\n}\n\n"
+        }
+      },
+      "duration_s": 7.075010216794908e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.349988790228963e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.134998794645071e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 26.066762,
+        "passed": 2607,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.041521915991325,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.386367508006515,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3685882540157763,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.122661108005559,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.0555400649900548
+        }
+      },
+      "coverage": {
+        "percent": 79.88158673771463,
+        "files": {}
+      },
+      "duration_s": 26.102765
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 43.312673,
+        "passed": 336,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.1228629010292934,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3675824070087401,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3229710899904603,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0965085359930526,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0044463749945862
+        }
+      },
+      "duration_s": 43.385945
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 31.083685
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 18.770408
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_mcp_app_dashboard.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_mcp_app_dashboard.py\nbringing up nodes...\nbringing up nodes...\n\n.                                                                        [100%]\n1 passed in 1.88s\n",
+      "base_red": false,
+      "seconds": 6.660559
+    }
+  ]
+}
