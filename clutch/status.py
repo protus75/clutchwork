@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, fields
 from types import MappingProxyType
 from typing import Literal
 
+from clutch.control import UNKNOWN_STEM_REASON
 from clutch.journal import Event, EventType, total_spend
 from clutch.retro import Window, project_window
 from clutch.scorecard import Scorecard, panel_lines, project_scorecard
@@ -258,6 +259,8 @@ def project(events: Iterable[Event], *, alive: bool = True, box=None, policy=Non
             elif e.body.get("verb") in resolved_verbs:
                 continue
         if e.body.get("kind") == "control_decision" and e.body.get("decision") in {"stale", "rejected"} and e.body.get("stem") not in resolved_stems:
+            if e.body.get("decision") == "stale" and e.body.get("stem") and e.body.get("reason") == UNKNOWN_STEM_REASON:
+                continue
             decisions.append((e.body["request_id"], e.body["verb"] or "", e.body.get("stem") or "", e.body["decision"], e.body["reason"]))
 
     def row(m):

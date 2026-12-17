@@ -13,6 +13,7 @@ from clutch.seams import FileSystem
 from clutch.tickets import stem_findings
 
 CONTROL_DECISION = "control_decision"
+UNKNOWN_STEM_REASON = "name a journaled stem or an existing ticket.md"
 Verb = Literal["pause", "resume", "kill", "retro", "stop"]
 _ID = re.compile(r"[A-Za-z0-9_-]+", re.ASCII)
 _SHAPE = (
@@ -297,13 +298,7 @@ class ControlInbox:
                     matched = request.hold_id is None and self.known(request.stem)
                     body.update(
                         decision="accepted" if matched else "stale",
-                        reason=(
-                            "matching admission"
-                            if matched
-                            else "name a journaled stem or an existing ticket.md"
-                            if request.hold_id is None
-                            else "read the current admission and publish a fresh matching request"
-                        ),
+                        reason=("matching admission" if matched else UNKNOWN_STEM_REASON if request.hold_id is None else "read the current admission and publish a fresh matching request"),
                     )
                 elif request.verb == "resume" and request.hold_id not in live_holds:
                     body.update(decision="stale", reason="read the current hold and submit a new request")
