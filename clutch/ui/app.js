@@ -29,8 +29,8 @@ export async function createDashboardApp(options = {}) {
     for (const node of [ticketsHeader, ticketsList, detail, actions, steps, boxHeader, boxList, boxActions, stats, help]) node.replaceChildren();
     notice.className = "notice notice-loading"; notice.hidden = false; notice.setAttribute("role", "status"); notice.textContent = `Loading ${repo || "active project"}...`;
   }
-  async function callTool(name, args = {}) {
-    const repo = explicitRepo;
+  async function callTool(name, args = {}, { auto = false } = {}) {
+    const repo = explicitRepo || (auto ? "" : snap?.root || "");
     if (inFlight >= 4) await new Promise(resolve => waiting.push(resolve));
     else inFlight++;
     try {
@@ -100,7 +100,7 @@ export async function createDashboardApp(options = {}) {
     if (!hydrated) return;
     const state = { order: Array.from(root.children).filter(n => n.dataset.section).map(n => n.dataset.section), open: {}, heights: {}, refreshSeconds, statsWindow: windowSelect.value, playAction, historyLimits: { ...historyLimits } };
     for (const [key, section] of Object.entries(sections)) { state.open[key] = section.open; if (bodies[key].style.height) state.heights[key] = parseFloat(bodies[key].style.height); }
-    callTool("clutch_app_ui_state", { action: "set", state }).catch(showError);
+    callTool("clutch_app_ui_state", { action: "set", state }, { auto: true }).catch(showError);
   }
   function schedule() { if (timer) clearInterval(timer); timer = refreshSeconds ? setInterval(() => refresh({ poll: true }), refreshSeconds * 1000) : undefined; }
   const settings = el("div", undefined, "settings-group"), configInputs = {}, dirtyConfig = new Set();
@@ -218,7 +218,7 @@ export async function createDashboardApp(options = {}) {
     if (!poll && !isLoading) clearNotice();
     const generation = ++refreshGen; refreshing = true;
     try {
-      const [data, ping] = await Promise.all([callTool("clutch_app_snapshot", { merged_limit: historyLimits.merged, resolved_box_limit: historyLimits.resolvedBox, steps_limit: historyLimits.steps }), callTool("clutch_engine_control", { action: "ping" })]); if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
+      const [data, ping] = await Promise.all([callTool("clutch_app_snapshot", { merged_limit: historyLimits.merged, resolved_box_limit: historyLimits.resolvedBox, steps_limit: historyLimits.steps }, { auto: true }), callTool("clutch_engine_control", { action: "ping" }, { auto: true })]); if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
       if (notice.className === "notice notice-loading" || noticeTransient) clearNotice();
       if (!hydrated) {
         const previousSeconds = refreshSeconds;
@@ -280,7 +280,7 @@ export async function createDashboardApp(options = {}) {
   app.onhostcontextchanged = context => { applyContext(context); renderPrompts(); options.onhostcontextchanged?.(context); };
   await app.connect(); connected = true; applyContext(app.getHostContext()); renderPrompts();
   async function hydrateUiState() {
-    const state = await callTool("clutch_app_ui_state", { action: "get" });
+    const state = await callTool("clutch_app_ui_state", { action: "get" }, { auto: true });
     recentRepos = state.recentRepos || [];
     historyLimits = { ...historyLimits, ...state.historyLimits };
     for (const key of Object.keys(historyInputs)) syncHistoryInput(key);

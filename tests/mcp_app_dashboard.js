@@ -69,7 +69,7 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
  const boxBulk=find(boxToolbar,'Bulk Triage'); assert(boxBulk && boxBulk.tag==='button');
  const beforeBoxTriage=calls.length; boxBulk.click(); await tick();
  const boxTriageCalls=calls.slice(beforeBoxTriage); const boxTriage=boxTriageCalls.find(x=>x.name==='clutch_box_triage');
- assert(boxTriage && JSON.stringify(boxTriage.arguments)==='{"ids":[]}'); // Reject another tool or nonempty selection.
+ assert(boxTriage && JSON.stringify(boxTriage.arguments)==='{"ids":[],"repo":"/repo #space"}'); // Reject another tool or nonempty selection.
  assert(boxTriageCalls.some(x=>x.name==='clutch_app_snapshot')); // Reject mutation without refreshing.
  for(const k of ['stats','settings','help']) assert(!section(k).open);
  assert(!all(dashboard,n=>n.tag==='nav'&&n.className==='tabs').length);
