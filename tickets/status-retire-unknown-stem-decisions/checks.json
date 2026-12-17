@@ -1,0 +1,194 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "bac86024159264b21a189feedf3b4c63c04910fc",
+  "stem": "status-retire-unknown-stem-decisions",
+  "passed": true,
+  "changed_files": [
+    "clutch/control.py",
+    "clutch/status.py",
+    "tests/regress_status_unknown_stem_decisions.py",
+    "tests/unit/test_status_unknown_stem_decisions.py"
+  ],
+  "inserted_lines": 137,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.671168
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.057703
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00002423000114504248
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.642002750188112e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000014183999155648053
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.0459992811083794e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0004497259942581877
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regress_status_unknown_stem_decisions.py"
+        ],
+        "head_sha": "bac86024159264b21a189feedf3b4c63c04910fc",
+        "base_sha": "b4de959b66e2035a49808ff48e48ff294fdf6be2",
+        "overlay_paths": [
+          "tests/regress_status_unknown_stem_decisions.py"
+        ],
+        "evidence_paths": [
+          "tickets/status-retire-unknown-stem-decisions/evidence/media_1797472821874_8c0966ee.png"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/status-retire-unknown-stem-decisions\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/status-retire-unknown-stem-decisions\nInstalled 31 packages in 26ms\n"
+        }
+      },
+      "duration_s": 9.16598946787417e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.831002348102629e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.9949948182329535e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 33.710714,
+        "passed": 2621,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.1679734729841584,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.6850147899967851,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.4923324789706385,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.4866250209888676,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.3794986430148128,
+          "tests/unit/test_evidence_envelope.py::test_route_fields[spill]": 1.0228509809967363
+        }
+      },
+      "coverage": {
+        "percent": 79.8863501834971,
+        "files": {
+          "clutch/control.py": 83.38557993730407,
+          "clutch/status.py": 99.39393939393939
+        }
+      },
+      "duration_s": 33.747742
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 40.023242,
+        "passed": 336,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 3.256266570999287,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 2.0044914049940417,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.7703091590083204,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.2707592210063012,
+          "tests/integration/test_mcp_app_dashboard.py::test_dashboard_bundle": 1.2603899609966902,
+          "tests/integration/test_scan_owners.py::test_scans_have_single_owners": 1.0513064880069578,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0141613460000372
+        }
+      },
+      "duration_s": 40.094526
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 15.66793
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 18.377798
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_status_unknown_stem_decisions.py",
+        "tests/unit/test_status_verdict_decisions.py",
+        "tests/unit/test_verdict_decisions_display.py",
+        "tests/integration/test_status.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_status_unknown_stem_decisions.py tests/unit/test_status_verdict_decisions.py tests/unit/test_verdict_decisions_display.py tests/integration/test_status.py\nbringing up nodes...\nbringing up nodes...\n\n....s...s.....s.s.s.s....s.ss..                                          [100%]\n22 passed, 9 skipped in 1.68s\n",
+      "base_red": false,
+      "seconds": 7.072151
+    }
+  ]
+}
