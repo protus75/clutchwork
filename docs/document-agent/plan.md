@@ -9,11 +9,11 @@ hash: 7af2625d4ea4fe11646ef089fe93bdd539438b9f5fd0f0a6362288aa7af481c0
 -->
 # Document agent: plan
 
-A document agent for clutch that creates, reviews, and transforms documents. Each request picks one value from six dimensions: **Type**, **Audience**, **Format**, **Review**, **Tone**, and **Theme**. Each dimension is a list of files that can be extended. One canonical Markdown document (usually a Plan) is the source, and versions for other audiences and formats are derived from it. When a derived version is edited, the edit is folded back into the canonical document and then passed on to the other derived versions, so the set does not drift apart. Reviews run as isolated agent panels with a synthesis that checks the findings against the document, following the owner's existing review prompts.
+A document agent for clutch that creates, reviews, revises, and transforms documents. Each request is invoked through a limited-vocabulary **Trigger** dimension (kept separate from internal engine surfaces) and picks values from six content and render dimensions: **Type**, **Audience**, **Format**, **Review**, **Tone**, and **Theme**. Every internal skill, prompt, instruction, and facet file is tag-named so it can be read directly by key, keeping model and skill context minimal by loading only the files directly relevant to the active trigger and tags. One canonical Markdown document (usually a Plan) is the source, and versions for other audiences and formats are derived from it. When a derived version is edited, the edit is folded back into the canonical document and then passed on to the other derived versions, so the set does not drift apart. Reviews run as isolated agent panels with a synthesis that checks the findings against the document, following the owner's existing review prompts.
 
 ## Status
 
-Draft plan. Nothing in it is in effect and no ticket is authored. Written 2026-11-13 at commit `0895b5d4`; revised 2026-11-13 at commit `80b76d5d` to take in the owner's review prompts in [review/](review/) and for `docs/roadmap.md`.
+Draft plan. Nothing in it is in effect and no ticket is authored. Written 2026-11-13 at commit `0895b5d4`; revised 2026-11-13 at commit `80b76d5d` to take in the owner's review prompts in [review/](review/) and for `docs/roadmap.md`; revised 2026-12-17 to specify tag-named direct key lookup for internal skill/prompt/instruction files and a separate limited-vocabulary Trigger dimension.
 
 ## Roadmap
 
@@ -47,9 +47,38 @@ Release 0.8.0, last (`docs/roadmap.md` rows 75-86). Needs from other plans: `evi
 
 ## Target design
 
-### 1. Dimensions and facets
+### 1. Dimensions, triggers, and tag-named files
 
-Each dimension value is a **facet**: one Markdown file with frontmatter, kept under `clutch/specs/doc/facets/<dimension>/<value>.md`. The set of files is the closed list (an allowlist). Adding a value means adding a file and its test pin.
+#### 1.1 Tag-named direct lookup by key
+
+Every internal document-agent skill, prompt, instruction, and facet file uses a canonical **tag-named filename** whose stem is its lookup key:
+
+- Trigger instruction files: `clutch/specs/doc/triggers/<trigger>.md`
+- Dimension facet files: `clutch/specs/doc/facets/<dimension>/<tag>.md`
+- Interactive skill/prompt files: `clutch/specs/ask/doc-<tag>.md` (and plugin skills keyed by the same tags)
+
+The engine and interactive skills resolve files directly by key (`<dimension>/<tag>` or `<trigger>`) instead of scanning directories or loading omnibus instruction bundles. Only the files matching the active trigger and selected dimension tags are read into context. Any unknown key or alias is refused fail-closed with a paved road listing the allowed vocabulary.
+
+#### 1.2 Trigger dimension (separate from internal surfaces)
+
+Document generation, revision, and review are triggered through a **limited, closed vocabulary of trigger keywords** that lives in its own dimension, separate from the internal engine surface dimensions (`doc_draft`, `doc_derive`, `doc_review`, `doc_fold` in section 3):
+
+| Trigger keyword | Aliases | Tag-named instruction file | Applicable facet dimensions loaded | Dispatched internal surface(s) |
+|---|---|---|---|---|
+| `create` | `draft` | `triggers/create.md` | `Type`, `Audience`, `Tone` | `doc_draft` |
+| `derive` | | `triggers/derive.md` | `Type`, `Audience`, `Tone` (+ `review/compression` fidelity role) | `doc_derive`, `doc_review` |
+| `review` | | `triggers/review.md` | `Review` | `doc_review` |
+| `revise` | `fold` | `triggers/revise.md` | none (canonical + diff / review report only) | `doc_fold` |
+| `render` | | `triggers/render.md` | `Format`, `Theme` | none (mechanical) |
+
+Keeping **Trigger** separate from **internal surfaces** serves two goals:
+
+- **Minimal context:** a trigger keyword declares the exact subset of tag-named instruction and facet files to load. For example, `review` with `scope` loads only `triggers/review.md` and `facets/review/scope.md`—never `type/*`, `audience/*`, `tone/*`, `format/*`, or `theme/*`. `create` loads only `triggers/create.md` plus the chosen `type`, `audience`, and `tone` files.
+- **Flexible configuration and reuse:** CLI verbs, interactive skills, and host configs select and compose triggers without coupling to internal execution surfaces (which own model routing, scratch-directory isolation, and reply gates). Facet frontmatter `applies_to` binds to this closed Trigger vocabulary rather than internal surface names.
+
+#### 1.3 Content and render facets
+
+Each dimension value is a **facet**: one Markdown file with frontmatter, kept under `clutch/specs/doc/facets/<dimension>/<tag>.md`. The set of files is the closed list (an allowlist). Adding a value means adding a tag-named file and its test pin.
 
 | Dimension | Initial values | Kind | Applies at |
 |---|---|---|---|
@@ -142,6 +171,8 @@ derived:
 
 Every file under `clutch/specs/doc/` carries the spec frontmatter that `tests/unit/test_specs.py:24` checks on everything under `clutch/specs/`, and loads through `clutch/specs/__init__.py` like the eight driver specs; facets and themes are data files the specs embed, not specs, and live under `clutch/specs/doc/facets/` and `themes/` with the walker told to skip them.
 | `doc_fold` | `clutch/specs/doc/fold.md` | canonical + diverged derived document + its diff → proposed canonical patch, with changes in meaning separated from changes in style |
+
+Internal surfaces are engine execution planes (provider routing, scratch-directory isolation, and reply gates) and stay distinct from the **Trigger** dimension (section 1.2). A trigger resolves its tag-named instruction and facet files by key first, then dispatches to the internal surface(s) it needs with only those resolved files loaded into context.
 
 **Isolation is a property of the call, not of the prompt.** Every lens prompt says the agent's only input is the document, with "no knowledge that other agents exist". Today's read-only surfaces can read the whole repository, so the doc surfaces get a new isolated mode:
 
@@ -310,7 +341,7 @@ A new `Documents` model in `clutch/config.py` with a default, so existing config
 Whether packaging document-agent workflows as a plugin helps:
 
 - **Where a plugin helps:**
-  - **Portable interactive skills:** packaging guided drafting (`/doc-plan`) and review flows (`/doc-review`, `/rule-review`) as plugin skills lets Antigravity, Claude Code, and other plugin-capable CLIs discover them without duplicating per-editor menu wiring.
+  - **Portable interactive skills:** packaging guided drafting (`/doc-plan`) and review flows (`/doc-review`, `/rule-review`) as plugin skills lets Antigravity, Claude Code, and other plugin-capable CLIs discover them without duplicating per-editor menu wiring. Skills use the same limited Trigger vocabulary and tag-named key lookup (section 1.1–1.2) so interactive sessions read only the directly relevant instruction and facet files instead of loading the full doc-agent prompt tree into context.
   - **Review and fold-back UX:** an optional MCP tool + UI panel can show `docset.yaml` staleness, side-by-side canonical vs. derived diffs, `RuleReview` `0.0`–`1.0` force tables, and accept/reject controls for proposed edits.
 - **What stays in core `clutch`:** isolated calls (`isolated-readonly-call`), panel combiners, schema/accounting gates, `docset.yaml` state, and mechanical pre-checks stay engine-owned so headless CLI runs and plugin-driven runs share one implementation.
 - **Decision / timing:** Do not build a separate document-agent plugin ahead of v1 (`0.8.0` CLI verbs first). Once the `clutch doc` verbs and `docset.yaml` status land, expose them by extending the existing `clutchwork` plugin (skills + read-only MCP wrappers) rather than shipping a second standalone plugin.
@@ -319,7 +350,8 @@ Whether packaging document-agent workflows as a plugin helps:
 
 | Piece | Home |
 |---|---|
-| Facet and lens files (engine-owned; lens prompt text from the owner's review files) | `clutch/specs/doc/facets/<dimension>/<value>.md` |
+| Trigger instruction files (engine-owned, tag-named for direct key lookup) | `clutch/specs/doc/triggers/<trigger>.md` |
+| Facet and lens files (engine-owned, tag-named; lens prompt text from the owner's review files) | `clutch/specs/doc/facets/<dimension>/<tag>.md` |
 | Surface specs | `clutch/specs/doc/{draft,derive,lens,fold}.md` |
 | Config | `clutch/config.py` (`Documents`) |
 | Interactive prompt | `clutch/specs/ask/doc-plan.md`, added to `KINDS` in `clutch/ask.py` |
@@ -338,7 +370,7 @@ Each ticket puts its tests in new files (`docs/parallel-tickets-plan.md` §7).
 
 | # | Stem | Kind | P | Depends on | Content |
 |---|---|---|---|---|---|
-| 1 | `doc-facet-registry` | feature | P2 | | Facet format (with `aliases`, `params`, `stages`, `verdicts`), loader, validation, `clutch doc facets`. Type, Audience, Tone, Format, and Theme facet files. |
+| 1 | `doc-facet-registry` | feature | P2 | | Closed Trigger vocabulary (`triggers/<trigger>.md`), tag-named key lookup and validation, facet format (with `aliases`, `params`, `stages`, `verdicts`), `clutch doc facets`. Type, Audience, Tone, Format, and Theme facet files. |
 | 2 | `docset-manifest` | feature | P2 | | `clutch.docset/1.0`, section hashing, `clutch doc status`. |
 | 3 | `isolated-readonly-call` | feature | P2 | `evidence-envelope` | `isolated` request mode: scratch working directory with only the declared files, for Claude and Codex; the evidence record carries `isolated`, `conduct_file: null`, `repo: null`. Tests prove a panelist cannot read a repo file. |
 | 4 | `doc-review-runner` | feature | P2 | 1, 3, `panel-combiners` | Generic `doc_review` surface, stage runner on `clutch/panel.py` (the lens's `stages` map onto panel members and combiners; the synthesis role is a model combiner the lens supplies), schema and verdict gates, accounting gate, report. |
