@@ -13,25 +13,25 @@ providers:
   - name: codex
     kind: cli
     package: "@openai/codex"
-    models_by_tier: {low: gpt-6-luna, medium: gpt-6.1-terra, high: gpt-6.1-sol, max: gpt-6-astra}
+    models_by_tier: {low: gpt-6-luna, medium: gpt-6.1-terra, high: gpt-6.2-sol, max: gpt-6.3-astra}
     limits: {concurrency: 2, est_cost_per_call_usd: 1.00}  # stream reports no cost; flat subscription
   - name: antigravity
     kind: cli
-    models_by_tier: {low: gemini-3.8-flash-low, medium: gemini-4-neon-medium, high: gemini-4-neon-high, max: gemini-4-carbon-high}
+    models_by_tier: {low: gemini-4-neon-low, medium: gemini-4-neon-medium, high: gemini-4-neon-high, max: gemini-4-carbon-high}
     limits: {concurrency: 1, est_cost_per_call_usd: 0.25}
 routing:
-  - {tier: low, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
+  - {tier: low, surface: implement, candidates: [{provider: codex, model: gpt-6.2-sol}]}
   - {tier: low, surface: author, candidates: [{provider: claude}]}
   - {tier: low, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
   - {tier: low, surface: requisition_review, candidates: [{provider: claude, model: claude-sonnet-5-5}]}
-  - {tier: medium, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
+  - {tier: medium, surface: implement, candidates: [{provider: codex, model: gpt-6.2-sol}]}
   - {tier: medium, surface: author, candidates: [{provider: claude}]}
   - {tier: medium, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
   - {tier: medium, surface: requisition_review, candidates: [{provider: claude, model: claude-sonnet-5-5}]}  
-  - {tier: high, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
+  - {tier: high, surface: implement, candidates: [{provider: codex, model: gpt-6.2-sol}]}
   - {tier: high, surface: author, candidates: [{provider: claude}]}
   - {tier: high, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
-  - {tier: max, surface: implement, candidates: [{provider: codex, model: gpt-6.1-sol}]}
+  - {tier: max, surface: implement, candidates: [{provider: codex, model: gpt-6.2-sol}]}
   - {tier: max, surface: author, candidates: [{provider: claude}]}
   - {tier: max, surface: review, candidates: [{provider: claude, model: claude-opus-5-5}]}
 scheduler:
