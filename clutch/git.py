@@ -211,6 +211,9 @@ class Git:
         async with self._commit_lock:
             await self._run(dir, "restore", "--source", _ref(source), "--staged", "--worktree", "--", *paths)
 
+    async def reset_hard(self, dir: Path, rev: str) -> None:
+        await self._run(dir, "reset", "--hard", _ref(rev))
+
     async def rebase_stop_at_conflict(self, dir: Path, onto: str) -> None:
         """Leave genuine conflicts for the queue; other refusals abort before returning."""
         await self._rebase_step(dir, "rebase", _ref(onto))

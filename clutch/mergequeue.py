@@ -175,9 +175,11 @@ class MergeQueue:
         except Exception as exc:
             raise ValueError(f"retained admission {stem} is unavailable: {exc}; {road}") from exc
 
-    async def _finish(self, ticket, attempt, reviewed, checked_tree, started, findings=()):
+    async def _finish(self, ticket, attempt, reviewed, checked_tree, started, findings=(), *, on_squashed: Callable[[], None] | None = None):
         completed = bool(self.ctx.driver.effects.recorded(f"merge/{ticket.stem}/{attempt}"))
         admission = await merge.write_squash(self.ctx, ticket, reviewed, attempt=attempt)
+        if on_squashed is not None:
+            on_squashed()
         # Recovery proves the completed squash; later ticket commits may already have moved main.
         source = admission.commit if completed and admission.commit is not None else "main"
         main_tree = await self.ctx.git.rev_parse(self.ctx.repo, source + "^{tree}")
@@ -361,6 +363,9 @@ class MergeQueue:
         started = ctx.driver.clock()
         conflicts, hits = set(), set()
         rebasing = False
+        rebased = False
+        admitted = False
+        pre_rebase = None
         model = False
         files, marked, renamed = {}, {}, set()
 
@@ -371,12 +376,17 @@ class MergeQueue:
             if conflict_facts:
                 self._facts(*args, model=model, **kwargs)
 
+        def on_squashed():
+            nonlocal admitted
+            admitted = True
+
         if findings := await stages.ticket_change_findings(ctx, stem):
             return refused(findings, elapsed() if conflict_ladder else Cost())
 
         try:
             receipts = [r for r in regate_receipts(ctx.driver.journal.read()).values() if r["stem"] == stem and r["attempt"] == attempt and r["admission"] == "HELD"] if receipt_lookup else []
-            reviewed = receipts[-1]["reviewed_sha"] if receipts else await ctx.git.rev_parse(ctx.repo, stem)
+            pre_rebase = await ctx.git.rev_parse(ctx.repo, stem)
+            reviewed = receipts[-1]["reviewed_sha"] if receipts else pre_rebase
             unchanged = await merge.main_code_unchanged(ctx, reviewed)
             candidate_base = await ctx.git.rev_parse(ctx.repo, "main") if receipt else None
             await ctx.git.restore(worktree, [TICKETS_DIR], source=stem)
@@ -386,6 +396,7 @@ class MergeQueue:
                 try:
                     await step
                     rebasing = False
+                    rebased = True
                     break
                 except RebaseRefused as exc:
                     rebasing = False
@@ -481,6 +492,7 @@ class MergeQueue:
                 if findings := await merge.dirty_overlap(ctx, stem):
                     return refused(findings, elapsed())
                 admission = await merge.write_squash(ctx, ticket, reviewed, attempt=attempt)
+                admitted = True
                 await merge.retire(ctx, stem)
                 return StageResult(
                     outcome="ok", artifact=admission, findings=[f for g in integration + safety for f in g.findings], cost=Cost(seconds=(ctx.driver.clock() - started).total_seconds()), regate=not skip
@@ -524,7 +536,8 @@ class MergeQueue:
                     self.offer(ticket, attempt=attempt, ctx=ctx)
                     return None
             await Effects(ctx.driver.journal).run(receipt_action, key=key, ticket=stem)
-            result = await self._finish(ticket, attempt, reviewed, checked_tree, started, [f for g in safety + integration for f in g.findings])
+            result = await self._finish(ticket, attempt, reviewed, checked_tree, started, [f for g in safety + integration for f in g.findings], on_squashed=on_squashed)
+            admitted = True
             return replace(result, regate=not skip) if result.outcome == "ok" else result
         finally:
             if rebasing:
@@ -534,4 +547,12 @@ class MergeQueue:
                     await asyncio.shield(abort)
                 except asyncio.CancelledError:
                     await abort
+                    raise
+            elif rebased and not admitted and pre_rebase is not None:
+                # Preserve the pre-rebase branch head pinned by Review on incomplete admission.
+                reset = asyncio.create_task(ctx.git.reset_hard(worktree, pre_rebase))
+                try:
+                    await asyncio.shield(reset)
+                except asyncio.CancelledError:
+                    await reset
                     raise

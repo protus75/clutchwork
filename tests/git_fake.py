@@ -5,8 +5,8 @@
 # purpose: Shared fake for the Git seam: each method checks its arguments against its signature, records the call, and returns a per-method override (value, exception or callback) or a default
 # relates: [clutch/git.py, tests/unit/test_git_fake.py, tests/integration/test_git_fake_adoption.py]
 # owner: engine
-# verified: bc0baafb
-# hash: 1c06b2fc5cb012adc93c8818f1ba11e84d11205c7cd5855e41f48536d97f3269
+# verified: 4e2c5a7f
+# hash: 9917244ffe4ccb14952195e6151b7949b03c45ba718c075c0d2c790b95233138
 
 import asyncio
 import inspect
@@ -163,6 +163,10 @@ class GitFake:
 
     @_method(None)
     async def restore(self, dir: Path, paths: Sequence[str], *, source: str) -> None:
+        pass
+
+    @_method(None)
+    async def reset_hard(self, dir: Path, rev: str) -> None:
         pass
 
     @_method(None)
