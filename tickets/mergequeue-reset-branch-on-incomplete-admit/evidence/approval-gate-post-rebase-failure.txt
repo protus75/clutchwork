@@ -1,0 +1,12 @@
+Observed failure during concurrent serve merge admission (Attempt 0):
+
+1. Both concurrent Attempt-0 runs passed all Check gates, host test suites, and Review (verdict: approve, findings: []).
+2. During MergeQueue._admit, git rebase main succeeded cleanly (CommitDate updated by rebase with identical AuthorDate and diff), mutating the branch ref <stem> in place from <pre_rebase_sha> to <post_rebase_sha>.
+3. While host safety/integration checks ran (~2,150s wall-clock), main advanced with non-conflicting commits (or _admit exited/re-offered before a HELD merge-regate receipt was recorded).
+4. On re-entry into MergeQueue._admit, rev_parse(ctx.repo, stem) returned <post_rebase_sha> while review.md on main pinned <pre_rebase_sha>.
+5. ApprovalGate (code: "correctness_review") failed merge with gate_failed:
+
+correctness_review: the approval pins <pre_rebase_sha>, the branch head is <post_rebase_sha>
+paved_road: re-run `engine run <stem>` so Review approves the current branch head
+
+Both runs were forced into Diagnose + Attempt-1 Implement -> Check -> Review -> Merge cycles despite clean rebases and valid Attempt-0 approvals.
