@@ -1,0 +1,200 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "3a170a07993538a098f546eeeaff6a3428bc760f",
+  "stem": "mergequeue-reset-branch-on-incomplete-admit",
+  "passed": true,
+  "changed_files": [
+    "clutch/git.py",
+    "clutch/mergequeue.py",
+    "tests/git_fake.py",
+    "tests/regression/mergequeue_reset_branch_on_incomplete_admit.py",
+    "tests/unit/test_mergequeue_reset_on_incomplete_admit.py"
+  ],
+  "inserted_lines": 443,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.579963
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.044911
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000035119999665766954
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 8.160015568137169e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00001982098910957575
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.18804120272398e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0007210309850051999
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/regression/mergequeue_reset_branch_on_incomplete_admit.py"
+        ],
+        "head_sha": "3a170a07993538a098f546eeeaff6a3428bc760f",
+        "base_sha": "ee0edce142e32dfe5a7f79d197380f9f6c30f9a7",
+        "overlay_paths": [
+          "tests/regression/mergequeue_reset_branch_on_incomplete_admit.py"
+        ],
+        "evidence_paths": [
+          "tickets/mergequeue-reset-branch-on-incomplete-admit/evidence/approval-gate-post-rebase-failure.txt"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mergequeue-reset-branch-on-incomplete-admit\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/mergequeue-reset-branch-on-incomplete-admit\nInstalled 31 packages in 21ms\n"
+        }
+      },
+      "duration_s": 8.339004125446081e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.354034222662449e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6539706848561764e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 30.224001,
+        "passed": 2641,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.852138608985115,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 2.4721699559595436,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 2.3351164530031383,
+          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 2.2389822409604676,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 2.1934389989473857,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 2.1552169320057146,
+          "tests/unit/test_index_build.py::test_incremental_and_deletion": 1.8120699449791573,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.6173738670768216,
+          "tests/unit/test_images_gate.py::test_gate_judges_and_is_pure": 1.5365147990523838,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply5-not a vector]": 1.499868588987738,
+          "tests/unit/test_index_build.py::test_git_failures_and_calls": 1.4054432030534372,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.404052758938633,
+          "tests/unit/test_images_checks.py::test_no_inputs_and_blank": 1.3106455079396255,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply4-not json]": 1.269455372937955,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.2456178750144318,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[timeout]": 1.217252429923974,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[cancel]": 1.2010250369785354,
+          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.1684999949648045,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.1499506880063564,
+          "tests/unit/test_provider_live_native_ids.py::test_no_id_stays_null": 1.1192873009713367,
+          "tests/unit/test_runner_attempt_manifest.py::test_manifest_harvest[premise_failed]": 1.0669638629769906,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.0625520020257682,
+          "tests/unit/test_index_embeddings.py::test_failure_and_recovery[reply6-not a vector]": 1.0407194680301473,
+          "tests/unit/test_evidence_envelope.py::test_records_and_blobs_carry_no_secret": 1.0162455959361978,
+          "tests/unit/test_runner_attempt_manifest.py::test_manifest_harvest[gate_failed]": 1.0030695300083607
+        }
+      },
+      "coverage": {
+        "percent": 79.98817267888823,
+        "files": {
+          "clutch/git.py": 69.43396226415095,
+          "clutch/mergequeue.py": 82.73921200750469
+        }
+      },
+      "duration_s": 30.264867
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 26.999551
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.246249
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.070776
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_git_fake.py",
+        "tests/unit/test_mergequeue_reset_on_incomplete_admit.py",
+        "tests/unit/test_mergequeue_external_main_move.py",
+        "tests/unit/test_merge_admission_params.py",
+        "tests/unit/test_mergequeue_tree_check.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_git_fake.py tests/unit/test_mergequeue_reset_on_incomplete_admit.py tests/unit/test_mergequeue_external_main_move.py tests/unit/test_merge_admission_params.py tests/unit/test_mergequeue_tree_check.py\nbringing up nodes...\nbringing up nodes...\n\n....................................                                     [100%]\n36 passed in 1.69s\n",
+      "base_red": false,
+      "seconds": 6.930022
+    }
+  ]
+}
