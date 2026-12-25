@@ -123,7 +123,7 @@ async def _passed_surfaces(checkout, candidate, history):
     """Pin Check and Review to the completed admission, including clean-rebase carry."""
     from clutch.artifacts import ReviewVerdict
     from clutch.driver import unwrap_fence
-    from clutch.stages import ApprovedInvoice, Invoice, read_review
+    from clutch.stages import ApprovedInvoice, read_invoice, read_review
 
     stem, sha = candidate["ticket"], candidate["reviewed_sha"]
     admission = next(
@@ -155,7 +155,7 @@ async def _passed_surfaces(checkout, candidate, history):
         path = artifact_path(stem, CHECKS_FILE if kind == "checks" else REVIEW_FILE)
         text = await checkout.git._run(checkout.repo, "show", f"{commit}:{path}")
         if kind == "checks":
-            invoice = Invoice.model_validate_json(text)
+            invoice = read_invoice(text)
             if invoice.stem == stem and invoice.produced_at_sha == sha and invoice.passed:
                 surfaces.update(r.code for r in invoice.reports if r.verdict == "pass" and r.code not in invoice.bypassed)
         else:

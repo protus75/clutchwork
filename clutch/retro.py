@@ -213,7 +213,7 @@ def due_trigger(window: Window, settings: RetroSettings, *, forced: bool) -> str
 
 async def production_evidence(window, checkout):
     """Completed Check invoices belong to the ticket-plane commit recorded by their effect."""
-    from clutch.stages import Invoice
+    from clutch.stages import read_invoice
 
     evidence = measurements(window)
     if checkout.config.retro.test_timing:
@@ -228,7 +228,7 @@ async def production_evidence(window, checkout):
             if event.key not in invoices:
                 commit = event.body["result"]["commit"]
                 text = await checkout.git._run(checkout.repo, "show", f"{commit}:{artifact_path(stem, CHECKS_FILE)}")
-                invoice = Invoice.model_validate_json(text)
+                invoice = read_invoice(text)
                 invoices[event.key] = invoice
                 observations.extend((invoice.stem, report.code, report.verdict, report.code in invoice.bypassed) for report in invoice.reports)
                 for report in invoice.reports:

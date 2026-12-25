@@ -380,7 +380,7 @@ def stats_tree(stats):
 
 
 async def collect_stats(checkout, events, now, window):
-    from clutch.stages import Invoice
+    from clutch.stages import read_invoice
     from clutch.tickets import CHECKS_FILE, artifact_path, read_tolerant, ticket_path
 
     start = window_start(events, now, window)
@@ -396,7 +396,7 @@ async def collect_stats(checkout, events, now, window):
     for e in events:
         if e.type == EventType.EFFECT_COMPLETION and e.ticket and re.fullmatch(r"ticket-plane/[^/]+/\d+/checks", e.key or "") and start <= datetime.fromisoformat(e.ts) <= now:
             text = await checkout.git._run(checkout.repo, "show", f"{e.body['result']['commit']}:{artifact_path(e.ticket, CHECKS_FILE)}")
-            checks[e.key] = Invoice.model_validate_json(text)
+            checks[e.key] = read_invoice(text)
     log = engine_log_path(checkout.config.state_dir)
     stage_events = []
     for index in range(BACKUPS, -1, -1):

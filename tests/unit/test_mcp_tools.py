@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: 65f3db12
-# hash: 6ec45ee6c29db5929a816f27f9379e1055a698a085b32be46d6474132b2978cc
+# verified: f73cea35
+# hash: 353b2480b6b2aaaecba8349b089a21a2ef81950421d2f02f58e59cb0194606aa
 from types import SimpleNamespace
 
 import pytest
@@ -299,9 +299,8 @@ def test_collect_stats_filters_invoices(tmp_path, monkeypatch):
     import asyncio
     from datetime import UTC, datetime
 
-    from clutch import stats
+    from clutch import stages, stats
     from clutch.journal import EventType
-    from clutch.stages import Invoice
 
     now = datetime(2026, 1, 3, tzinfo=UTC)
     ticket = tmp_path / "tickets" / "demo" / "ticket.md"
@@ -321,7 +320,7 @@ def test_collect_stats_filters_invoices(tmp_path, monkeypatch):
 
     calls, seen = [], []
     git_seam = GitFake(_run=lambda *args: calls.append(args) or "invoice")
-    monkeypatch.setattr(Invoice, "model_validate_json", lambda text: "parsed invoice")
+    monkeypatch.setattr(stages, "read_invoice", lambda text: "parsed invoice")
     monkeypatch.setattr(stats, "project_stats", lambda events, kinds, checks, **kwargs: seen.append((kinds, checks)) or "projection")
 
     def missing_log(path):

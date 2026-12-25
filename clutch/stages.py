@@ -204,6 +204,11 @@ def render_review(review: _Review) -> str:
     return "\n".join(lines + ["", "## Record", "", "```json", review.model_dump_json(indent=2), "```", ""])
 
 
+def read_invoice(text: str) -> Invoice:
+    """Read persisted checks.json, ignoring fields added by newer writers."""
+    return Invoice.model_validate_json(text, extra="ignore")
+
+
 def read_review(text: str) -> ApprovedInvoice | SnagList | Rma:
     """Parse `review.md`'s pinned record (the merge gate's on-disk input); the prose above it is not read."""
     m = _REVIEW_JSON.search(text)
@@ -693,7 +698,7 @@ def _prior_findings(ctx: StageContext, stem: str, stage: str | None) -> list[Fin
     if stage == "review" and (path := ctx.repo / artifact_path(stem, REVIEW_FILE)).is_file():
         return list(read_review(path.read_text()).findings)
     if stage == "check" and (path := ctx.repo / artifact_path(stem, CHECKS_FILE)).is_file():
-        invoice = Invoice.model_validate_json(path.read_text())
+        invoice = read_invoice(path.read_text())
         return [f for r in invoice.reports if r.verdict == "fail" for f in r.findings]
     return []
 
