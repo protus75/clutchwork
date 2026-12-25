@@ -1,0 +1,194 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "bc00d575dc2a5e01645851412debc9732ddb043d",
+  "stem": "invoice-tolerant-reader",
+  "passed": true,
+  "changed_files": [
+    "clutch/retro.py",
+    "clutch/stages.py",
+    "clutch/stats.py",
+    "clutch/triage.py",
+    "tests/unit/repro_invoice_tolerant_reader.py",
+    "tests/unit/test_invoice_tolerant_reader.py",
+    "tests/unit/test_mcp_tools.py"
+  ],
+  "inserted_lines": 190,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.049278
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 7.572041
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000027536996640264988
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.010057404637337e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000014906981959939003
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 3.218068741261959e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00038016599137336016
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "bug_evidence": {
+        "argv": [
+          "uv",
+          "run",
+          "python",
+          "tests/unit/repro_invoice_tolerant_reader.py"
+        ],
+        "head_sha": "bc00d575dc2a5e01645851412debc9732ddb043d",
+        "base_sha": "c6bd150b9b11427d7b2211d040f24c3e8f993711",
+        "overlay_paths": [
+          "tests/unit/repro_invoice_tolerant_reader.py"
+        ],
+        "evidence_paths": [
+          "tickets/invoice-tolerant-reader/evidence/invoice-duration-s-extra-forbidden.md"
+        ],
+        "head": {
+          "rc": 0,
+          "regression_result": "pass",
+          "tail": "{\"regression_result\": \"pass\"}\n"
+        },
+        "base": {
+          "rc": 1,
+          "regression_result": "defect",
+          "tail": "{\"regression_result\": \"defect\"}\nUsing CPython 3.14.6\nCreating virtual environment at: .venv\n   Building clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/invoice-tolerant-reader\n      Built clutchwork @ file:///home/djp/source/clutch/.clutch/state/worktrees/.regression-base/invoice-tolerant-reader\nInstalled 31 packages in 67ms\n"
+        }
+      },
+      "duration_s": 6.9659436121582985e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.349959686398506e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.0189909264445305e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 30.797795,
+        "passed": 2649,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.768469281028956,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.7401821070816368,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.6207480391021818,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.549118945025839,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.3888183458475396,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.3713313840562478,
+          "tests/unit/test_tickets_tolerant_reader.py::test_never_raises": 1.1765587849076837,
+          "tests/unit/test_index_build.py::test_incremental_and_deletion": 1.1579532818868756,
+          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 1.145287583116442,
+          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.103998317848891,
+          "tests/unit/test_evidence_envelope.py::test_records_and_blobs_carry_no_secret": 1.0732095029670745,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.0688225489575416,
+          "tests/unit/test_evidence_envelope.py::test_end_record_on_success[False]": 1.0347949009155855,
+          "tests/unit/test_evidence_envelope.py::test_failed_calls_still_end[timeout]": 1.0238631429383531,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.0204916009679437,
+          "tests/unit/test_provider_live_native_ids.py::test_first_id_is_visible_before_return": 1.011274023912847,
+          "tests/unit/test_images_gate.py::test_gate_judges_and_is_pure": 1.0088635679567233
+        }
+      },
+      "coverage": {
+        "percent": 80.16714629242716,
+        "files": {
+          "clutch/retro.py": 82.19461697722568,
+          "clutch/stages.py": 71.73423423423424,
+          "clutch/stats.py": 97.95918367346938,
+          "clutch/triage.py": 65.12968299711815
+        }
+      },
+      "duration_s": 30.840604
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 29.264249
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 27.648122
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 15.60293
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_invoice_tolerant_reader.py",
+        "tests/unit/test_mcp_tools.py",
+        "tests/unit/test_gate_report_duration.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_invoice_tolerant_reader.py tests/unit/test_mcp_tools.py tests/unit/test_gate_report_duration.py\nbringing up nodes...\nbringing up nodes...\n\n.........................                                                [100%]\n25 passed in 3.36s\n",
+      "base_red": false,
+      "seconds": 10.796508
+    }
+  ]
+}
