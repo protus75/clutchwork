@@ -1,0 +1,152 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "b84100ef161c60c77f289503ba3c8a5a9ada30bd",
+  "stem": "uv-build-pax-sdist",
+  "passed": true,
+  "changed_files": [
+    "clutch/release.py",
+    "pyproject.toml",
+    "tests/integration/test_release_publish.py",
+    "tests/integration/test_sdist_pax_format.py",
+    "tests/unit/test_release_pax_sdist.py",
+    "tests/unit/test_release_publish.py"
+  ],
+  "inserted_lines": 95,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 8.881911
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.014474
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000012113945558667183
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000015387078747153282
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000012655043974518776
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.9189901649951935e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00034662801772356033
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.8209684640169144e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6121193766593933e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6079284250736237e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 21.009861,
+        "passed": 2660,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.8939702906645834,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.428818428190425,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.4015690309461206,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.1069073968101293
+        }
+      },
+      "coverage": {
+        "percent": 80.18042861645131,
+        "files": {
+          "clutch/release.py": 100.0
+        }
+      },
+      "duration_s": 21.04965
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 25.261787
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.954285
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.038863
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_release_pax_sdist.py",
+        "tests/unit/test_release_publish.py",
+        "tests/integration/test_release_publish.py",
+        "tests/integration/test_sdist_pax_format.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/unit/test_release_pax_sdist.py tests/unit/test_release_publish.py tests/integration/test_release_publish.py tests/integration/test_sdist_pax_format.py\nbringing up nodes...\nbringing up nodes...\n\n......s......s....s..s.ss....s....                                       [100%]\n27 passed, 7 skipped in 1.42s\n",
+      "base_red": false,
+      "seconds": 9.410114
+    }
+  ]
+}
