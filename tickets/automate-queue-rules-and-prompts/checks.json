@@ -1,0 +1,199 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "95ef82bef405252ace1a14133d7863d2582e7bca",
+  "stem": "automate-queue-rules-and-prompts",
+  "passed": true,
+  "changed_files": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "clutch/docs/host-authoring.md",
+    "clutch/hostfiles.py",
+    "clutch/specs/ask/author.md",
+    "clutch/specs/ask/diagnose.md",
+    "clutch/specs/ask/drain-loop.md",
+    "clutch/specs/ask/plan-ticket-drain.md",
+    "clutch/specs/ask/plan-ticket-serve.md",
+    "clutch/specs/ask/running.md",
+    "clutch/specs/doc/facets/type/roadmap.md",
+    "clutch/specs/implement.md",
+    "docs/how-clutch-works.md",
+    "hosts/fixture/CLAUDE.md",
+    "tests/integration/test_ask_drain_loop_agent.py",
+    "tests/integration/test_ask_mcp_supervision.py",
+    "tests/integration/test_ask_plan_conduct_covered.py",
+    "tests/integration/test_ask_plan_drain.py",
+    "tests/integration/test_ask_plan_handoff.py",
+    "tests/integration/test_ask_plan_serve.py",
+    "tests/integration/test_ask_plan_subagent_models.py",
+    "tests/integration/test_ask_queue_automation.py",
+    "tests/integration/test_hostfiles.py",
+    "tests/unit/test_hostfiles_queue_automation.py",
+    "tests/unit/test_hostfiles_supervisor_verdicts.py",
+    "tests/unit/test_specs.py"
+  ],
+  "inserted_lines": 245,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.01383
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.01474
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00002988288179039955
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.99701127409935e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000012545846402645111
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.5960616767406464e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0003632679581642151
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.4780165404081345e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.054031938314438e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.8239952623844147e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 24.585929,
+        "passed": 2661,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.980791776906699,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.4118628578726202,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3670231408905238,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.333398143062368,
+          "tests/unit/test_evidence_envelope.py::test_writing_call_records_trees_and_cleans_scratch": 1.0218478422611952,
+          "tests/unit/test_evidence_envelope.py::test_start_record_precedes_spawn": 1.0100519340485334,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0057352893054485
+        }
+      },
+      "coverage": {
+        "percent": 80.18042861645131,
+        "files": {
+          "clutch/hostfiles.py": 85.24590163934427
+        }
+      },
+      "duration_s": 24.619995
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 25.49656
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.983991
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.038561
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_hostfiles_queue_automation.py",
+        "tests/unit/test_hostfiles_supervisor_verdicts.py",
+        "tests/unit/test_hostfiles_docs_on_main.py",
+        "tests/unit/test_hostfiles_meta_rule.py",
+        "tests/unit/test_hostfiles_open_threads_rule.py",
+        "tests/unit/test_hostfiles_duckdb_rule.py",
+        "tests/unit/test_specs.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_hostfiles_queue_automation.py tests/unit/test_hostfiles_supervisor_verdicts.py tests/unit/test_hostfiles_docs_on_main.py tests/unit/test_hostfiles_meta_rule.py tests/unit/test_hostfiles_open_threads_rule.py tests/unit/test_hostfiles_duckdb_rule.py tests/unit/test_specs.py\nbringing up nodes...\nbringing up nodes...\n\n.....................................                                    [100%]\n37 passed in 1.21s\n",
+      "base_red": false,
+      "seconds": 6.246258
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_hostfiles.py",
+        "tests/integration/test_core_supervisor_verdicts.py",
+        "tests/integration/test_ask_queue_automation.py",
+        "tests/integration/test_ask_plan_drain.py",
+        "tests/integration/test_ask_plan_serve.py",
+        "tests/integration/test_ask_drain_loop.py",
+        "tests/integration/test_ask_drain_loop_agent.py",
+        "tests/integration/test_ask_plan_conduct_covered.py",
+        "tests/integration/test_ask_mcp_supervision.py",
+        "tests/integration/test_ask_plan_handoff.py",
+        "tests/integration/test_ask_plan_subagent_models.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_hostfiles.py tests/integration/test_core_supervisor_verdicts.py tests/integration/test_ask_queue_automation.py tests/integration/test_ask_plan_drain.py tests/integration/test_ask_plan_serve.py tests/integration/test_ask_drain_loop.py tests/integration/test_ask_drain_loop_agent.py tests/integration/test_ask_plan_conduct_covered.py tests/integration/test_ask_mcp_supervision.py tests/integration/test_ask_plan_handoff.py tests/integration/test_ask_plan_subagent_models.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 15%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 31%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 47%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 63%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 78%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssss.s...s...ssss... [ 94%]\n..sss.sssssss..s.....s..s                                                [100%]\n22 passed, 435 skipped in 1.73s\n",
+      "base_red": false,
+      "seconds": 6.355835
+    }
+  ]
+}
