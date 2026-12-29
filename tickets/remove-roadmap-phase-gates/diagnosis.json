@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "8464126adf2f8bc5d70b2ca57a3287fb2fac3510",
+  "stem": "remove-roadmap-phase-gates",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "reject",
+  "lessons": [
+    "The fence omits a forced caller. tests/unit/test_git_main_write.py:67 in test_waiting_callers runs monkeypatch.setattr(roadmap, \"run_gate\", gate). The diff deleted roadmap.run_gate, so this raises AttributeError and Check fails. The test file is not in ## Scope fence.",
+    "Refile the ticket with tests/unit/test_git_main_write.py in the Scope fence. In test_waiting_callers, delete the gate stub (lines 51-53) and the run_gate monkeypatch (line 67). Keep the current_release patch, because roadmap.current_release stays.",
+    "Before refiling, grep tests/ for every removed name: roadmap.run_gate, start_holds, gates, run_start, append_row and clutch.acceptance. The run removed append_row too, so fence or drop every caller. This grep found none outside the fence other than test_git_main_write.py.",
+    "The harvest also lists failures in tests/integration/test_repo_requisition_sonnet.py and tests/integration/test_git_fake_adoption.py that the finding does not name. Run them on a base-commit worktree. If they fail there too, file them separately and do not fold them into this ticket."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
