@@ -1,17 +1,18 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "8464126adf2f8bc5d70b2ca57a3287fb2fac3510",
+  "produced_at_sha": "c76d534e16bf86a95e9ad154b10867960f97a8f2",
   "stem": "remove-roadmap-phase-gates",
-  "attempt": 0,
-  "terminal": "gate_failed",
-  "stage": "check",
+  "attempt": 1,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "The fence omits a forced caller. tests/unit/test_git_main_write.py:67 in test_waiting_callers runs monkeypatch.setattr(roadmap, \"run_gate\", gate). The diff deleted roadmap.run_gate, so this raises AttributeError and Check fails. The test file is not in ## Scope fence.",
-    "Refile the ticket with tests/unit/test_git_main_write.py in the Scope fence. In test_waiting_callers, delete the gate stub (lines 51-53) and the run_gate monkeypatch (line 67). Keep the current_release patch, because roadmap.current_release stays.",
-    "Before refiling, grep tests/ for every removed name: roadmap.run_gate, start_holds, gates, run_start, append_row and clutch.acceptance. The run removed append_row too, so fence or drop every caller. This grep found none outside the fence other than test_git_main_write.py.",
-    "The harvest also lists failures in tests/integration/test_repo_requisition_sonnet.py and tests/integration/test_git_fake_adoption.py that the finding does not name. Run them on a base-commit worktree. If they fail there too, file them separately and do not fold them into this ticket."
+    "Ticket fence is missing a file it forces: tests/unit/test_git_main_write.py:67 test_waiting_callers monkeypatches roadmap.run_gate, so it raises AttributeError once run_gate is deleted. Add this file to ## Scope fence and ## Context.",
+    "In tests/unit/test_git_main_write.py, delete the async gate stub (lines 51-53) and the monkeypatch.setattr(roadmap, \"run_gate\", gate) line. Keep the current_release patch and every lock and events assertion in test_waiting_callers unchanged.",
+    "Add ./dev.py test tests/unit/test_git_main_write.py to ## Verification and an acceptance criterion, so this lock test is checked once run_gate is gone.",
+    "The branch already holds the full 22-file gate-removal diff, and the run record says both Verification commands pass on it. The next attempt only edits test_git_main_write.py; don't redo the removal.",
+    "Before filing the amended ticket, grep tests/ and clutch/ for run_gate, start_holds, run_start, roadmap.gates and clutch.acceptance. Fence any other caller or test that names them so no fence gap is left."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
