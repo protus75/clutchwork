@@ -4,12 +4,14 @@ kind: plan
 purpose: Proposed plan to move live engine state into one per-user DuckDB database owned by a single service, removing the DaemonAdmission.exclusive wait, with Git checkpoints, crash recovery, lock retirement and ordered migration tickets
 relates: [clutch/rework.py]
 owner: clutch/rework.py
-verified: 5214eb3e
-hash: 412781f2f8f88c92a0d17063023c1a13463d37e85da4ce6a4977f356464ceb59
+verified: a62763fc
+hash: ff34fcf2bc36ccad497e91f290e3681c099e77295c491683307f7dd0b6c066fd
 -->
 # Engine state database plan
 
-Status: proposed plan of record, 2026-11-21. The choices below are recommendations for implementation tickets, not shipped behavior.
+Status: **superseded and absorbed into [workspace-mcp-plan.md](workspace-mcp-plan.md) (2026-12-29)** (`v2.0` Phases 1, 3, and 4). The single per-user DuckDB writer service, project identity keys, local RPC endpoint with `ping`, transactional scheduler/merge-queue/holds state, and lock retirement carry forward directly into `clutch/statedb.py` and `clutch/service.py`. Section 4 below (two-way Git checkpoint export/import of `tickets/<stem>/ticket.md`) is retired in favor of fileless in-memory tickets and MCP stage handoffs (`workspace-mcp-plan.md` §3.6, §7.1).
+
+Historical note (2026-11-21): proposed plan of record; row 210 (`state-verdict-ticket-service-r1`) hit a premise contradiction on two-way `tickets/<stem>/evidence/*` intake checkpoint rules, motivating the clean cut to fileless DuckDB/MCP handoffs.
 
 ## 1. Problem
 

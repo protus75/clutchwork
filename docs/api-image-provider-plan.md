@@ -4,8 +4,8 @@ kind: plan
 purpose: OpenRouter and fal.ai as kind: api image providers for graphics generate mode: plan
 relates: [docs/gemini-graphics-refactor-plan.md]
 owner: engine
-verified: 1ae5b047
-hash: b2405e2705d4317cb766e34136a7ec86eb9abb4f3334492d03bccc48aae6b228
+verified: a62763fc
+hash: a96b2413495e1c7d122f35c35bfd640732d02242be4afc27081738ea8402618e
 -->
 # OpenRouter and fal.ai image providers: plan
 
@@ -13,7 +13,7 @@ Make `mode: generate` graphics tickets work. First re-test whether the current G
 
 ## Status
 
-Nothing in this plan has been built. Written 2026-11-21 at commit `6717a0b8`. Revised the same day: A0 fact 7 is stale, so G0 now gates everything else. This plan would fill the conditional roadmap row 56 (`api-provider-client`) that `docs/gemini-graphics-refactor-plan.md` (Roadmap, Risks) defers to the first `kind: api` provider.
+Nothing in this plan has been built; **carried forward to `v2.1` as an independent graphics track under [workspace-mcp-plan.md](workspace-mcp-plan.md) (§7.1, §7.3, 2026-12-29)**, with `kind: api` providers and `visual_baseline` GO configured in `<workspace>/workspace.yaml` / `state.duckdb` and candidate renders stored in `EvidenceStore`/scratch so only the winning target asset commits to the target project. Written 2026-11-21 at commit `6717a0b8`. Revised the same day: A0 fact 7 is stale, so G0 now gates everything else. This plan fills the conditional roadmap row 56 (`api-provider-client`) that `docs/gemini-graphics-refactor-plan.md` (Roadmap, Risks) defers to the first `kind: api` provider.
 
 **Why A0 fact 7 is not enough.** Gemini agent capture A0 fact 7 (`tickets/gemini-provider/evidence/fact-07-image-generation-headless.txt`) found that Gemini CLI calls an image model and then discards the image. That capture ran a global `gemini` 0.49.0 with no extensions on 2026-11-15. The copy clutch runs is the repo's `node_modules/.bin/gemini`, which is 0.70.0 as of 2026-11-21, 21 releases later. Fact 7 never tested Google's image extension for Gemini CLI, which adds a tool that generates an image and saves it to the workspace. So fact 7 does not settle whether the CLI can deliver images today, and G0 re-tests it.
 

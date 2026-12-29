@@ -4,8 +4,8 @@ kind: plan
 purpose: Plan for assigning planning, review, implementation and chores to providers by cost and quality, listing the current routing, failover, panel and training machinery and breaking the remaining gaps into roadmap tickets.
 relates: [clutch/box.py, clutch/providers.py, clutch/training.py]
 owner: engine
-verified: 8f1c29c2
-hash: b3dd28dd836f2c68bc96709633b4767e5c97a5e69a1cb890da2291f7b9e469f4
+verified: a62763fc
+hash: 4f4142c1ab4445fa8772bce469ecdcf12e2d699a33c523a58f4125abdb491beb
 -->
 # Provider roles: plan
 
@@ -13,7 +13,7 @@ Use each provider where it pays for itself. A host with Anthropic, OpenAI (codex
 
 ## Status
 
-No roadmap rows yet. Written 2026-11-22 at commit `dd8796d8c` from an owner chat session on provider roles and qwen; every current-state fact below was checked in code at that commit.
+Unscheduled in `v1`; **carried forward to `v2.1` under [workspace-mcp-plan.md](workspace-mcp-plan.md) (§7.2–7.3, 2026-12-29)**. Under `v2`, global provider routing in `<workspace>/workspace.yaml` adopts cross-vendor review preference across all registered projects; human ad-hoc tasks route directly to `impromptu` while `suggestion_box` in `state.duckdb` holds machine-discovered side findings, with embedding/FTS dedup comparing against `impromptu_rows`, `roadmap_rows`, and `suggestion_box`. Written 2026-11-22 at commit `dd8796d8c` from an owner chat session on provider roles and qwen; every current-state fact below was checked in code at that commit.
 
 ## Roadmap
 

@@ -4,8 +4,8 @@ kind: plan
 purpose: Journal SQL refactor plan
 relates: []
 owner: engine
-verified: 62a64dee
-hash: f8d64905f4f31151426c476b244476ba7ea6a02d27284b2b03afd6a612b00c2b
+verified: a62763fc
+hash: d778f601bd88f4db0a84a25817b4789feb2df8a1a9c87d49fd90f2af8179b181
 -->
 # Journal SQL refactor plan
 
@@ -13,7 +13,9 @@ Change journal readers so history is bulk-loaded into an in-memory DuckDB once p
 
 ## Status
 
-Deferred. The refactor starts only at the feature checkpoint described below, and only if re-measurement shows it is still needed. Until then this document is the plan of record, and nothing in it is in effect. Written 2026-11-11 at commit `bf121ef9`; revised 2026-11-13 at commit `80b76d5d` for `docs/roadmap.md`.
+**Subsumed by [workspace-mcp-plan.md](workspace-mcp-plan.md) (2026-12-29)** (`clutch/statedb.py`, §3.6 and §7.1). Because `v2.0` writes live ticket/attempt/handoff transitions and `events_log` directly into the persistent per-user `state.duckdb` database instead of `.jsonl` segment files, status, stats, scorecard, retro, and training queries run as native DuckDB SQL without a per-process JSONL bulk-loader or a 4-ticket feature-freeze port window (with an optional one-time `.jsonl` importer for pre-`v2` history).
+
+Historical baseline: written 2026-11-11 at commit `bf121ef9`; revised 2026-11-13 at commit `80b76d5d` for `docs/roadmap.md`.
 
 ## Roadmap
 

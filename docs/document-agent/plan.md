@@ -4,8 +4,8 @@ kind: plan
 purpose: Document agent: plan
 relates: [CHANGELOG.md, clutch/docs/host-authoring.md, clutch/docs/host-running.md, clutch/specs/doc/facets/type/roadmap.md, docs/boundary-contract-plan.md, docs/document-agent/audience/ai.md, docs/document-agent/audience/developer.md, docs/document-agent/audience/non-technical.md, docs/document-agent/audience/student.md, docs/document-agent/audience/technical.md, docs/document-agent/audience/user.md, docs/document-agent/format/html.md, docs/document-agent/format/markdown.md, docs/document-agent/format/pdf.md, docs/document-agent/review/AutomatableReview.md, docs/document-agent/review/BuildItReview.md, docs/document-agent/review/CompressionReview.md, docs/document-agent/review/CutReview.md, docs/document-agent/review/KillReview.md, docs/document-agent/review/evidence/OutcomeReview.md, docs/document-agent/review/evidence/SeedPlanDiagnosis.md, docs/document-agent/theme/dark.css, docs/document-agent/theme/dark.md, docs/document-agent/theme/light.css, docs/document-agent/theme/light.md, docs/document-agent/tone/default.md, docs/document-agent/tone/examples.md, docs/document-agent/type/api.md, docs/document-agent/type/architecture.md, docs/document-agent/type/blog.md, docs/document-agent/type/overview.md, docs/document-agent/type/plan.md, docs/document-agent/type/release-notes.md, docs/document-agent/type/seed.md, docs/document-agent/type/spec.md, docs/document-agent/type/whitepaper.md, docs/evidence-trail-plan.md, docs/how-clutch-works.md, docs/roadmap.md, docs/training-data-plan.md]
 owner: engine
-verified: 62a64dee
-hash: 7af2625d4ea4fe11646ef089fe93bdd539438b9f5fd0f0a6362288aa7af481c0
+verified: a62763fc
+hash: 26a15082f684ea13a75eed8ef102e972b495930d0ef2f7206bc6c5eaae8cf2ca
 -->
 # Document agent: plan
 
@@ -13,7 +13,11 @@ A document agent for clutch that creates, reviews, revises, and transforms docum
 
 ## Status
 
-Draft plan. Nothing in it is in effect and no ticket is authored. Written 2026-11-13 at commit `0895b5d4`; revised 2026-11-13 at commit `80b76d5d` to take in the owner's review prompts in [review/](review/) and for `docs/roadmap.md`; revised 2026-12-17 to specify tag-named direct key lookup for internal skill/prompt/instruction files and a separate limited-vocabulary Trigger dimension.
+Draft plan, **re-targeted onto the multi-project workspace architecture in [workspace-mcp-plan.md](../workspace-mcp-plan.md) (2026-12-29)** (§3.5, §7.1, §7.3):
+- Tag-keyed facet lookup (`type/plan`, `type/roadmap`, `triggers/revise`) and multi-project `doc_fold` land in **`v2.0` Phase 5** (`cross-project-roadmap-fold`) to fold `<project>/docs/` and `<workspace>/docs/` edits into `<workspace>/roadmap.md`.
+- The remaining deliverables (`docset-manifest`, `isolated-readonly-call`, `doc-review-runner`, owner & web review lenses, `doc-lens-automatable`, `doc-derive-fidelity`, `doc-render`, `doc-draft`) carry forward to **`v2.1`**, configured via `<workspace>/workspace.yaml` (`documents:` block), exposed via `clutch_doc_*` MCP tools and dashboard actions (replacing VS Code extension menu row 85), and incorporating the three extensions from [CLUTCH_FEEDBACK.md](../CLUTCH_FEEDBACK.md) (Stage 0 derived render artifacts, stratified `full` + bounded `sample` scopes, and `systemic` vs. `page` finding rollup).
+
+Written 2026-11-13 at commit `0895b5d4`; revised 2026-11-13 at commit `80b76d5d` to take in the owner's review prompts in [review/](review/) and for `docs/roadmap.md`; revised 2026-12-17 to specify tag-named direct key lookup for internal skill/prompt/instruction files and a separate limited-vocabulary Trigger dimension; revised 2026-12-29 for `docs/workspace-mcp-plan.md`.
 
 ## Roadmap
 

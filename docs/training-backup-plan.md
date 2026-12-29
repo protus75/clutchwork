@@ -4,8 +4,8 @@ kind: plan
 purpose: Training data backup to Google Drive: plan
 relates: [clutch/training.py, clutch/evidence/store.py, clutch/config.py]
 owner: clutch/training.py
-verified: 0bb2f0ee
-hash: a0c35dd9bb6458725d00832105ad7214f1e974639a9c0927128b3ee0e731bdf9
+verified: a62763fc
+hash: a9db9c3338052ce862ef2cb4b6272eca1e65548f735718b0872f5cb043590cbd
 -->
 # Training data backup: plan
 
@@ -15,7 +15,7 @@ Owner request, 2026-11-22: a backup of the export to Google Drive; a configurabl
 
 ## Status
 
-Draft, 2026-11-22. Not scheduled: the four tickets in "Ticket breakdown" are needed to deliver this plan, but no roadmap row or ticket exists until the owner chooses to add backup. Nothing is authored automatically. Related: `evidence-never-prunes` (ticket, 2026-11-22) stops the evidence store from silently deleting call outputs, which this plan's `--evidence` option would otherwise back up only partially.
+Draft, 2026-11-22; **adapted and carried forward to `v2.1` under [workspace-mcp-plan.md](workspace-mcp-plan.md) (§7.2–7.3, 2026-12-29)**. Moving `state.duckdb` and `evidence/` to `~/.local/share/clutch/` in `v2.0` immediately prevents data loss when a repository checkout is deleted; `clutch backup` carries forward over that single per-user global store (partitioned by `project_id` / origin URL hash) for off-machine Google Drive backup via `rclone-bin`. Related: `evidence-never-prunes` (merged) stops the evidence store from silently deleting call outputs, which this plan's `--evidence` option would otherwise back up only partially.
 
 ## Requirements
 

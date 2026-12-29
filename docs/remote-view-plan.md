@@ -4,14 +4,14 @@ kind: plan
 purpose: Private remote Clutch viewer for desktop browsers and Android tablets over Tailscale, with staged delivery and acceptance checks
 relates: [clutch/observe.py, clutch/graph.py, vscode-clutchwork/extension.js, docs/how-clutch-works.md]
 owner: engine
-verified: e77de812
-hash: 1344052b5b8051bb4d36abe2d950e81253672f98fa2f637570d6a4dfce1d4f50
+verified: a62763fc
+hash: 7df2622b39a73360a021550792d8abc8a238b4fab2372ee1f3a055775aafea01
 -->
 # Private remote Clutch view
 
 ## Status and decisions
 
-Proposed 2026-11-22. This document plans future behavior; it does not describe a shipped web service.
+Proposed 2026-11-22; **simplified and carried forward to `v2.1` under [workspace-mcp-plan.md](workspace-mcp-plan.md) (§7.2–7.3, 2026-12-29)**. Because `v2`'s persistent per-user `clutch service` already owns all registered projects in `state.duckdb` and ships the self-contained UI bundle (`clutch/ui/dashboard.html`), the Tailscale Serve loopback HTTP viewer attaches directly to `clutch service` as a multi-project remote dashboard (covering all projects, `impromptu`, and `roadmap`) rather than running one reader process per repository. This document plans future behavior; it does not describe a shipped web service.
 
 The owner wants a remote version of the extension view, accessible on a private network, including an Android tablet connected through Tailscale. Build a responsive web app first. A native Android app is optional later and would consume the same service.
 
