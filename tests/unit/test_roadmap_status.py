@@ -4,8 +4,8 @@
 # purpose: Verifies read-only clutch roadmap status: per-release row buckets, gate results, next and waiting rows, declined rows, and CLI output
 # relates: [clutch/__main__.py, clutch/box.py, clutch/journal.py, clutch/roadmap.py, clutch/runner.py, clutch/seams.py]
 # owner: engine
-# verified: df236100
-# hash: ed8729ad9a2fd7bac83aa888af49468f11e3cacfdddfd70345ef50d1d6714ea8
+# verified: 6e56404d
+# hash: b0ef501e8e0e1a7c9d8ff65174f5baa68c57002a28ebf7f04bab1362cd10cae9
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
@@ -70,8 +70,8 @@ def test_status_buckets(tmp_path):
     checkout, text, files, events = fixture(tmp_path)
     lines = asyncio.run(roadmap.status(checkout))
     assert lines[:3] == [
-        "release 1.0.0: 2 merged, 3 authored, 2 ready, 3 blocked; gate not run",
-        "release 2.0.0: 0 merged, 0 authored, 0 ready, 1 blocked; gate not run",
+        "release 1.0.0: 2 merged, 3 authored, 2 ready, 3 blocked",
+        "release 2.0.0: 0 merged, 0 authored, 0 ready, 1 blocked",
         "next: q-eleven, r-six",
     ]
     assert len(lines) == 5
@@ -82,8 +82,9 @@ def test_status_buckets(tmp_path):
     assert sum(int(line.split(", ")[1].split()[0]) for line in lines[:2]) == choice.open == 3
 
 
-def test_status_gate_results(tmp_path):
+def test_status_ignores_historical_gates(tmp_path):
     checkout, _, _, events = fixture(tmp_path)
+    before = asyncio.run(roadmap.status(checkout))
     for release, passed, failed, ts in [
         ("1.0.0", False, "./dev.py test", "ts1"),
         ("1.0.0", True, None, "ts2"),
@@ -91,10 +92,7 @@ def test_status_gate_results(tmp_path):
         ("9.9.9", True, None, "ts4"),
     ]:
         events.append(Event(1, EventType.SIGNAL, ts, None, None, {"signal": "roadmap_gate", "release": release, "passed": passed, "failed": failed}))
-    lines = asyncio.run(roadmap.status(checkout))
-    assert lines[0].endswith("; gate passed ts2")
-    assert lines[1].endswith("; gate failed ts3: uv run clutch roadmap merged --release 2.0.0")
-    assert all("9.9.9" not in line for line in lines)
+    assert asyncio.run(roadmap.status(checkout)) == before
 
 
 def test_status_is_read_only(tmp_path):

@@ -736,8 +736,8 @@ def _parser() -> argparse.ArgumentParser:
     roadmap = sub.add_parser(
         "roadmap",
         help="maintain roadmap tickets",
-        description="Maintain and inspect roadmap releases and tickets.",
-        epilog="Examples:\nclutch roadmap status\n  Show roadmap progress.",
+        description="Maintain and inspect roadmap releases and tickets. Subcommands: author, status, merged.",
+        epilog="Examples:\nclutch roadmap status\n  Show roadmap progress.\nclutch roadmap author --ahead 2\n  Author ready rows.\nclutch roadmap merged example\n  Check a ticket.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     roadmap_sub = roadmap.add_subparsers(dest="roadmap_verb", required=True)
@@ -764,30 +764,6 @@ def _parser() -> argparse.ArgumentParser:
         exits="0 on success; 2 on refusal.",
         examples=["clutch roadmap status"],
     )
-    accept = _command(
-        roadmap_sub,
-        "accept",
-        summary="review a release against its promises",
-        does="Review a release against its promises and append gap rows.",
-        reads="Roadmap, release plans, tickets and config.",
-        writes="Gap rows in a roadmap commit.",
-        lock="Commit lock only.",
-        exits="0 when promises hold; 1 for gaps; 2 on refusal.",
-        examples=["clutch roadmap accept 1.0.0"],
-    )
-    accept.add_argument("release")
-    gate = _command(
-        roadmap_sub,
-        "gate",
-        summary="run a release's ship gate",
-        does="Run a release's ship gate in order.",
-        reads="Roadmap gate commands and config.",
-        writes="Gate result to the journal; commands may write files.",
-        lock="None.",
-        exits="0 when passing; 1 on failure; 2 on refusal.",
-        examples=["clutch roadmap gate 1.0.0"],
-    )
-    gate.add_argument("release")
     merged = _command(
         roadmap_sub,
         "merged",
@@ -811,7 +787,7 @@ def _parser() -> argparse.ArgumentParser:
         "release",
         help="bump, tag and publish releases",
         description="Bump, publish or ship a release. Subcommands: bump, publish, ship.",
-        epilog="Examples:\nclutch release publish\n  Build the tagged release.\nclutch release ship\n  Gate and ship the current release.",
+        epilog="Examples:\nclutch release publish\n  Build the tagged release.\nclutch release ship\n  Ship the next minor release.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     release_sub = release.add_subparsers(dest="release_verb", required=True)
@@ -843,12 +819,12 @@ def _parser() -> argparse.ArgumentParser:
     _command(
         release_sub,
         "ship",
-        summary="gate and ship the current release",
-        does="Run the current release gate, bump and tag, optionally publish, then run configured packages.",
-        reads="Config, roadmap gate, git state and version files.",
-        writes="Gate and release journal signals, version files, tag, packages and optional PyPI upload.",
+        summary="ship the next minor release",
+        does="Bump the minor version, commit and tag, optionally publish, then run configured packages.",
+        reads="Config, git state and version files.",
+        writes="Release journal signal, version files, tag, packages and optional PyPI upload.",
         lock="Writer lock; refuses while held.",
-        exits="0 on success; 1 on gate failure; 2 on refusal.",
+        exits="0 on success; 2 on refusal.",
         examples=["clutch release ship"],
     )
     evidence = sub.add_parser(
@@ -1782,26 +1758,6 @@ def main(
         if args.roadmap_verb == "status":
             print("\n".join(asyncio.run(roadmap.status(checkout))))
             return 0
-        if args.roadmap_verb == "gate":
-            ok, lines = asyncio.run(roadmap.run_gate(checkout, args.release))
-            print("\n".join(lines))
-            return 0 if ok else 1
-        if args.roadmap_verb == "accept":
-            from clutch import acceptance
-            from clutch.driver import Driver
-
-            async def accept_release():
-                session = build_control(checkout).providers
-                try:
-                    llm = await _preflighted_llm(checkout, session)
-                    driver = Driver.from_config(config, journal=checkout.journal, llm=llm, env=env, clock=clock, sleep=checkout.sleep, fs=checkout.fs)
-                    return await acceptance.accept(checkout, driver, args.release)
-                finally:
-                    await session.close()
-
-            ok, lines = asyncio.run(accept_release())
-            print("\n".join(lines))
-            return 0 if ok else 1
         if args.roadmap_verb == "merged":
             ok, lines = asyncio.run(
                 roadmap.merged(
@@ -1866,31 +1822,25 @@ def main(
         return 0
 
     def handle_ship():
-        from clutch import release, roadmap
+        from clutch import release
 
         async def ship_release():
             async with _locked(config.state_dir, "release ship", instance_id=await checkout.git.describe(repo), clock=clock):
                 async with checkout.git.main_write():
-                    current = roadmap.current_release(repo)
-                    if current is None:
-                        raise runner.Refusal("no current release", "set a valid project version in pyproject.toml")
-                    passed, lines = await roadmap.run_gate(checkout, current)
-                    if not passed:
-                        return False, lines
                     if config.release.publish:
                         await release.publishable(repo, checkout.git, env, config)
                     version, sha = await release.release(repo, checkout.git, checkout.exec_, checkout.fs, child_env(env, config), "minor", checkout.clock().date().isoformat())
                     release.journal_release(checkout.journal, version, sha)
-                    lines.append(f"release: tagged v{version} at {sha}")
+                    lines = [f"release: tagged v{version} at {sha}"]
                     if config.release.publish:
                         version, _, _ = await release.publish(repo, checkout.git, checkout.exec_, checkout.fs, env, config)
                         lines.append(f"publish: uploaded {version} to PyPI")
                     lines.extend(await release.run_packages(repo, checkout.exec_, checkout.fs, env, config))
-                    return True, lines
+                    return lines
 
-        passed, lines = asyncio.run(ship_release())
+        lines = asyncio.run(ship_release())
         print("\n".join(lines))
-        return 0 if passed else 1
+        return 0
 
     def handle_dismiss():
         print("\n".join(asyncio.run(runner.dismiss_boxes(checkout, args.ids, lock_ctx_factory=_locked, reap_fn=runner.reap, dismiss_fn=triage.dismiss))))

@@ -1,7 +1,6 @@
 """Pure parsing and selection of roadmap ticket rows."""
 
 import re
-import shlex
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,9 +10,7 @@ from clutch.author import ticket_state
 from clutch.box import BOX_DIR, Box, RereportJournal, RoadmapRow, Verdict, parse_record, record_path
 from clutch.git import GitError
 from clutch.journal import EventType
-from clutch.providers import child_env
 from clutch.runner import SPECS_DIR, Refusal
-from clutch.seams import ExecutableNotFound
 from clutch.specs import load_spec
 from clutch.status import SETTLED, last_states
 from clutch.tickets import INTAKE_SIGNAL, Frontmatter, stem_findings, ticket_path
@@ -96,20 +93,6 @@ def parse(text: str) -> list[Row]:
     if not table:
         raise Refusal("no master table", "restore header: " + " | ".join(COLUMNS))
     return rows
-
-
-def append_row(text: str, release: str, line: str) -> str:
-    rows = [row for row in parse(text) if release_name(row.release) == release]
-    if not rows:
-        raise Refusal(f"no release {release}", "name a release heading of docs/roadmap.md section 8")
-    table = min(row._table for row in rows)
-    last = max(row.line for row in rows if row._table == table)
-    lines = text.splitlines(keepends=True)
-    ending = lines[last][len(lines[last].rstrip("\r\n")) :]
-    while last + 1 < len(lines) and lines[last + 1].startswith("|"):
-        last += 1
-    lines.insert(last + 1, line + ending)
-    return "".join(lines)
 
 
 def depends_on(row: Row, rows: list[Row]) -> tuple[str, ...]:
@@ -206,7 +189,7 @@ def _is_release_audit(row: Row) -> bool:
     return re.sub(r"-r\d+$", "", row.stem) == "release-audit-" + release_name(row.release).replace(".", "")
 
 
-def choose(rows: list[Row], *, states: dict[str, str], files: set[str], current: str | None = None, drafts: frozenset[str] = frozenset(), held: dict[str, str] | None = None) -> Choice:
+def choose(rows: list[Row], *, states: dict[str, str], files: set[str], current: str | None = None, drafts: frozenset[str] = frozenset()) -> Choice:
     tables = [row._table for row in rows if release_name(row.release) == current] if current is not None else []
     c = min(tables) if tables else None
 
@@ -268,9 +251,6 @@ def choose(rows: list[Row], *, states: dict[str, str], files: set[str], current:
                 waits.append(Wait(row, "capture evidence missing", f"run the capture and save it under {directory}"))
             elif not named and not has_evidence and row.kind == "bug":
                 waits.append(Wait(row, "observed failure evidence missing", f"save the observed failure under {directory}"))
-            elif held and release_name(row.release) in held:
-                release = release_name(row.release)
-                waits.append(Wait(row, f"start gate of {release} fails: {held[release]}", "make the release's start block pass"))
             else:
                 ready.append(row)
     unfinished = [rank(r) for r in links + open_rows + ready + [w.row for w in waits] if states.get(r.stem) != "rejected"]
@@ -373,8 +353,7 @@ async def author_ahead(checkout, ahead, author_messages) -> list[str]:
     states = last_states(events)
     named = {event.ticket for event in events if event.ticket}
     taken = named | {row.stem for row in rows} | {match.group(1) for path in files if (match := re.match(r"tickets/([^/]+)/", path))}
-    held = await start_holds(checkout, rows, states)
-    choice = choose(rows, states=states, files=files, current=current_release(repo), held=held)
+    choice = choose(rows, states=states, files=files, current=current_release(repo))
     lines = []
     for action, selected, edit in (("strike", choice.strike, strike), ("link", choice.link, link)):
         for row in selected:
@@ -489,8 +468,7 @@ async def status(checkout) -> list[str]:
     files = set((await checkout.git._run(checkout.repo, "ls-files", "--cached", "--others", "--exclude-standard", "-z")).split("\0"))
     events = checkout.journal.read()
     states = last_states(events)
-    held = await start_holds(checkout, rows, states)
-    choice = choose(rows, states=states, files=files, current=current_release(checkout.repo), drafts=draft_stems(checkout.repo, rows), held=held)
+    choice = choose(rows, states=states, files=files, current=current_release(checkout.repo), drafts=draft_stems(checkout.repo, rows))
     box = Box(checkout.config.state_dir / BOX_DIR, checkout.fs)
     messages_by_row = {row: row_messages(box, row) for row in rows}
     declined = {row for row, messages in messages_by_row.items() if messages and messages[-1].resolution is not None and messages[-1].resolution.kind == "declined"}
@@ -505,17 +483,9 @@ async def status(checkout) -> list[str]:
             counts[2] += 1
         else:
             counts[3] += 1
-    gates_by_release = {}
-    for event in events:
-        if event.type == EventType.SIGNAL and event.body.get("signal") == "roadmap_gate":
-            gates_by_release[event.body["release"]] = event
     lines = []
     for release, (merged_count, authored, ready, blocked) in releases.items():
-        event = gates_by_release.get(release)
-        gate = "not run"
-        if event is not None:
-            gate = f"passed {event.ts}" if event.body["passed"] else f"failed {event.ts}: {event.body['failed']}"
-        lines.append(f"release {release}: {merged_count} merged, {authored} authored, {ready} ready, {blocked} blocked; gate {gate}")
+        lines.append(f"release {release}: {merged_count} merged, {authored} authored, {ready} ready, {blocked} blocked")
     lines.append("next: " + (", ".join(row.stem for row in choice.ready if row not in declined) or "none"))
     lines.extend(
         f"waits: row {wait.row.number} {wait.row.stem}: {rejection_reason(events, wait.row.stem) if states.get(wait.row.stem) == 'rejected' else wait.reason} -- {wait.road}" for wait in choice.waits
@@ -535,102 +505,6 @@ async def status(checkout) -> list[str]:
         label = "re-files spent" if spent else "declined"
         lines.append(f"waits: row {row.number} {row.stem}: {label} -- {reason}")
     return lines
-
-
-def gates(text: str, fence: str = "gate") -> dict[str, tuple[tuple[str, ...], ...]]:
-    result = {}
-    release = None
-    commands = None
-    road = f"add a ```{fence} block under the release's heading in docs/roadmap.md section 8"
-    for line in text.splitlines():
-        if commands is not None:
-            if line.strip() == "```":
-                if not commands:
-                    raise Refusal(f"empty {fence} for {release}", f"add at least one argv command to the {fence} block")
-                result[release] = tuple(commands)
-                commands = None
-            elif line.strip():
-                try:
-                    argv = shlex.split(line, posix=True)
-                except ValueError as exc:
-                    raise Refusal(f"invalid {fence} command for {release}: {exc}", "fix the command's quoting so shlex.split can parse it") from None
-                if not argv or not argv[0].strip():
-                    raise Refusal(f"{fence} command for {release} has no executable", f"start each {fence} command with a non-empty executable")
-                commands.append(tuple(argv))
-        elif line.startswith("### "):
-            release = release_name(line[4:].strip())
-        elif line.strip() == f"```{fence}":
-            if release is None:
-                raise Refusal(f"{fence} has no release heading", road)
-            if release in result:
-                raise Refusal(f"duplicate {fence} for {release}", f"keep exactly one {fence} block per release in docs/roadmap.md section 8")
-            commands = []
-    if commands is not None:
-        raise Refusal(f"unclosed {fence} for {release}", f"close the {fence} block with a ``` line")
-    return result
-
-
-async def run_start(checkout, release) -> tuple[bool, list[str]]:
-    path = checkout.repo / ROADMAP
-    if not path.is_file():
-        raise Refusal(f"missing {ROADMAP}", "restore docs/roadmap.md")
-    commands = gates(path.read_text(), "start").get(release, ())
-    lines = []
-    for argv in commands:
-        command = shlex.join(argv)
-        try:
-            rc, _, _ = await checkout.exec_.run(list(argv), cwd=checkout.repo, env=child_env(checkout.env, checkout.config), timeout=checkout.config.drain.max_ticket_minutes * 60.0)
-        except TimeoutError, ExecutableNotFound:
-            rc = 1
-        if rc:
-            return False, [command]
-        lines.append(command)
-    return True, lines
-
-
-async def start_holds(checkout, rows, states):
-    held = {}
-    releases = dict.fromkeys(release_name(row.release) for row in rows if not row.struck and states.get(row.stem) not in SETTLED)
-    for release in releases:
-        passed, lines = await run_start(checkout, release)
-        if not passed:
-            held[release] = lines[-1]
-    return held
-
-
-async def run_gate(checkout, release) -> tuple[bool, list[str]]:
-    path = checkout.repo / ROADMAP
-    if not path.is_file():
-        raise Refusal(f"missing {ROADMAP}", "restore docs/roadmap.md")
-    blocks = gates(path.read_text())
-    if release not in blocks:
-        raise Refusal(f"no gate for {release}", "add a ```gate block under the release's heading in docs/roadmap.md section 8")
-    lines = []
-    failed = None
-    for argv in blocks[release]:
-        command = shlex.join(argv)
-        why = None
-        detail = ""
-        try:
-            rc, out, err = await checkout.exec_.run(list(argv), cwd=checkout.repo, env=child_env(checkout.env, checkout.config), timeout=checkout.config.drain.max_ticket_minutes * 60.0)
-            if rc:
-                why = f"exit {rc}"
-                tail = [line for line in err.splitlines() if line.strip()] or [line for line in out.splitlines() if line.strip()]
-                if tail:
-                    detail = f" -- {tail[-1]}"
-        except TimeoutError:
-            why = "timeout"
-        except ExecutableNotFound:
-            why = "not found"
-        if why is not None:
-            lines.append(f"gate {release}: failed ({why}): {command}{detail}")
-            failed = command
-            break
-        lines.append(f"gate {release}: ok: {command}")
-    passed = failed is None
-    lines.append(f"gate {release}: {'passed' if passed else 'failed'}")
-    checkout.journal.append(EventType.SIGNAL, {"signal": "roadmap_gate", "release": release, "passed": passed, "failed": failed})
-    return passed, lines
 
 
 def parallel_stems(events) -> set[str]:

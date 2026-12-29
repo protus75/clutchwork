@@ -4,8 +4,8 @@
 # purpose: Checks Git.main_write is a per-instance lock that serializes squash merges, roadmap row writes and the dirty-checkout overlap check
 # relates: [clutch/git.py, clutch/merge.py, clutch/roadmap.py, tests/unit/test_roadmap_table.py]
 # owner: engine
-# verified: 18f3cf87
-# hash: 590efc2dd08b63fb4b2d88a89a9a8bede5ed10ae26f24c7ffb06a894e16d3c59
+# verified: adec9e28
+# hash: 83ff4c216b6ed5103d99216568d20bc669f9adfc7f36262c8e30eebb27486fb3
 import asyncio
 from types import SimpleNamespace as NS
 
@@ -48,10 +48,6 @@ def test_waiting_callers(tmp_path, monkeypatch):
         async def commit(*args, **kwargs):
             events.append("commit")
 
-        async def gate(*args):
-            events.append("gate")
-            return False, ["blocked"]
-
         async def status(*args):
             events.append("status")
             return ""
@@ -64,7 +60,6 @@ def test_waiting_callers(tmp_path, monkeypatch):
         monkeypatch.setattr(git, "status_porcelain", status)
         monkeypatch.setattr(git, "diff_names", diff)
         monkeypatch.setattr(roadmap, "current_release", lambda repo: "1.0.0")
-        monkeypatch.setattr(roadmap, "run_gate", gate)
 
         calls = [
             lambda: git.merge_squash(tmp_path, "branch", "message"),

@@ -4,8 +4,8 @@
 # purpose: Checks every prompt spec's Role explains quoted data delimiters, pins non-implement spec versions, and renders delimiter payloads quoted
 # relates: [clutch/specs/__init__.py]
 # owner: clutch/specs/__init__.py
-# verified: 800fa1a3
-# hash: 64496c55d94cecf2995edff930d0ab3fd2f7430a2b8ed76319439bb60b167fc6
+# verified: 6e56404d
+# hash: f9a871396eb18b90ee62536a57ce9ae53ba2fe76357b30f5a44c64329d01b4a2
 from pathlib import Path
 
 import pytest
@@ -16,7 +16,6 @@ from clutch.specs import DATA_DELIM, data_close, data_open, lint_spec, load_spec
 @pytest.mark.parametrize(
     ("name", "version"),
     [
-        ("acceptance", "1.0"),
         ("author", "1.11"),
         ("diagnose", "1.11"),
         ("implement", None),

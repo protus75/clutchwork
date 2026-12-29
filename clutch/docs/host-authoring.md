@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to writing ticket content: the authoring workflow, what each section holds, how to keep tickets apart, unit vs integration test I/O rules, path matching, and how graphics and bug tickets prove their results
 relates: [clutch/docs/host-running.md]
 owner: clutch/docs/host-running.md
-verified: 26524726
-hash: ce0d651c13ed49e645cf32bbac0fc9294a9155a3654f96b21c44c5e826c7d1a7
+verified: 6e56404d
+hash: 75ddfd5eb30cf40e02dec012f9f9dbcccca7d12070e305b24b1ccbc39ed9a09a
 -->
 # Host ticket authoring
 
@@ -153,9 +153,9 @@ A file that many tickets fence makes their changes collide. Keep new work out of
 - A documentation update edits only the section the change makes false.
 - A ticket editing the roadmap or a plan document verifies the edit in review; never add a
   standing test or criterion pinning current text, including rows, exact commands, or phrases.
-  The driver and `roadmap accept` rewrite roadmap rows and the owner revises plans, so such
+  The driver rewrites roadmap rows and the owner revises plans, so such
   tests break main during normal work. The one allowed standing roadmap check is that the
-  roadmap parses and its gate commands are valid. Write a criterion checking structure, such
+  roadmap parses. Write a criterion checking structure, such
   as parsing, or a one-time review check instead.
 
 ## Unit and integration tests
