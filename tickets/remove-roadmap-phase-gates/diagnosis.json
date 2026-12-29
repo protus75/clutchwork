@@ -1,18 +1,16 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "c76d534e16bf86a95e9ad154b10867960f97a8f2",
+  "produced_at_sha": "2c8873f4334e4da8c4487f275fbdb2065642b977",
   "stem": "remove-roadmap-phase-gates",
-  "attempt": 1,
-  "terminal": "premise_failed",
-  "stage": "implement",
-  "verdict": "reject",
+  "attempt": 2,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "retry",
   "lessons": [
-    "Ticket fence is missing a file it forces: tests/unit/test_git_main_write.py:67 test_waiting_callers monkeypatches roadmap.run_gate, so it raises AttributeError once run_gate is deleted. Add this file to ## Scope fence and ## Context.",
-    "In tests/unit/test_git_main_write.py, delete the async gate stub (lines 51-53) and the monkeypatch.setattr(roadmap, \"run_gate\", gate) line. Keep the current_release patch and every lock and events assertion in test_waiting_callers unchanged.",
-    "Add ./dev.py test tests/unit/test_git_main_write.py to ## Verification and an acceptance criterion, so this lock test is checked once run_gate is gone.",
-    "The branch already holds the full 22-file gate-removal diff, and the run record says both Verification commands pass on it. The next attempt only edits test_git_main_write.py; don't redo the removal.",
-    "Before filing the amended ticket, grep tests/ and clutch/ for run_gate, start_holds, run_start, roadmap.gates and clutch.acceptance. Fence any other caller or test that names them so no fence gap is left."
+    "In docs/roadmap.md, end the rewritten rows 102 (around line 299, ending `...until release prerequisites passed.`), 106 (around line 303, ending `...and filed gaps.`) and 91 (around line 332, ending `...the former release checks.`) with ` |` like every other table row.",
+    "clutch/roadmap.py::_cells strips the last character of each row line (`line.rstrip()[1:-1]`). After editing docs/roadmap.md, check that every rewritten table row ends with ` |` so roadmap.parse keeps the whole Content cell.",
+    "Keep the rest of the attempt-2 diff as it is: Review found no other problems, and both Verification commands passed (45 unit, 12 integration). Fix only the three row endings, then rerun the two `./dev.py test` commands in ## Verification."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
