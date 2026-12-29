@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to writing ticket content: the authoring workflow, what each section holds, how to keep tickets apart, unit vs integration test I/O rules, path matching, and how graphics and bug tickets prove their results
 relates: [clutch/docs/host-running.md]
 owner: clutch/docs/host-running.md
-verified: 47790f89
-hash: 5fdaf29ca3f12a5d8e5f2111b139d334c20976d684a573944e245d6dc2fcecf4
+verified: 26524726
+hash: ce0d651c13ed49e645cf32bbac0fc9294a9155a3654f96b21c44c5e826c7d1a7
 -->
 # Host ticket authoring
 
@@ -35,7 +35,7 @@ what content its tickets carry, never the format. See the [host run guide](host-
    Run `clutch ticket review <stem>`, repair every finding,
    and repeat until it prints `approve`. Reviews with unmerged dependencies are provisional and not
    journaled; repair their findings, and the drain reviews again after the dependencies merge.
-4. Intake commits a new ticket authored `state: draft` (as `clutch ticket new` writes it) and its evidence together, leaving it draft. Once review prints `approve` and any audit is done, its author runs `clutch ticket confirm <stem>` or names that command for the owner; only then can a running `engine serve` or `clutch engine drain` pick it up.
+4. Intake commits a new ticket authored `state: draft` (as `clutch ticket new` writes it) and its evidence together, leaving it draft. For roadmap rows and their splits, run `clutch ticket confirm --yes <stem>` immediately when review prints `approve`. For other human drafts the author runs `clutch ticket confirm <stem>` after approval and any audit or names it for the owner. Assess Suggestion Box drafts through `clutch prompt drafts` after `clutch box triage` before confirmation.
 
 ## What each section is for
 

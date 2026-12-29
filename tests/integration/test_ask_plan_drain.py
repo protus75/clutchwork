@@ -4,8 +4,8 @@
 # purpose: Checks that the plan-ticket-drain, author, review, drain-loop and running prompts include their required phrases, leave out session facts and name only real clutch verbs, and that the docs list the prompt kinds
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/config.py, tests/integration/test_config.py]
 # owner: engine
-# verified: d718479c
-# hash: 092dd95a147fd8bffcd448558d97591e43f3f2d68273a34a7886895e72cf6a85
+# verified: 26524726
+# hash: 954e4774db444c2e1d4d0a06a13373a7a20d225978cc1bec9625abc63645af83
 import argparse
 import re
 from pathlib import Path
@@ -53,7 +53,7 @@ def test_plan_ticket_drain_prompt_content(prompts):
         "Proposed",
         "different model family",
         "counted in runs",
-        "Never push",
+        "phase-release ticket",
         "while a ticket runs",
         "in parallel",
         "before the first drain",
@@ -67,11 +67,8 @@ def test_plan_ticket_drain_prompt_content(prompts):
         "never hold",
         "clutch roadmap status",
         "clutch engine stop",
-        "P1 row",
-        "never a Suggestion Box message",
-        "clutch roadmap gate",
-        "clutch release ship",
-        "run once",
+        "one phase-release ticket per project",
+        "clutch release bump",
         "next: none",
         "Still open:",
     ):

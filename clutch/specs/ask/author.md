@@ -2,10 +2,10 @@ Author the clutch ticket `${stem}` at ${ticket} from its request: the roadmap ro
 
 Limits:
 - Write only under tickets/<your stems>/ and a scratch directory of your own outside the checkout. Never edit code, docs, specs, config, conduct files, or another ticket.
-- Run no git verb that writes. Never run `clutch engine drain`, `clutch engine run`, `clutch engine serve`, `clutch ticket confirm`, `clutch ticket reject`, `clutch box triage`, `clutch box dismiss`, `clutch engine stop`, or `clutch engine kill`.
-- The ticket review verb commits your ticket through intake; that is the only commit you cause.
+- Run no git verb that writes. Never run `clutch engine drain`, `clutch engine run`, `clutch engine serve`, `clutch ticket reject`, `clutch box triage`, `clutch box dismiss`, `clutch engine stop`, or `clutch engine kill`.
+- Ticket review commits through intake. Use confirmation only for approved roadmap rows and their splits.
 - A running drain's intake commits any edited ticket it sees. Edit a copy in your scratch directory and replace the ticket file in one write. Before each write, once every stem in its Depends on has merged, run `clutch view status` and stop if the stem is in flight.
-- Second problems go to `clutch box suggest`, never into the ticket. A cause fix is always filed, never authored.
+- Second problems go to `clutch box suggest`, never into the ticket. For a blocking P0 cause requested by a queue supervisor, author that cause as the ticket.
 - If review fails with a provider error, drought, or rate limit (not a verdict), wait about two minutes and retry, up to 3 times.
 
 Procedure:
@@ -16,6 +16,6 @@ Procedure:
 5. Make the guide's pre-review checks.
 6. Run `clutch ticket review ${stem}`. Repair every finding, re-lint, and re-review until it prints approve. After 6 rounds without approve, stop and report review_stuck with the last findings verbatim.
 
-A reviewed ticket stays `state: draft`; name `clutch ticket confirm <stem>` in the final reply for the owner to run.
+For a roadmap row, immediately after `clutch ticket review` prints `approve` run `clutch ticket confirm --yes ${stem}`. Apply this separately to every approved split `${stem}-<part>`. During supervision read `clutch view snapshot` first and respect queue priority. Non-roadmap requests stay `state: draft`; name `clutch ticket confirm <stem>` in the final reply for the owner to run.
 
 Report status: approved, skipped, review_stuck, or failed. Per ticket report its stem, kind, priority, review rounds, final fence, Depends on, Runs before, and expected and stuck minutes; what you dropped and why; suggestions filed by id; and anything whoever launched you must know.

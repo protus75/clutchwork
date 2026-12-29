@@ -4,8 +4,8 @@
 # purpose: Unit tests for prompt spec lint, loading, rendering, data-block quoting and render bounds, plus the rule text and version pins of the shipped resolve, implement, requisition_review, diagnose and review specs
 # relates: [clutch/specs/__init__.py]
 # owner: clutch/specs/__init__.py
-# verified: 800fa1a3
-# hash: 60d2abc0b3a66bc507fccd2b1d96b18a560455504ace35a60a0fa1d40d9fda4f
+# verified: 26524726
+# hash: 9c2a591f693f3e3668c251ef8c56745b3c7e0ca338560f94c2c1b62effaf42f2
 from pathlib import Path
 
 import pytest
@@ -145,7 +145,9 @@ def test_implement_spec_consumer_read():
     assert lint_spec(text) == []
     assert len(text.splitlines()) <= SPEC_MAX_LINES
     spec = load_spec(text)
-    assert spec.meta.version == "2.29"
+    assert spec.meta.version == "2.30"
+    # An unconditional ban blocks release tickets. A goal alone must not authorize a push.
+    assert "Do not push, tag or deploy unless the ticket's `## Goal / Why` and `## Acceptance criteria` explicitly require a release or deployment" in spec.body
     assert spec.meta.model_dump(exclude={"version"}) == {
         "llm_surface": "implement",
         "tier": "medium",

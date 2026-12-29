@@ -4,8 +4,8 @@
 # purpose: Checks that the plan-ticket-drain and plan-ticket-serve prompts rendered by clutch/ask.py include the same session-handoff, events-monitor, and once-per-release roadmap-gate rules.
 # relates: [clutch/ask.py]
 # owner: clutch/ask.py
-# verified: c3fcaf81
-# hash: 4d1eb85681d81f3040e7bdb0855e0ff629e8ca106b6245fb9fea5e9411dbcef5
+# verified: 26524726
+# hash: be3fd79d12234d425a5f87c2c22def1550f1dfce0a3780ee612ce865a5f15a2f
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -47,14 +47,14 @@ def test_session_handoff(kind):
     ):
         assert phrase in monitor, phrase
 
-    gate = text[closing:].splitlines()[1]
+    closure = text[closing:].splitlines()[1]
     for phrase in (
         "with nothing running or confirmed unrun",
-        "`clutch roadmap gate <release>` through one Sonnet subagent once per release",
-        "returns only pass or fail, the first failing command and its output tail",
-        "Never rerun a gate with an existing result unless a merge landed since that result",
+        "all rows of the current phase merged",
+        "one phase-release ticket per project",
+        "avoid repeating a release",
     ):
-        assert phrase in gate, phrase
+        assert phrase in closure, phrase
 
 
 def test_shared_session_rules_match():
@@ -63,8 +63,8 @@ def test_shared_session_rules_match():
 
     def rules(text, kind):
         log = next(line for line in text.splitlines() if line.startswith("- Keep a log the next tick reads"))
-        gate = next(line for line in text.splitlines() if line.startswith("- Once the queue has drained"))
+        closure = next(line for line in text.splitlines() if line.startswith("- Once the queue has drained"))
         monitor = text.split("Arm `clutch view events`", 1)[1].split(" Start new authoring", 1)[0]
-        return log.replace(kind, "plan-ticket-MODE"), gate, monitor
+        return log.replace(kind, "plan-ticket-MODE"), closure, monitor
 
     assert rules(drain, "plan-ticket-drain") == rules(serve, "plan-ticket-serve")

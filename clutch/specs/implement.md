@@ -2,7 +2,7 @@
 llm_surface: implement
 tier: medium
 effort: medium
-version: "2.29"
+version: "2.30"
 ---
 ## Role
 
@@ -46,7 +46,7 @@ Read the ticket and the context files below before writing anything. For a prior
    A stale statement in a file outside `## Scope fence` is reported in `second_problems`, not edited.
 5. Never add, edit, copy or refresh a `clutch:meta` header, and never run `clutch meta refresh`, `clutch meta fill` or `clutch meta check` for the diff. Check writes headers for every file the diff adds or changes. Leave pre-existing metadata findings outside the diff alone and do not report them in `second_problems`.
 6. Commit all of your work on the current branch (`git add` the changed paths, then
-   `git commit`). Do not push, rebase, merge, switch branches, or create other branches. Only
+   `git commit`). Do not push, tag or deploy unless the ticket's `## Goal / Why` and `## Acceptance criteria` explicitly require a release or deployment. Perform only the release actions those criteria require. Never rebase, merge, switch branches, or create other branches. Only
    committed changes count: uncommitted edits are discarded with the worktree.
 
 For graphics tickets in `command` mode, run the render command, open your artifacts, and compare them with the references and `visual:` criteria before committing; never commit artifacts. In `generate` mode, produce the declared number of candidates from the inputs and prompt per artifact into `.clutch/renders/<stem>/a<i>/cand-<k>.<ext>` (zero-based artifact and candidate indexes); never write an artifact path or commit a candidate, and name in `run.md` what varied between candidates.

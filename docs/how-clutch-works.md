@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 448f6e4f
-hash: a8ee2e2b7cb65ae24827921d2c12d93e0d9b631eed4bfae3a1026647088aa3a1
+verified: 26524726
+hash: 55254dbed24d6de51b749e2b8eb0714240b6baffe951ca0341afe103ee87247c
 -->
 # How ClutchWork works
 
@@ -640,9 +640,11 @@ kill stops the engine at the next safe point. Stop admits no new ticket, lets wo
 
 ### 7.5 Roadmap operation
 
-The plan-ticket agent authors rows using `clutch roadmap author` and runs `clutch roadmap gate` after the queue drains. Once the release rows merge and the gate passes, it reports readiness to the owner. The owner runs `clutch release ship`, which gates the current release, bumps and tags it, publishes when configured, and runs packages. Serve and drain do not run these steps.
+The plan-ticket agent uses `clutch roadmap author` and confirms approved roadmap rows and their splits immediately. During drain or serve the supervisor runs `clutch prompt diagnose` for blocked tickets and executes the Recommendation without waiting. It repairs diagnosed premises, reviews edits before retrying spent caps, repoints dependencies and confirms blocking P0 cause tickets. It uses `clutch ticket confirm --yes` or `clutch ticket reject --yes` and files non-blocking causes with `clutch box suggest`.
 
-The supervising agent loop is printed by `clutch prompt drain-loop`. It releases Reject-queue stems and drafts by executing `clutch prompt diagnose` or `clutch prompt drafts` Recommendations with `clutch ticket confirm --yes` or `clutch ticket reject --yes`. It files cause fixes with `clutch box suggest` and never authors a ticket itself. It prefers `clutch_*` MCP tools when present, with CLI fallback. It runs Suggestion Box triage once at the end of a phase right before the release gate unless the owner explicitly asks otherwise, and dismisses messages between drains by executing a `clutch prompt box` Recommendation; triage's verdict is final. Running the prompt is the owner's delegation of those verdicts. They are journaled with `actor: operator`, so `roadmap merged --unattended` does not count those stems.
+The loop printed by `clutch prompt drain-loop` prefers `clutch_*` MCP tools when present, with CLI fallback. Once all phase rows merge and nothing runs or awaits dispatch, it triages pending non-`roadmap_row` messages once at the end of a phase before the release ticket. It follows `clutch prompt box`, dismisses between drains and assesses drafts through `clutch prompt drafts` before confirmation. Triage's verdict is final. Operator verdicts carry `actor: operator` and those stems do not count toward `roadmap merged --unattended`.
+
+The supervisor authors one release ticket per project, lints and reviews it to approval, confirms it and runs it through the queue. Its goal and acceptance criteria require the project's version bump, tag, remote push and deployment.
 
 ## 8. AI providers and prompts
 

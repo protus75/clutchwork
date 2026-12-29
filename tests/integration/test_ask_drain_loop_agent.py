@@ -4,8 +4,8 @@
 # purpose: Checks the drain-loop prompt delegates Recommendation-driven verdicts, keeps hard limits (no push, no --extension) and limits Suggestion Box triage per tick
 # relates: [clutch/ask.py, clutch/config.py, tests/integration/test_config.py]
 # owner: engine
-# verified: cd9fb2dc
-# hash: 43d89660289cf45a60385fc3aa312800b3391529642041f1f6cf881fff026d3b
+# verified: 26524726
+# hash: 2f8f293d8b03996a0308b89cb3f54aa13413df2c4eac739ac25744c9a6f19ca8
 import pytest
 
 from clutch import ask
@@ -50,7 +50,7 @@ def test_prompt_keeps_hard_limits(tmp_path):
     for phrase in (
         "Confirm or reject only by executing a Recommendation",
         "never pass `--extension`",
-        "Never push",
+        "phase-release ticket",
         "ticket_changed",
         "docs/roadmap.md",
         "Still open:",
@@ -72,8 +72,7 @@ def test_prompt_bounds_box_triage(tmp_path):
         "clutch box triage",
         "clutch box dismiss",
         "only between drains",
-        "once at the end of a phase right before the release gate",
-        "unless the owner explicitly asks otherwise",
+        "once at the end of a phase before the release ticket",
         "not on every tick",
         "never re-file",
     ):

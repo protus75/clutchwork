@@ -4,8 +4,8 @@
 # purpose: Checks the plan-ticket-serve prompt uses serve instead of drain, shares drain's limits, and is listed in the run guide and how-clutch-works
 # relates: [clutch/ask.py, clutch/config.py, tests/integration/test_config.py]
 # owner: engine
-# verified: cd9fb2dc
-# hash: ba40444e02f6d56fb63ed1ce434a14adfd800bfc2623fe74bf65bc20168c8f3b
+# verified: 26524726
+# hash: 4d97b64c54a2665955319f8ab94948a7dfe1ca9fedaeb246076f33cc3623b041
 from pathlib import Path
 
 import pytest
@@ -22,7 +22,7 @@ def test_serve_prompt_and_docs(tmp_path):
     config = load_config(None, cwd=tmp_path)
     serve = ask.render("plan-ticket-serve", "", config, tmp_path)
     drain = ask.render("plan-ticket-drain", "", config, tmp_path)
-    for phrase in ("Never push; publishing happens only through `clutch release publish`", "at most 3 roadmap tickets confirmed and unrun", "read the host's agent conduct files"):
+    for phrase in ("Ordinary tickets stay commit-only", "at most 3 roadmap tickets confirmed and unrun", "read the host's agent conduct files"):
         assert phrase in serve and phrase in drain
     for phrase in (
         "clutch engine serve",
