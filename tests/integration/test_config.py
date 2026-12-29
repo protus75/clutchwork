@@ -4,8 +4,8 @@
 # purpose: Integration tests for loading config.yaml: shipped defaults, refusal of missing, unknown, null or wrongly typed keys, schema version checks, closed vocabularies, notify argv validation, retro and coverage_map settings, and config migrate from version 0 to 1
 # relates: [clutch/config.py, clutch/runner.py, clutch/seams.py]
 # owner: engine
-# verified: 38957300
-# hash: b13ff367ecf7d1d7af7caf266a4a210d75a7cb913b6c1f81cd90bd50aa32d245
+# verified: a6bd6060
+# hash: 115cb1dabb98338a3ce876a49d5418122f5a1f0f6ed3cddee5f3b301e81222ee
 import textwrap
 from pathlib import Path
 
@@ -70,12 +70,12 @@ def test_valid_config_loads_from_cwd_with_shipped_defaults(tmp_path):
         "spikes": {"enabled": True, "count": 5, "kinds": ["override", "rework", "gate-failure", "integration-red", "reject", "premise-failed", "infra-error", "flake", "escape"]},
     }
     assert cfg.box_policy == {
-        "failure_report": "confirmed",
-        "retro_finding": "confirmed",
+        "failure_report": "draft",
+        "retro_finding": "draft",
         "override_report": "draft",
         "suggestion": "draft",
-        "bug_report_self_diagnosed": "confirmed",
-        "bug_report_player_repro": "confirmed",
+        "bug_report_self_diagnosed": "draft",
+        "bug_report_player_repro": "draft",
         "bug_report_player_no_repro": "draft",
         "roadmap_row": "confirmed",
     }
@@ -107,7 +107,7 @@ def test_explicit_values_override_defaults_and_partial_blocks_keep_the_rest(tmp_
         """\
         worktree_root: /tmp/wt
         caps: {retry: 2}
-        box_policy: {failure_report: draft}
+        box_policy: {failure_report: confirmed}
         notify: [notify-send, clutch]
         report_inbox: inbox
         context_files: [docs/arch.md]
@@ -117,7 +117,7 @@ def test_explicit_values_override_defaults_and_partial_blocks_keep_the_rest(tmp_
     cfg = load_config(write(tmp_path, text), cwd=tmp_path)
     assert cfg.worktree_root == Path("/tmp/wt")
     assert cfg.caps.retry == 2 and cfg.caps.diagnosis == 3
-    assert cfg.box_policy["failure_report"] == "draft"
+    assert cfg.box_policy["failure_report"] == "confirmed"
     assert cfg.box_policy["suggestion"] == "draft"
     assert cfg.notify == ["notify-send", "clutch"]
     assert cfg.report_inbox == tmp_path / "inbox"

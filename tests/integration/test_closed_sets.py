@@ -11,8 +11,8 @@ plan change first (the owning section names the set), then a deliberate edit her
 # purpose: Pins every closed vocabulary, enumerated set and shipped engine constant by exact value, and checks the seams refuse values outside those sets
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/author.py, clutch/baseline.py, clutch/box.py, clutch/caps.py, clutch/checkpoint.py, clutch/config.py]
 # owner: engine
-# verified: 6e56404d
-# hash: 202d8a12db86145a6db4228daa2704ce3f0e989286c5350a06c8c4fe85e6ddb8
+# verified: a6bd6060
+# hash: 8ee8dbd744e6fd5aed077615965e68d37cd0a4f931f05859e9c3eb459b72c817
 
 import typing
 from typing import get_args
@@ -113,11 +113,11 @@ def test_checkpoint_closed_sets_and_constants():
 def test_config_closed_sets_and_constants():
     assert dict(config.BOX_POLICY_DEFAULTS) == {
         "bug_report_player_no_repro": "draft",
-        "bug_report_player_repro": "confirmed",
-        "bug_report_self_diagnosed": "confirmed",
-        "failure_report": "confirmed",
+        "bug_report_player_repro": "draft",
+        "bug_report_self_diagnosed": "draft",
+        "failure_report": "draft",
         "override_report": "draft",
-        "retro_finding": "confirmed",
+        "retro_finding": "draft",
         "suggestion": "draft",
         "roadmap_row": "confirmed",
     }

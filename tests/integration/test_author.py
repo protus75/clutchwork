@@ -5,8 +5,8 @@
 # purpose: Integration tests for the Author stage that triage drives: prompt contents, review and reprompt loops, custody of bug-report evidence, start state chosen from the review baseline, decline records and crash recovery
 # relates: [clutch/__main__.py, clutch/author.py, clutch/box.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/policy.py]
 # owner: clutch/author.py
-# verified: ff6ac88d
-# hash: 1ffad880439eda0b114818a0b5a2effd53b6c391fa778c507e0bfb4e9e089710
+# verified: a6bd6060
+# hash: 6dc47193f6849c8cd09cbc9c8a47c239eca6d156a852fa436856a4e4b5ed4c39
 
 import asyncio
 import json
@@ -306,18 +306,19 @@ def test_triage_authors_ticket_and_journals_intake(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("baseline", ["ABSENT", "NO_GO", "GO", "REVOKED"])
 @pytest.mark.parametrize(
-    ("message_class", "extra", "expected"),
+    ("message_class", "extra", "override", "expected"),
     [
-        ("failure_report", {}, "confirmed"),
-        ("retro_finding", {"retro_report_key": "retro/1", "fixed_failure": "broken behavior", "overcorrection_risk": "useful inputs", "proposed_spec_paths": ["specs/review.md"]}, "confirmed"),
-        ("override_report", {}, "draft"),
-        ("suggestion", {}, "draft"),
-        ("bug_report", {"bug_origin": "self_diagnosed", "has_repro": True}, "confirmed"),
-        ("bug_report", {"bug_origin": "player", "has_repro": True}, "confirmed"),
-        ("bug_report", {"bug_origin": "player", "has_repro": False}, "draft"),
+        ("failure_report", {}, "", "draft"),
+        ("failure_report", {}, "box_policy: {failure_report: confirmed}", "confirmed"),
+        ("retro_finding", {"retro_report_key": "retro/1", "fixed_failure": "broken behavior", "overcorrection_risk": "useful inputs", "proposed_spec_paths": ["specs/review.md"]}, "", "draft"),
+        ("override_report", {}, "", "draft"),
+        ("suggestion", {}, "", "draft"),
+        ("bug_report", {"bug_origin": "self_diagnosed", "has_repro": True}, "", "draft"),
+        ("bug_report", {"bug_origin": "player", "has_repro": True}, "", "draft"),
+        ("bug_report", {"bug_origin": "player", "has_repro": False}, "", "draft"),
     ],
 )
-def test_author_uses_baseline_resolution(tmp_path, monkeypatch, baseline, message_class, extra, expected):
+def test_author_uses_baseline_resolution(tmp_path, monkeypatch, baseline, message_class, extra, override, expected):
     from clutch import author as module
     from clutch.config import load_config
     from clutch.policy import baseline_identity
@@ -328,6 +329,8 @@ def test_author_uses_baseline_resolution(tmp_path, monkeypatch, baseline, messag
         _track_specs(root, extra["proposed_spec_paths"])
     path = root / "config.yaml"
     path.write_text(path.read_text().replace("engine_plane_safety_inventory: []", "engine_plane_safety_inventory: [config.yaml]"))
+    if override:
+        path.write_text(path.read_text() + f"\n{override}\n")
     cfg = load_config(None, cwd=root)
     journal = Journal(cfg.state_dir, Clock())
     if baseline != "ABSENT":
@@ -474,6 +477,7 @@ def test_reopened_retro_ticket_starts_draft(tmp_path, monkeypatch):
     _track_specs(root, PROPOSAL["proposed_spec_paths"])
     path = root / "config.yaml"
     path.write_text(path.read_text().replace("engine_plane_safety_inventory: []", "engine_plane_safety_inventory: [config.yaml]"))
+    path.write_text(path.read_text() + "\nbox_policy: {retro_finding: confirmed}\n")
     cfg = load_config(None, cwd=root)
     journal = Journal(cfg.state_dir, Clock())
     journal.append(EventType.SIGNAL, {"signal": "review_baseline", "verdict": "GO", "identity": baseline_identity(cfg)})

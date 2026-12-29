@@ -4,8 +4,8 @@
 # purpose: Tests the Suggestion Box: the signature recipe, enqueue dedup and validation, durability, the decision registry format, reopening a tombstone after re-reports and its crash replay, and sequence claims
 # relates: [clutch/box.py, clutch/daemon.py, clutch/git.py, clutch/inbox.py, clutch/journal.py, clutch/llm.py, clutch/seams.py, tests/integration/test_drain.py]
 # owner: clutch/box.py
-# verified: ff6ac88d
-# hash: 841e1694dfed46916a2314556a6e2b81d2afc209ab68c3133007533ee39ff632
+# verified: a6bd6060
+# hash: f83fb81b0b57db99800cdd725fe7b4b547d63c70af0c57e7e290ea96dd69694f
 import asyncio
 import hashlib
 import json
@@ -336,6 +336,7 @@ def test_late_rereport_replay_preserves_later_arrival_count(tmp_path, monkeypatc
 
 
 def test_tombstone_visibility_uses_message_class(tmp_path, monkeypatch):
+    from clutch.config import BOX_POLICY_DEFAULTS
     from tests.misc_helpers import PROPOSAL
 
     box = Box(tmp_path / "box", LocalFileSystem())
@@ -360,7 +361,15 @@ def test_tombstone_visibility_uses_message_class(tmp_path, monkeypatch):
         pytest.fail("visibility wrote to the queue")
 
     monkeypatch.setattr(box.fs, "write", forbidden)
-    assert [m.id for m in box.confirmed_tombstones()] == expected
+    assert box.confirmed_tombstones() == []
+    policy = {
+        **BOX_POLICY_DEFAULTS,
+        "failure_report": "confirmed",
+        "retro_finding": "confirmed",
+        "bug_report_self_diagnosed": "confirmed",
+        "bug_report_player_repro": "confirmed",
+    }
+    assert [m.id for m in box.confirmed_tombstones(policy)] == expected
     assert all("priority" not in m.model_dump() for m in box.messages())
     assert {p: p.read_bytes() for p in box.root.glob("*.json")} == before
 

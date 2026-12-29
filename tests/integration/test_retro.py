@@ -5,8 +5,8 @@
 # purpose: Integration tests for the retro window projection, trigger thresholds, production evidence, receipt commits and replay, failure suppression, tombstone digests, and test timing and coverage aggregation.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/daemon.py, clutch/driver.py, clutch/effects.py, clutch/gates.py, clutch/journal.py]
 # owner: clutch/retro.py
-# verified: ff6ac88d
-# hash: 18dcdc71609781c253fd8994d547fa3d9380753914760fbb1fedf709f79d6d31
+# verified: a6bd6060
+# hash: dedee465944bfb49270ad1066c184131d632aa523da904c0e03c4e15bf3273d3
 
 import asyncio
 import json
@@ -353,6 +353,7 @@ def test_retro_itemizes_confirmed_class_tombstones(tmp_path, monkeypatch):
     from clutch.daemon import storm_producer
 
     c, writer, hook, llm = rig(tmp_path, ['{"proposals": []}'])
+    c.config.box_policy["failure_report"] = "confirmed"
     box = storm_producer(root=c.config.state_dir / "box", fs=c.fs, journal=c.journal, clock=c.clock)
     id, _ = box.enqueue(message_class="failure_report", origin="test", summary="confirmed-class failure", occurrence_id="original")
     record = DecisionRecord(id=f"tombstone-{id}", kind="tombstone", link="known", reopen_after_days=7)

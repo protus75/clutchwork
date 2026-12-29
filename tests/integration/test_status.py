@@ -5,8 +5,8 @@
 # purpose: Tests that `view status` renders its sections, tombstones, Suggestion Box, scorecard, provenance and verdict decisions from journal and box reads that write nothing.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/daemon.py, clutch/effects.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py]
 # owner: clutch/status.py
-# verified: b7a3f626
-# hash: 5c0e3733d36e462f221209b9bedd866102f3e88479de1f21457c1fdff6554f37
+# verified: a6bd6060
+# hash: bf661a6fd61d30aeaeeaa89f20c89adfab65f8269ad79b80b65fb794e4e5cc77
 
 import asyncio
 import re
@@ -18,6 +18,7 @@ from clutch import __main__ as cli
 from clutch import runner
 from clutch.__main__ import _status, main
 from clutch.box import Box, Resolution
+from clutch.config import load_config
 from clutch.daemon import storm_producer
 from clutch.git import Git
 from clutch.journal import EventType, Journal
@@ -58,6 +59,10 @@ def test_status_surfaces_confirmed_class_tombstones(tmp_path, monkeypatch, capsy
         id, _ = box.enqueue(message_class=cls, origin=cls, summary="observed concern", occurrence_id=cls, **evidence)
         box.resolve(id, Resolution(kind="tombstone", link=f"tombstone-{id}"))
         ids.append(id)
+    assert project(journal.read(), box=box).tombstones == ()
+    with (root / "config.yaml").open("a") as config:
+        config.write("\nbox_policy: {failure_report: confirmed, retro_finding: confirmed}\n")
+    policy = load_config(None, cwd=root).box_policy
     before = {p: p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
     def forbidden(*args, **kwargs):
@@ -67,7 +72,7 @@ def test_status_surfaces_confirmed_class_tombstones(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(Journal, "append", forbidden)
     git = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))
     provenance = {"head": asyncio.run(git.rev_parse(root, "HEAD")), "spec_version": load_spec((runner.SPECS_DIR / "retro.md").read_text()).meta.version, "at": clock().isoformat()}
-    status = project(journal.read(), box=box, provenance=provenance)
+    status = project(journal.read(), box=box, policy=policy, provenance=provenance)
     assert status.tombstones == tuple((m.id, m.message_class, 0) for m in box.messages()[:2])
     output = render(status)
     assert all(id in output for id in ids)  # The box includes classes excluded from confirmed tombstones.
@@ -78,7 +83,7 @@ def test_status_surfaces_confirmed_class_tombstones(tmp_path, monkeypatch, capsy
     for n in range(3):
         box.record_rereport(ids[0], occurrence_id=f"fresh/{n}")
     before = journal.read()
-    current = project(before, box=Box(box.root, fs))
+    current = project(before, box=Box(box.root, fs), policy=policy)
     assert current.tombstones == ((ids[1], "retro_finding", 0),)
     assert current.reopens == ({"kind": "tombstone_auto_reopened", "box_id": ids[0], "signature": box.get(ids[0]).signature, "reports": 3},)
     assert ids[0] in render(current) and journal.read() == before

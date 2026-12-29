@@ -43,12 +43,12 @@ Count = Annotated[int, Field(ge=1)]
 
 # Policy table.
 BOX_POLICY_DEFAULTS: dict[str, StartState] = {
-    "failure_report": "confirmed",
-    "retro_finding": "confirmed",
+    "failure_report": "draft",
+    "retro_finding": "draft",
     "override_report": "draft",
     "suggestion": "draft",
-    "bug_report_self_diagnosed": "confirmed",
-    "bug_report_player_repro": "confirmed",
+    "bug_report_self_diagnosed": "draft",
+    "bug_report_player_repro": "draft",
     "bug_report_player_no_repro": "draft",
     "roadmap_row": "confirmed",
 }

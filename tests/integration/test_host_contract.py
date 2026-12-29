@@ -5,8 +5,8 @@
 # purpose: Executable host contract: checks that the YAML blocks and prose in host-contract.md match the config schema, migration, managed core, seam signatures, report fields and lockfile behavior
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/covgate.py, clutch/gates.py, clutch/hostfiles.py, clutch/llm.py, clutch/lockfile.py]
 # owner: engine
-# verified: 8cedb72b
-# hash: 8f4d9cb26e4b3de0801f9b0b37abb903d7acf0fe7a88ad09178d8f8b9df3976a
+# verified: a6bd6060
+# hash: 29b8a06235b1c30542dec7efefc16144ae02f41a05799cb955f3aae88e2c402c
 
 import asyncio
 import copy
@@ -150,10 +150,10 @@ def test_host_contract_schema_coverage(tmp_path):
         change(candidate)
         with pytest.raises(config.ConfigError):
             load(tmp_path, candidate)
-    cfg = load(tmp_path, {**raw, "worktree_root": "work", "report_inbox": "inbox", "context_files": ["docs/a.md"], "box_policy": {"failure_report": "draft"}})
+    cfg = load(tmp_path, {**raw, "worktree_root": "work", "report_inbox": "inbox", "context_files": ["docs/a.md"], "box_policy": {"failure_report": "confirmed"}})
     assert cfg.worktree_root == tmp_path / "work" and cfg.report_inbox == tmp_path / "inbox"
     assert cfg.context_files == [Path("docs/a.md")]
-    assert cfg.box_policy == {**config.BOX_POLICY_DEFAULTS, "failure_report": "draft"}
+    assert cfg.box_policy == {**config.BOX_POLICY_DEFAULTS, "failure_report": "confirmed"}
     assert cfg.providers[0].auth is None and cfg.providers[0].limits.quota_window_minutes == 60
     assert cfg.notify is None
     assert providers.resolve(cfg, "medium", "review").model == cfg.providers[0].models_by_tier.medium

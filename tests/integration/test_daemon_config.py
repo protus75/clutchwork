@@ -5,8 +5,8 @@
 # purpose: Tests that each admission captures an immutable, detached config snapshot, sees valid edits on the next dispatch, never binds an invalid reload, unwinds failures, and is not wired into the bootstrap CLI
 # relates: [clutch/__main__.py, clutch/config.py, clutch/daemon.py, clutch/journal.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: engine
-# verified: 38957300
-# hash: 05c4bb25b58ccf4c950712ef1122361dbd06217b45f05a29969eca9ca4e2d399
+# verified: a6bd6060
+# hash: 1fe2025e7864eba1765c703ff2471a014767b9fe77f7458c0278bdaab358e179
 
 import asyncio
 from collections.abc import Mapping
@@ -71,7 +71,7 @@ notify: [notify-send, clutch]
 context_files: [docs/first.md, docs/second.md]
 scheduler: {max_unmerged: 5}
 caps: {retry: 2}
-box_policy: {failure_report: draft}
+box_policy: {failure_report: confirmed}
 """,
     ],
 )

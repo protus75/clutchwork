@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: 448f6e4f
-hash: 8bc07489c3901170886d6d41329b380c17bb21e0abaebe94d882fe448e436c1a
+verified: a6bd6060
+hash: 9a2a0978d561c152be237175d21f2c1741a0ad00c4744880d7183d9b92d6d1bc
 -->
 # Host contract
 
@@ -181,7 +181,7 @@ Config:
     retro: {enabled: true, test_timing: true, coverage: true, merges: {enabled: true, every: 25}, settled: {enabled: true, every: 40}, spikes: {enabled: true, count: 5, kinds: [override, rework, gate-failure, integration-red, reject, premise-failed, infra-error, flake, escape]}}
     calibration: {every: 100}
     graphics: {judge_samples: 1}
-    box_policy: {failure_report: confirmed, retro_finding: confirmed, override_report: draft, suggestion: draft, bug_report_self_diagnosed: confirmed, bug_report_player_repro: confirmed, bug_report_player_no_repro: draft, roadmap_row: confirmed}
+    box_policy: {failure_report: draft, retro_finding: draft, override_report: draft, suggestion: draft, bug_report_self_diagnosed: draft, bug_report_player_repro: draft, bug_report_player_no_repro: draft, roadmap_row: confirmed}
     notify: unset
     report_inbox: unset
     prompts_dir: unset
