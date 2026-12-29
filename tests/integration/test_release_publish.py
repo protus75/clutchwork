@@ -5,10 +5,11 @@
 # purpose: Tests `release publish` through the CLI and real git: token passed only to the upload, the publish-disabled report, refusals, the release signal, and dev.py publish removal
 # relates: [clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/seams.py, dev.py, tests/integration/test_cli.py]
 # owner: clutch/__main__.py
-# verified: ae1a5a3b
-# hash: 0f057c34ff947b265bb905cbbfc6ae8fb3616aa6a5f6413b46e29b7b20693d66
+# verified: ea4fc926
+# hash: be9406944005fcdb4ea2585fcb4f64ea66625654a2e11c2595d056d04b8a8d04
 
 import asyncio
+import tarfile
 from unittest.mock import Mock
 
 import pytest
@@ -50,8 +51,10 @@ def published_repo(tmp_path, monkeypatch):
         if argv[1] == "build":
             dist = tmp_path / ".clutch/state/dist"
             dist.mkdir(parents=True, exist_ok=True)
-            for name in [".gitignore", "host-0.4.0-py3-none-any.whl", "host-0.4.0.tar.gz"]:
+            for name in [".gitignore", "host-0.4.0-py3-none-any.whl"]:
                 (dist / name).write_text("artifact")
+            with tarfile.open(dist / "host-0.4.0.tar.gz", "w:gz", format=tarfile.PAX_FORMAT) as archive:
+                archive.addfile(tarfile.TarInfo("host-0.4.0/PKG-INFO"))
         return 0, "", ""
 
     monkeypatch.setattr(SubprocessExec, "run", run)

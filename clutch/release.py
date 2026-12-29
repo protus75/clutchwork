@@ -1,6 +1,8 @@
 """Local version bumps and annotated release tags; publishing is separate."""
 
+import gzip
 import json
+import zlib
 from collections.abc import Mapping
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -115,6 +117,18 @@ async def publish(repo: Path, git: Git, exec_: ProcessExec, fs: FileSystem, env:
     artifacts = [dist / name for name in sorted(fs.entries(dist)) if name.endswith((".whl", ".tar.gz"))]
     if not artifacts:
         raise Refusal("uv build produced no artifacts", "fix the build, then retry clutch release publish")
+    for artifact in artifacts:
+        if not artifact.name.endswith(".tar.gz"):
+            continue
+        try:
+            header = gzip.decompress(fs.read_bytes(artifact))[:512]
+        except OSError, EOFError, zlib.error:
+            header = b""
+        if len(header) < 512 or header[257:265] != b"ustar\x0000":
+            raise Refusal(
+                f"{artifact.name} lacks a valid POSIX tar header",
+                "upgrade uv / uv_build (>=0.14.0) or configure the build backend for pax tar format, then retry clutch release publish",
+            )
     if not config.release.publish:
         return version, artifacts, False
     rc, _, err = await exec_.run(["uv", "publish", *map(str, artifacts)], cwd=repo, env={**child, "UV_PUBLISH_TOKEN": env[token_name]}, timeout=PUBLISH_TIMEOUT_S)

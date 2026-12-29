@@ -5,10 +5,12 @@
 # purpose: Publish keeps tagged builds and credentials isolated.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/providers.py, clutch/redact.py, clutch/release.py, clutch/runner.py]
 # owner: engine
-# verified: 403faee1
-# hash: 29f34246ff50807e9fd27b6504b7da8ae5e5e9f1f8edd179fc0d35dc5d7e58be
+# verified: ea4fc926
+# hash: 2e9a1bfdb646aadeb3a884962fcd2c60d4cc432d83b20a133c46dabdcb5d498d
 
 import asyncio
+import io
+import tarfile
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -40,11 +42,18 @@ class Exec:
         return self.results.pop(0)
 
 
+def sdist(format=tarfile.PAX_FORMAT):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz", format=format) as archive:
+        archive.addfile(tarfile.TarInfo("host-0.4.0/PKG-INFO"))
+    return buffer.getvalue()
+
+
 def setup(upload=False, results=None, entries=FILES):
     cfg = NS(state_dir=Path("/state"), release=NS(publish=upload, pypi_token="PYPI_TOKEN", pre_build=[]), providers=[NS(auth="CLAUDE_KEY")])
     process = Exec(results if results is not None else [(0, "", ""), (0, "0.4.0\n", ""), (0, SHA, ""), (0, SHA, ""), (0, "", "")] + ([(0, "", "")] if upload else []))
     git = Git(process, env=child_env(ENV, cfg), timeout=1, commit_lock=FakeLock())
-    return cfg, process, git, NS(entries=lambda path: entries)
+    return cfg, process, git, NS(entries=lambda path: entries, read_bytes=lambda path: sdist() if path.name.endswith(".tar.gz") else b"wheel")
 
 
 def invoke(cfg, process, git, fs, env=ENV):
