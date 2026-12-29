@@ -1,19 +1,18 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-Both verification commands passed sequentially with 42 unit tests and 12 integration tests passing. The integration harness skipped 86 tests, including the real Git ship and status scenarios. I removed roadmap.append_row because the deleted acceptance review was its only production caller.
+The sequential verification pass had 42 unit tests pass and 12 integration tests pass with 86 skipped, including the roadmap status and release ship integration tests. The branch already contained the implementation and all 22 fenced changes, so I made no new edits or commits.
 
 ## Dead ends
 
-The first unit run failed at collection because the gate deletion also removed the conditional publishing check. I restored it and verified both publishing modes.
+none
 
 ## Second problems filed
 
-- box-001199-c786c859: docs/roadmap-driver-plan.md still describes gate-dependent shipping.
-- box-001200-3e75784e: docs/antigravity-plan.md still lists the removed roadmap commands and assigns a model to gate runners.
+- box-001202-ba040fcd: docs/antigravity-plan.md lines 71, 101, 103 and 147 still prescribe removed roadmap commands and fenced release gates.
 
 ## Resolved engine/model
 
@@ -23,5 +22,5 @@ The first unit run failed at collection because the gate deletion also removed t
 
 ## Predicted vs actual
 
-Completed within the 15-minute estimate.
+Under 2 minutes against a 15-minute estimate.
 
