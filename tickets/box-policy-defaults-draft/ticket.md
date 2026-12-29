@@ -12,6 +12,8 @@ kind: chore
 - clutch/config.py::BOX_POLICY_DEFAULTS
 - clutch/policy.py::start_state
 - clutch/box.py::Box.confirmed_tombstones
+- clutch/status.py::project
+- clutch/__main__.py::_status
 - clutch/docs/host-contract.md#Complete field inventory
 - tests/integration/test_policy.py
 - tests/integration/test_closed_sets.py::test_config_closed_sets_and_constants
@@ -58,7 +60,7 @@ In:
     - In `test_author_uses_baseline_resolution`, update the default expected state for `failure_report`, `retro_finding`, `bug_report` (`self_diagnosed`, `has_repro: True`), and `bug_report` (`player`, `has_repro: True`) to `"draft"`, and include an explicit `box_policy: {failure_report: confirmed}` parametrized case expecting `"confirmed"` on `GO` and `"draft"` on `ABSENT`/`NO_GO`/`REVOKED` so baseline gating on `"confirmed"` policy rows remains covered.
     - In `test_reopened_retro_ticket_starts_draft`, write `box_policy: {retro_finding: confirmed}` into `root / "config.yaml"` before `load_config` so `cfg.box_policy["retro_finding"] == "confirmed"` still holds and proves `reopen` forces `"draft"`.
   - `tests/integration/test_box.py` (`test_tombstone_visibility_uses_message_class`): assert `box.confirmed_tombstones()` returns `[]` under the new default `BOX_POLICY_DEFAULTS`, and assert `box.confirmed_tombstones({**BOX_POLICY_DEFAULTS, "failure_report": "confirmed", "retro_finding": "confirmed", "bug_report_self_diagnosed": "confirmed", "bug_report_player_repro": "confirmed"})` returns `expected`.
-  - `tests/integration/test_status.py` (`test_status_surfaces_confirmed_class_tombstones`): assert `project(journal.read(), box=box, provenance=provenance).tombstones == ()` under default `BOX_POLICY_DEFAULTS`, then configure `box_policy: {failure_report: confirmed, retro_finding: confirmed}` in `root / "config.yaml"` and pass `policy=policy` to `project(...)` so both `project` and `main(["view", "status"], ...)` verify confirmed-policy tombstone rendering and reopen filtering.
+  - `tests/integration/test_status.py` (`test_status_surfaces_confirmed_class_tombstones`): first assert `project(journal.read(), box=box).tombstones == ()` under default `BOX_POLICY_DEFAULTS`; then append `box_policy: {failure_report: confirmed, retro_finding: confirmed}\n` to `root / "config.yaml"` (before capturing `before = {p: p.read_bytes() ...}` and monkeypatching `LocalFileSystem.write`), load `policy = load_config(None, cwd=root).box_policy`, pass `policy=policy` to the first `project(journal.read(), box=box, policy=policy, provenance=provenance)` call (asserting `status.tombstones == tuple((m.id, m.message_class, 0) for m in box.messages()[:2])` and matching `main(["view", "status"], cwd=root, ...)`), and pass `policy=policy` to the post-reopen `project(before, box=Box(box.root, fs), policy=policy)` call (asserting `current.tombstones == ((ids[1], "retro_finding", 0),)`).
   - `tests/integration/test_retro.py` (`test_retro_itemizes_confirmed_class_tombstones`): set `c.config.box_policy["failure_report"] = "confirmed"` after `rig(...)` so confirmed-policy tombstone itemization in `hook.tombstones()` and `tombstone_digest` continues to be exercised.
 
 Out:
