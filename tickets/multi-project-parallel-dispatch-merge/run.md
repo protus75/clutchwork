@@ -4,15 +4,15 @@ ok
 
 ## Surprises / judgment calls
 
-The Git wrapper also serialized real merges, so dispatch scopes its internal locks by project. Existing author callbacks retain local sibling names while lint receives qualified inventory. The one-character cycle examples violate STEM, so tests cover their rejection and verify actual cycles using valid stems. A mutation left stale Python bytecode, which was diagnosed by disassembly and rebuilt before the successful final verification pass.
+The shared Git wrapper serializes final squash writes across repositories. The integration test proves concurrent implementation, while unit tests prove independent merge queues. Coverage was 98% for unified_serve, 99% for pipeline and 91% for service.
 
 ## Dead ends
 
-Separate merge queues alone failed the real Git concurrency barrier because Git shared its write and commit locks across projects.
+Removed the previous attempt's per-dispatch Git reconstruction because it bypassed configured locks and introduced a dependency on private fields.
 
 ## Second problems filed
 
-none
+- box-001214-f16aa4db: The existing shared Git.main_write and CommitLock locks serialize final squash writes across projects, requiring coordination with the CommitLock retirement ticket.
 
 ## Resolved engine/model
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Within the 20-minute expected budget.
+Completed the retry within the 20-minute expected budget.
 
