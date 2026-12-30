@@ -1,0 +1,187 @@
+---
+state: draft
+source: human
+priority: P1
+kind: chore
+---
+
+## Depends on
+- retire-host-core-and-file-intake-commit-lock
+
+## Context
+- docs/workspace-mcp-plan.md#2.
+- docs/workspace-mcp-plan.md#3.6
+- docs/workspace-mcp-plan.md#4.
+- clutch/tickets.py::intake
+- clutch/tickets.py::intake_pending
+- clutch/tickets.py::lint_tickets
+- clutch/stages.py::lift_outbox
+- clutch/stages.py::lift_prior_diff
+- clutch/merge.py::lifted_report_paths
+- clutch/merge.py::write_squash
+- clutch/drain.py
+- clutch/serve.py
+- clutch/runner.py
+- clutch/daemon.py
+- clutch/observe.py
+- clutch/status.py
+- clutch/pipeline.py
+
+## Goal / Why
+Deliver part 3 of 3 for `docs/roadmap.md` row 239 (`retire-host-core-and-file-intake`, Phase 3 of `docs/workspace-mcp-plan.md`, building on `retire-host-core-and-file-intake-hostfiles` and `retire-host-core-and-file-intake-commit-lock`): delete `tickets.intake` and cross-branch `lift` commits (`lift_outbox`, `lift_prior_diff`, `lifted_report_paths`, `_lift_files`, `_lift_decision`) from the engine, remove all file-intake and lift-commit callers across `drain`, `serve`, `runner`, `daemon`, `stages`, `merge`, `observe`, `status`, `__main__`, and `mcp`, and verify that target repositories with zero Clutch files or conduct-file markers pass all Check and Merge gates cleanly.
+
+## Boundary contract
+### File intake and cross-branch lift retirement (`clutch/tickets.py`, `clutch/stages.py`, `clutch/merge.py`, `clutch/runner.py`, `clutch/daemon.py`, `clutch/drain.py`, `clutch/serve.py`, `clutch/observe.py`, `clutch/status.py`, `clutch/__main__.py`, `clutch/mcp.py`)
+- disposition: replace
+- owner: clutch/tickets.py, clutch/stages.py, clutch/merge.py, clutch/pipeline.py
+- consumers: `clutch/drain.py`, `clutch/serve.py`, `clutch/runner.py`, `clutch/daemon.py`, `clutch/observe.py`, `clutch/status.py`, `clutch/__main__.py`, `clutch/mcp.py`, unit and integration tests
+- observable change: Delete `intake`, `intake_pending`, `_intake_plan_stem`, `_intake_claims`, `_intake_stray`, `_pending`, `_porcelain`, `IntakeResult`, and `IntakeRefused` from `clutch/tickets.py` (retaining `INTAKE_SIGNAL` solely for folding historical journal events), and remove `pending_fn`, `porcelain_fn`, and `intake_claims_fn` from `tickets.lint_tickets`. Delete `lift_outbox`, `lift_prior_diff`, `_lift_files`, and `_lift_decision` from `clutch/stages.py`, and delete `lifted_report_paths` from `clutch/merge.py`. Remove all `intake(...)` and `lift_outbox(...)` / `lift_prior_diff(...)` calls across `clutch/drain.py`, `clutch/serve.py`, `clutch/runner.py`, `clutch/daemon.py`, `clutch/stages.py`, `clutch/merge.py`, `clutch/__main__.py`, `clutch/mcp.py`, and `clutch/observe.py`; remove `intake_stray_admission` and the `intake_decision` / `stray` parameters from `clutch/status.py::run_admission` and `review_admission`. Fileless execution and single-squash-merge are owned by `clutch/pipeline.py`.
+- compatibility: Breaking removal of file-based `tickets.intake` and cross-branch `lift` commits onto `main` as planned in `docs/workspace-mcp-plan.md` Phase 3; all in-repo callers, CLI help, docs, and tests are updated in this change with zero compat shims. Historical `ticket_intake` journal events remain readable via `INTAKE_SIGNAL`.
+- acceptance: `clutch.tickets` exports none of `intake`, `intake_pending`, `IntakeResult`, or `IntakeRefused`; `clutch.stages` exports none of `lift_outbox`, `lift_prior_diff`, `_lift_files`, or `_lift_decision`; `clutch.merge` exports no `lifted_report_paths`; Check and Merge gates (`clutch/stages.py::CHECK_GATES` and `clutch/pipeline.py::run_check` / `merge_squash`) pass on target repositories with zero Clutch files or conduct-file markers, producing zero lift commits and landing 1 squash commit on `main`.
+- tests: `tests/unit/test_intake_and_lift_retired.py`, `tests/integration/test_fileless_pipeline_e2e.py`, `tests/unit/test_main_help.py`, `tests/integration/test_stages.py`, `tests/integration/test_merge.py`, `tests/integration/test_tickets.py`, `tests/integration/test_watch.py`
+- post-merge source of truth: `clutch/pipeline.py`, `clutch/tickets.py`, `clutch/stages.py`, `clutch/merge.py`
+
+## Scope in / Scope out
+In:
+- `clutch/tickets.py`: delete `intake`, `intake_pending`, `_intake_plan_stem`, `_intake_claims`, `_intake_stray`, `_pending`, `_porcelain`, `IntakeResult`, and `IntakeRefused` (keep `INTAKE_SIGNAL` for historical journal folds); remove `pending_fn`, `porcelain_fn`, and `intake_claims_fn` parameters from `lint_tickets` so `lint_tickets` validates tickets directly without porcelain/intake stamping.
+- `clutch/stages.py`: delete `_lift_decision`, `_lift_files`, `lift_outbox`, and `lift_prior_diff`; remove all `await lift_outbox(...)` calls in `write_diagnosis`, `run_implement`, `run_check`, and `run_review`; in `gather_evidence`, read registered reports directly from `_registered_files(outbox)` instead of `_lift_files` or `lifted_report_paths`.
+- `clutch/merge.py`: delete `lifted_report_paths`; in `write_squash`, for an empty branch diff, check worktree outbox registered reports (`_registered_files`) and `dirty_code` without requiring a `checks` lift commit on `main`.
+- `clutch/runner.py`: remove `lift_outbox`, `IntakeRefused`, and `intake` imports and calls (`rework-proposal` and `harvest` lifts, and `intake(...)` calls in `run_ticket`, `confirm`, `reject`).
+- `clutch/daemon.py`: remove `lift_prior_diff` import and call in `consume_conflict_rerun`.
+- `clutch/drain.py`: remove `intake` import and `await intake(...)` calls.
+- `clutch/serve.py`: remove `IntakeRefused`, `_pending`, `_porcelain`, and `intake` imports, `intake_snapshot`, `self.intake_refusal`, and the `await intake(...)` block in `scan`.
+- `clutch/__main__.py`: remove `IntakeRefused`, `_intake_claims`, `_pending`, `_porcelain`, and `intake` imports and calls (`ticket review` reviews without calling `intake`, `_lint` calls `tickets.lint_tickets` without the removed intake callbacks); update CLI help descriptions for `ticket review`, `ticket order`, `ticket confirm`, `ticket reject`, and `engine run` to remove intake wording.
+- `clutch/mcp.py`: remove `tickets.IntakeRefused` from the `except` tuple.
+- `clutch/observe.py`: remove `intake_pending` and `_intake_plan_stem` imports and calls in `snapshot` / menu computation, and pass no `intake_decision` / `stray` to `run_admission` / `review_admission`.
+- `clutch/status.py`: delete `intake_stray_admission` and drop `intake_decision` and `stray` parameters from `run_admission` and `review_admission` (retaining `Status.intake` historical journal fold via `INTAKE_SIGNAL`).
+- Update docs (`clutch/help.py`, `docs/how-clutch-works.md`, `clutch/docs/host-authoring.md`, `clutch/docs/host-running.md`, `clutch/docs/host-contract.md`) to remove descriptions of file-based `tickets.intake` and cross-branch `lift` commits.
+- Create `tests/unit/test_intake_and_lift_retired.py` (using `tmp_path` only, no subprocesses or sockets):
+  - `test_tickets_intake_symbols_removed`: `intake`, `intake_pending`, `IntakeResult`, and `IntakeRefused` are absent from `clutch.tickets`.
+  - `test_stages_and_merge_lift_symbols_removed`: `lift_outbox`, `lift_prior_diff`, `_lift_files`, and `_lift_decision` are absent from `clutch.stages`, and `lifted_report_paths` is absent from `clutch.merge`.
+  - `test_check_and_merge_pass_without_clutch_files_or_markers`: verifies `clutch/stages.py::CHECK_GATES` and `clutch/pipeline.py` (`run_check` + `merge_squash` over fakes) pass on a target repo with zero Clutch files and zero conduct-file markers, producing zero lift commits.
+- Delete the 7 `intake`-only / `lift`-only test files: `tests/unit/test_intake_plan.py`, `tests/unit/test_intake_scope.py`, `tests/unit/test_lift_decision.py`, `tests/unit/test_runner_verdict_intake_refused.py`, `tests/unit/test_serve_scan_intake_refused.py`, `tests/integration/test_intake_keeps_draft.py`, `tests/integration/test_intake_scope.py`.
+- Update all remaining test helpers and tests that import or monkeypatch `intake`, `intake_pending`, `_intake_plan_stem`, `_intake_claims`, `IntakeResult`, `IntakeRefused`, `intake_stray_admission`, `lift_outbox`, `lift_prior_diff`, `lifted_report_paths`, `_lift_files`, or `_lift_decision`, or assert lift/intake commits:
+  - Helpers & harnesses: `tests/approval.py`, `tests/daemon_helpers.py`, `tests/drain_helpers.py`, `tests/loop_helpers.py`, `tests/harness/daemon_soak.py`, `tests/harness/host_loop.py`, `tests/harness/reliability_battery.py`, `tests/regress_serve_scan_head.py`.
+  - Unit tests: `tests/unit/test_admission_facts.py`, `tests/unit/test_artifacts_harvest_cost_source.py`, `tests/unit/test_boundary_contract_shape.py`, `tests/unit/test_conflict_rerun_swap.py`, `tests/unit/test_diagnosis_panel_use.py`, `tests/unit/test_drain_no_roadmap.py`, `tests/unit/test_drain_report_intake.py`, `tests/unit/test_gate_report_duration.py`, `tests/unit/test_git_commit.py`, `tests/unit/test_harvest_redaction.py`, `tests/unit/test_images_gate.py`, `tests/unit/test_key_scope.py`, `tests/unit/test_mcp_control_and_tickets.py`, `tests/unit/test_menu_admission.py`, `tests/unit/test_meta_drift_check.py`, `tests/unit/test_reject_reason_paths.py`, `tests/unit/test_review_panel_use.py`, `tests/unit/test_runner_attempt_manifest.py`, `tests/unit/test_serve_idle_poll.py`, `tests/unit/test_serve_scan_head.py`, `tests/unit/test_spool_store_switch.py`, `tests/unit/test_stages_conflict_rerun_inputs.py`, `tests/unit/test_stages_render_check.py`, `tests/unit/test_supervise_idle_hooks.py`, `tests/unit/test_supervise_idle_point.py`, `tests/unit/test_supervisor_trigger.py`, `tests/unit/test_ticket_budget_limits.py`, `tests/unit/test_ticket_lint_host_hygiene.py`, `tests/unit/test_verdict_extension.py`.
+  - Integration tests: `tests/integration/test_author.py`, `tests/integration/test_check_meta_fill_stage.py`, `tests/integration/test_cli.py`, `tests/integration/test_conflict_rerun_swap.py`, `tests/integration/test_control_cli.py`, `tests/integration/test_daemon_composition.py`, `tests/integration/test_diagnose.py`, `tests/integration/test_drain.py`, `tests/integration/test_harvest.py`, `tests/integration/test_harvest_cost_source.py`, `tests/integration/test_harvest_orphans.py`, `tests/integration/test_lint_verb.py`, `tests/integration/test_menu_verb_parity.py`, `tests/integration/test_merge.py`, `tests/integration/test_merge_admission_owner.py`, `tests/integration/test_mergequeue.py`, `tests/integration/test_provider_cooldown_failover.py`, `tests/integration/test_review_command.py`, `tests/integration/test_scan_owners.py`, `tests/integration/test_scorecard.py`, `tests/integration/test_serve_lifecycle.py`, `tests/integration/test_serve_scan_head.py`, `tests/integration/test_stages.py`, `tests/integration/test_status.py`, `tests/integration/test_storm_hold.py`, `tests/integration/test_supervisor_rework.py`, `tests/integration/test_ticket_write_serialization.py`, `tests/integration/test_tickets.py`, `tests/integration/test_triage.py`, `tests/integration/test_watch.py`.
+  - Note on unmerged dependencies (`retire-host-core-and-file-intake-hostfiles` and `retire-host-core-and-file-intake-commit-lock`): those two tickets already delete `clutch/hostfiles.py`, `CoreDriftGate`, `CommitLock`, `CommitLockTimeout`, and their dedicated tests (including `test_intake_commit_lock_release.py`, `test_intake_lock_order.py`, `test_serve_commit_lock_timeout.py`, `test_merge_dirty_commit_lock.py`). This ticket runs after both merge and removes only the remaining `tickets.intake` and `lift` code and tests in shared files.
+
+Out:
+- Rewriting `serve` for JIT authoring and impromptu priority (covered by `serve-jit-author-and-impromptu-priority`, `docs/roadmap.md` row 240).
+- Deleting historical `tickets/` files in this repository or removing `AGENTS.md`/`CLAUDE.md` conduct blocks (covered by `mcp-vibe-instructions-and-bootstrap`, `docs/roadmap.md` row 243).
+- Removing `INTAKE_SIGNAL` historical journal event folding in `clutch/status.py`, `clutch/drain.py`, and `clutch/roadmap.py`.
+
+## Scope fence
+- clutch/tickets.py
+- clutch/stages.py
+- clutch/merge.py
+- clutch/runner.py
+- clutch/daemon.py
+- clutch/drain.py
+- clutch/serve.py
+- clutch/__main__.py
+- clutch/mcp.py
+- clutch/observe.py
+- clutch/status.py
+- clutch/help.py
+- docs/how-clutch-works.md
+- clutch/docs/host-authoring.md
+- clutch/docs/host-running.md
+- clutch/docs/host-contract.md
+- tests/unit/test_intake_and_lift_retired.py
+- tests/unit/test_intake_plan.py
+- tests/unit/test_intake_scope.py
+- tests/unit/test_lift_decision.py
+- tests/unit/test_runner_verdict_intake_refused.py
+- tests/unit/test_serve_scan_intake_refused.py
+- tests/integration/test_intake_keeps_draft.py
+- tests/integration/test_intake_scope.py
+- tests/approval.py
+- tests/daemon_helpers.py
+- tests/drain_helpers.py
+- tests/loop_helpers.py
+- tests/harness/daemon_soak.py
+- tests/harness/host_loop.py
+- tests/harness/reliability_battery.py
+- tests/regress_serve_scan_head.py
+- tests/unit/test_admission_facts.py
+- tests/unit/test_artifacts_harvest_cost_source.py
+- tests/unit/test_boundary_contract_shape.py
+- tests/unit/test_conflict_rerun_swap.py
+- tests/unit/test_diagnosis_panel_use.py
+- tests/unit/test_drain_no_roadmap.py
+- tests/unit/test_drain_report_intake.py
+- tests/unit/test_gate_report_duration.py
+- tests/unit/test_git_commit.py
+- tests/unit/test_harvest_redaction.py
+- tests/unit/test_images_gate.py
+- tests/unit/test_key_scope.py
+- tests/unit/test_mcp_control_and_tickets.py
+- tests/unit/test_menu_admission.py
+- tests/unit/test_meta_drift_check.py
+- tests/unit/test_reject_reason_paths.py
+- tests/unit/test_review_panel_use.py
+- tests/unit/test_runner_attempt_manifest.py
+- tests/unit/test_serve_idle_poll.py
+- tests/unit/test_serve_scan_head.py
+- tests/unit/test_spool_store_switch.py
+- tests/unit/test_stages_conflict_rerun_inputs.py
+- tests/unit/test_stages_render_check.py
+- tests/unit/test_supervise_idle_hooks.py
+- tests/unit/test_supervise_idle_point.py
+- tests/unit/test_supervisor_trigger.py
+- tests/unit/test_ticket_budget_limits.py
+- tests/unit/test_ticket_lint_host_hygiene.py
+- tests/unit/test_verdict_extension.py
+- tests/integration/test_author.py
+- tests/integration/test_check_meta_fill_stage.py
+- tests/integration/test_cli.py
+- tests/integration/test_conflict_rerun_swap.py
+- tests/integration/test_control_cli.py
+- tests/integration/test_daemon_composition.py
+- tests/integration/test_diagnose.py
+- tests/integration/test_drain.py
+- tests/integration/test_harvest.py
+- tests/integration/test_harvest_cost_source.py
+- tests/integration/test_harvest_orphans.py
+- tests/integration/test_lint_verb.py
+- tests/integration/test_menu_verb_parity.py
+- tests/integration/test_merge.py
+- tests/integration/test_merge_admission_owner.py
+- tests/integration/test_mergequeue.py
+- tests/integration/test_provider_cooldown_failover.py
+- tests/integration/test_review_command.py
+- tests/integration/test_scan_owners.py
+- tests/integration/test_scorecard.py
+- tests/integration/test_serve_lifecycle.py
+- tests/integration/test_serve_scan_head.py
+- tests/integration/test_stages.py
+- tests/integration/test_status.py
+- tests/integration/test_storm_hold.py
+- tests/integration/test_supervisor_rework.py
+- tests/integration/test_ticket_write_serialization.py
+- tests/integration/test_tickets.py
+- tests/integration/test_triage.py
+- tests/integration/test_watch.py
+
+## Acceptance criteria
+1. `intake`, `intake_pending`, `IntakeResult`, and `IntakeRefused` are absent from `clutch.tickets` (`hasattr` returns `False`, not a function or class), `lift_outbox`, `lift_prior_diff`, `_lift_files`, and `_lift_decision` are absent from `clutch.stages`, and `lifted_report_paths` is absent from `clutch.merge`, checked by `./dev.py test tests/unit/test_intake_and_lift_retired.py`.
+2. Target repositories with zero Clutch files and zero conduct-file markers pass all Check and Merge gates (`clutch/stages.py::CHECK_GATES` and `clutch/pipeline.py::run_fileless_ticket`), producing zero lift commits and landing 1 squash commit on target `main`, checked by `./dev.py test tests/unit/test_intake_and_lift_retired.py tests/integration/test_fileless_pipeline_e2e.py`.
+3. CLI help, menu admission, stages, merge, tickets, and watch suites pass with zero surviving `tickets.intake` or `lift_outbox` / `lift_prior_diff` / `lifted_report_paths` calls, checked by `./dev.py test tests/unit/test_main_help.py tests/unit/test_menu_admission.py tests/integration/test_tickets.py tests/integration/test_stages.py tests/integration/test_merge.py tests/integration/test_watch.py`.
+
+## Verification
+```
+./dev.py test tests/unit/test_intake_and_lift_retired.py tests/unit/test_main_help.py tests/unit/test_menu_admission.py
+./dev.py test tests/integration/test_fileless_pipeline_e2e.py tests/integration/test_tickets.py tests/integration/test_stages.py tests/integration/test_merge.py tests/integration/test_watch.py
+```
+
+## Definition of rejected
+- `tickets.intake`, `intake_pending`, `IntakeResult`, `IntakeRefused`, `lift_outbox`, `lift_prior_diff`, `_lift_files`, `_lift_decision`, or `lifted_report_paths` survives anywhere in `clutch/`.
+- Any cross-branch lift commit (`clutch(<stem>): run-record|checks|review|diagnosis|rework-proposal|harvest|prior-diff`) or file-intake commit (`clutch(<stem>): ticket`) is created during a run.
+- Any compat shim or stub is left behind for `intake` or `lift_outbox`.
+- Any test in `tests/unit/test_intake_and_lift_retired.py` spawns a subprocess, opens a socket, or reads/writes outside `tmp_path`.
+- Any file outside the scope fence is modified.
+
+## Time budget
+- expected: 25m
+- stuck: 50m
