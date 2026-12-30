@@ -1,0 +1,220 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "de8f13ece2c8b6c1d5ad9c889a7fc8ccf1da5e26",
+  "stem": "mcp-vibe-instructions-and-bootstrap",
+  "passed": true,
+  "changed_files": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "README.md",
+    "clutch/antigravity.py",
+    "clutch/ask.py",
+    "clutch/docs/host-contract.md",
+    "clutch/docs/host-running.md",
+    "clutch/mcp.py",
+    "clutch/specs/ask/fold.md",
+    "clutch/specs/ask/vibe.md",
+    "docs/how-clutch-works.md",
+    "hosts/fixture/CLAUDE.md",
+    "rules/AGENTS.md",
+    "tests/integration/test_antigravity_plugin.py",
+    "tests/integration/test_ask.py",
+    "tests/integration/test_mcp_vibe_instructions_and_bootstrap.py",
+    "tests/unit/test_antigravity_plugin.py",
+    "tests/unit/test_mcp_tools.py",
+    "tests/unit/test_mcp_vibe_instructions_and_bootstrap.py"
+  ],
+  "inserted_lines": 243,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.013659
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.012779
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000022311927750706673
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.843808710575104e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000010771211236715317
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.986045390367508e-6
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.643085852265358e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.41095370054245e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.5718396753072739e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 25.755529,
+        "passed": 2732,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.625922485953197,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.3672707248479128,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.321807844331488,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3000186991412193,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.289049606770277,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.2151024548802525,
+          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.1475922579411417,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.0502084298059344,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.050175169017166
+        }
+      },
+      "coverage": {
+        "percent": 81.64378546586124,
+        "files": {
+          "clutch/antigravity.py": 98.4375,
+          "clutch/ask.py": 96.26168224299066,
+          "clutch/mcp.py": 96.18949536560247
+        }
+      },
+      "duration_s": 25.790605
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 15.145229,
+        "passed": 342,
+        "failed": 0,
+        "skipped": 2834,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.0615797007922083,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3246419241186231,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.2741516181267798,
+          "tests/integration/test_multi_project_parallel_e2e.py::test_parallel_projects": 1.1356557910330594,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.107090099947527,
+          "tests/integration/test_fileless_pipeline_e2e.py::test_fileless_retry": 1.039747207891196,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0052490662783384
+        }
+      },
+      "duration_s": 15.169268
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.059713
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.040027
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_mcp_vibe_instructions_and_bootstrap.py",
+        "tests/unit/test_antigravity_plugin.py",
+        "tests/unit/test_antigravity_bundle.py",
+        "tests/unit/test_antigravity_mcp_path.py",
+        "tests/unit/test_ask_host_prompts.py",
+        "tests/unit/test_main_help.py",
+        "tests/unit/test_mcp_app_dashboard.py",
+        "tests/unit/test_mcp_app_dedup_payload.py",
+        "tests/unit/test_mcp_atomic_state_writes.py",
+        "tests/unit/test_mcp_auto_project.py",
+        "tests/unit/test_mcp_cli_service_client.py",
+        "tests/unit/test_mcp_control_and_tickets.py",
+        "tests/unit/test_mcp_index_query.py",
+        "tests/unit/test_mcp_protocol.py",
+        "tests/unit/test_mcp_recent_repos.py",
+        "tests/unit/test_mcp_repo_resolution.py",
+        "tests/unit/test_mcp_snapshot_single_flight.py",
+        "tests/unit/test_mcp_surface_contract.py",
+        "tests/unit/test_mcp_tools.py",
+        "tests/unit/test_mcp_triage_retro_detached.py",
+        "tests/unit/test_mcp_ui_state_and_config.py",
+        "tests/unit/test_mcp_ui_state_history_limits.py",
+        "--cov=clutch.mcp",
+        "--cov=clutch.antigravity",
+        "--cov-branch",
+        "--cov-fail-under=90"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_mcp_vibe_instructions_and_bootstrap.py tests/unit/test_antigravity_plugin.py tests/unit/test_antigravity_bundle.py tests/unit/test_antigravity_mcp_path.py tests/unit/test_ask_host_prompts.py tests/unit/test_main_help.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_app_dedup_payload.py tests/unit/test_mcp_atomic_state_writes.py tests/unit/test_mcp_auto_project.py tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_control_and_tickets.py tests/unit/test_mcp_index_query.py tests/unit/test_mcp_protocol.py tests/unit/test_mcp_recent_repos.py tests/unit/test_mcp_repo_resolution.py tests/unit/test_mcp_snapshot_single_flight.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_triage_retro_detached.py tests/unit/test_mcp_ui_state_and_config.py tests/unit/test_mcp_ui_state_history_limits.py --cov=clutch.mcp --cov=clutch.antigravity --cov-branch --cov-fail-under=90\nbringing up nodes...\nbringing up nodes...\n\n........................................................................ [ 49%]\n........................................................................ [ 99%]\n.                                                                        [100%]\n================================ tests coverage ================================\n_______________ coverage: platform linux, python 3.14.6-final-0 ________________\n\nName                    Stmts   Miss Branch BrPart  Cover\n---------------------------------------------------------\nclutch/antigravity.py     102      8     26      4    91%\nclutch/mcp.py             715     43    256     19    93%\n---------------------------------------------------------\nTOTAL                     817     51    282     23    93%\nRequired test coverage of 90% reached. Total coverage: 92.90%\n145 passed in 5.41s\n",
+      "base_red": false,
+      "seconds": 10.94805
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_mcp_vibe_instructions_and_bootstrap.py",
+        "tests/integration/test_antigravity_plugin.py",
+        "tests/integration/test_antigravity_bundle.py",
+        "tests/integration/test_ask.py",
+        "tests/integration/test_mcp_read_server.py",
+        "tests/integration/test_contention_rules.py",
+        "tests/integration/test_ask_queue_automation.py",
+        "tests/integration/test_engine_text_verbs.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_mcp_vibe_instructions_and_bootstrap.py tests/integration/test_antigravity_plugin.py tests/integration/test_antigravity_bundle.py tests/integration/test_ask.py tests/integration/test_mcp_read_server.py tests/integration/test_contention_rules.py tests/integration/test_ask_queue_automation.py tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\ns...ss.s.ss.....ss......ss........                                       [100%]\n24 passed, 10 skipped in 1.40s\n",
+      "base_red": false,
+      "seconds": 6.228533
+    }
+  ]
+}
