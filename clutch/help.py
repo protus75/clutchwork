@@ -15,6 +15,13 @@ def _add(kind, rows, heading, doc="docs/how-clutch-works.md"):
 
 
 _add(
+    "queue",
+    {"impromptu": "Append-ordered ad-hoc tasks prioritized ahead of roadmap work.", "roadmap": "Planned multi-project work grouped by milestone."},
+    "3.3 Workspace folder and contention-free Markdown views (`1A` + `2A`)",
+    "docs/workspace-mcp-plan.md",
+)
+
+_add(
     "view",
     {
         "clutch.details": "Shows details of the selected item.",

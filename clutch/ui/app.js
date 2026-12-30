@@ -9,6 +9,7 @@ export async function createDashboardApp(options = {}) {
   const app = options.app || new App({ name: "ClutchWork", version: "1.0.0" });
   const root = options.root || document.getElementById("dashboard");
   let snap, focus, explicitRepo = "", fileOpen = true, inFlight = 0, connected = false;
+  let selectedProject = "";
   const waiting = [];
   const el = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
   const button = (label, action) => { const n = el("button", label); n.addEventListener("click", () => { clearNotice(); Promise.resolve(action()).catch(showError); }); return n; };
@@ -25,6 +26,7 @@ export async function createDashboardApp(options = {}) {
     notice.replaceChildren(content, button("Dismiss", clearNotice));
   }
   function loading(repo) {
+    workspacePanel.hidden = true;
     snap = undefined; focus = undefined; ticketsView.setPinned(undefined);
     for (const node of [ticketsHeader, ticketsList, detail, actions, steps, boxHeader, boxList, boxActions, stats, help]) node.replaceChildren();
     notice.className = "notice notice-loading"; notice.hidden = false; notice.setAttribute("role", "status"); notice.textContent = `Loading ${repo || "active project"}...`;
@@ -58,7 +60,7 @@ export async function createDashboardApp(options = {}) {
   }
   function select(kind, id) {
     focus = id ? { kind, id } : undefined;
-    if (snap) { detailView.render(snap, focus); renderActions(); }
+    if (snap) { renderDetail(); renderActions(); }
   }
   function attachContext(kind, id) {
     const row = kind === "ticket" ? snap?.rows.find(r => r.stem === id) : snap?.box.find(r => r.id === id);
@@ -128,11 +130,83 @@ export async function createDashboardApp(options = {}) {
     if (!footer.hidden) footer.append(el("span", `Showing ${history.shown} of ${history.total}`), button("Show more", () => setHistory(key, Math.min(history.shown + 50, history.total))), button("Show all", () => setHistory(key, "all")));
   }
   for (const [key, label, type] of [["retro.enabled", "Retro enabled", "checkbox"], ["retro.merges.enabled", "Retro merges enabled", "checkbox"], ["retro.merges.every", "Retro merges every", "number"], ["retro.settled.enabled", "Retro settled enabled", "checkbox"], ["retro.settled.every", "Retro settled every", "number"], ["retro.spikes.enabled", "Retro spikes enabled", "checkbox"], ["retro.spikes.count", "Retro spikes count", "number"], ["scheduler.parallel.enabled", "Parallel enabled", "checkbox"], ["scheduler.parallel.max_runs", "Parallel max runs", "number"]]) { const input = configInputs[key] = control(label, type); for (const event of ["input", "change"]) input.addEventListener(event, () => dirtyConfig.add(key)); }
-  settings.append(button("Save config.yaml", async () => { const updates = {}; for (const [path, input] of Object.entries(configInputs)) { const parts = path.split("."); let target = updates; for (const part of parts.slice(0, -1)) target = target[part] ||= {}; target[parts.at(-1)] = input.type === "checkbox" ? input.checked : Number(input.value); } await callTool("clutch_app_config", { action: "set", updates }); dirtyConfig.clear(); await refresh({ force: true }); }), button("Open config.yaml", () => openFile(snap?.configPath)));
+  settings.append(button("Save config.yaml", async () => { if (!snap?.root) return; const updates = {}; for (const [path, input] of Object.entries(configInputs)) { const parts = path.split("."); let target = updates; for (const part of parts.slice(0, -1)) target = target[part] ||= {}; target[parts.at(-1)] = input.type === "checkbox" ? input.checked : Number(input.value); } await callTool("clutch_app_config", { action: "set", updates }); dirtyConfig.clear(); await refresh({ force: true }); }), button("Open config.yaml", () => openFile(snap?.configPath)));
   bodies.settings.append(settings);
   bodies.tickets.append(ticketsHeader, ticketsList, historyFooters.merged); bodies.details.append(detail, actions); bodies.steps.append(steps, historyFooters.steps);
   bodies.box.append(boxHeader, boxActions, boxList, historyFooters.resolvedBox); bodies.stats.append(windowSelect, stats); bodies.help.append(help);
-  root.replaceChildren(toolbar, repoSwitcher, notice, promptBar, ...Object.values(sections));
+  const workspacePanel = el("details", undefined, "workspace-panel");
+  workspacePanel.open = true;
+  workspacePanel.hidden = true;
+  root.replaceChildren(toolbar, repoSwitcher, notice, promptBar, workspacePanel, ...Object.values(sections));
+
+  const workspaceRows = new Map();
+  function renderWorkspace() {
+    const ws = snap.workspace;
+    workspaceRows.clear();
+    workspacePanel.hidden = !ws;
+    if (!ws) return;
+    selectedProject = ws.selectedProject || "";
+    const summary = el("summary", "Workspace");
+    summary.append(el("span", Object.entries(ws.counts).map(([key, count]) => `${count} ${key}`).join(" · "), "section-count"));
+    const controls = el("div", undefined, "workspace-controls");
+    const picker = el("select", undefined, "project-select");
+    picker.setAttribute("aria-label", "Filter project");
+    for (const choice of ws.projectChoices) {
+      const option = el("option", choice.label);
+      option.value = choice.value;
+      picker.append(option);
+    }
+    picker.value = selectedProject;
+    picker.addEventListener("change", () => {
+      selectedProject = picker.value;
+      refresh({ force: true });
+    });
+    controls.append(picker);
+    const queues = el("div", undefined, "workspace-queues");
+    function rowNode(row, cls) {
+      const node = el("div", undefined, cls);
+      node.tabIndex = 0;
+      node.setAttribute("role", "button");
+      const choose = () => select(row.ticketId ? "dbTicket" : "queueRow", row.ticketId || row.id);
+      node.addEventListener("click", choose);
+      node.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); }
+      });
+      node.append(el("span", row.label), el("span", `${row.priority} · ${row.state}`, "section-count"));
+      workspaceRows.set(row.id || row.ticketId, row);
+      return node;
+    }
+    for (const key of ws.queueOrder) {
+      const block = el("div", undefined, `queue-block queue-${key}`);
+      const heading = el("div", `${key} (${ws.counts[key]})`, "queue-heading");
+      heading.title = snap.help?.[ws.help?.[key]]?.text || "";
+      block.append(heading);
+      for (const row of ws.queues[key]) block.append(rowNode(row, "queue-row"));
+      queues.append(block);
+    }
+    const tickets = el("div", undefined, "queue-block workspace-tickets");
+    tickets.append(el("div", `Tickets (${ws.counts.tickets})`, "queue-heading"));
+    for (const ticket of ws.tickets) {
+      const node = rowNode(ticket, "db-ticket-row");
+      for (const artifact of ticket.artifacts) node.append(el("span", `${artifact.stage}:${artifact.status}`, "artifact-badge"));
+      tickets.append(node);
+    }
+    workspacePanel.replaceChildren(summary, controls, queues, tickets);
+  }
+  function renderDetail() {
+    if (focus?.kind === "dbTicket" || focus?.kind === "queueRow") {
+      const row = workspaceRows.get(focus.id);
+      if (row) {
+        const content = el("div", undefined, "workspace-detail");
+        for (const part of row.detail) content.append(el("strong", part.heading), el("div", part.text));
+        for (const a of row.artifacts || []) content.append(el("div", `#${a.attempt} · ${a.stage}:${a.status} · ${a.branchSha || ""} · ${a.evidenceCallId || ""} · ${a.createdAt}`));
+        detail.replaceChildren(content);
+        return;
+      }
+      focus = undefined;
+    }
+    detailView.render(snap, focus);
+  }
   const menu = el("div", undefined, "context-menu"); menu.hidden = true; root.append(menu);
   function closeMenu() { menu.hidden = true; menu.replaceChildren(); }
   document.addEventListener("click", e => { if (!menu.contains(e.target)) closeMenu(); });
@@ -199,6 +273,7 @@ export async function createDashboardApp(options = {}) {
     return node;
   }
   async function loadStats() {
+    if (!snap?.root) return;
     const generation = refreshGen, request = ++statsGen, window = windowSelect.value;
     try {
       const result = await callTool("clutch_app_stats", { window, tree: true });
@@ -218,7 +293,9 @@ export async function createDashboardApp(options = {}) {
     if (!poll && !isLoading) clearNotice();
     const generation = ++refreshGen; refreshing = true;
     try {
-      const [data, ping] = await Promise.all([callTool("clutch_app_snapshot", { merged_limit: historyLimits.merged, resolved_box_limit: historyLimits.resolvedBox, steps_limit: historyLimits.steps }, { auto: true }), callTool("clutch_engine_control", { action: "ping" }, { auto: true })]); if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
+      const data = await callTool("clutch_app_snapshot", { ...(selectedProject ? { project: selectedProject } : {}), merged_limit: historyLimits.merged, resolved_box_limit: historyLimits.resolvedBox, steps_limit: historyLimits.steps }, { auto: true });
+      const ping = data.root ? await callTool("clutch_engine_control", { action: "ping" }, { auto: true }) : { engine: false };
+      if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
       if (notice.className === "notice notice-loading" || noticeTransient) clearNotice();
       if (!hydrated) {
         const previousSeconds = refreshSeconds;
@@ -230,9 +307,9 @@ export async function createDashboardApp(options = {}) {
       const running = ping.engine && snap.engine;
       repoInput.value = explicitRepo || snap.root || "";
       toolbar.replaceChildren(el("span", `Engine: ${running ? "running" : "stopped"}`));
-      if (!running) for (const mode of playAction === "serve" ? ["serve", "drain"] : ["drain", "serve"]) toolbar.append(iconButton(mode === "drain" ? "Drain" : "Serve", "play", async () => { await callTool("clutch_engine_start", { mode }); await refresh({ force: true }); }));
+      if (snap.root && !running) for (const mode of playAction === "serve" ? ["serve", "drain"] : ["drain", "serve"]) toolbar.append(iconButton(mode === "drain" ? "Drain" : "Serve", "play", async () => { await callTool("clutch_engine_start", { mode }); await refresh({ force: true }); }));
       if (running) toolbar.append(iconButton("Stop", "stop", async () => { await callTool("clutch_engine_control", { action: "stop" }); await refresh({ force: true }); }));
-      toolbar.append(iconButton("Run Retro", "retro", async () => { const result = await callTool("clutch_engine_retro"); await refresh({ force: true }); if (result?.started || result?.request_id || result?.submitted) { notice.hidden = false; notice.textContent = result.started ? (result.pid ? `Retro started (pid ${result.pid})` : "Retro started") : (result.request_id ? `Retro submitted: ${result.request_id}` : "Retro submitted"); } }));
+      if (snap.root) toolbar.append(iconButton("Run Retro", "retro", async () => { const result = await callTool("clutch_engine_retro"); await refresh({ force: true }); if (result?.started || result?.request_id || result?.submitted) { notice.hidden = false; notice.textContent = result.started ? (result.pid ? `Retro started (pid ${result.pid})` : "Retro started") : (result.request_id ? `Retro submitted: ${result.request_id}` : "Retro submitted"); } }));
       if ((snap.boxCounts?.pending ?? 0) > 0) toolbar.append(iconButton("Bulk Triage", "triage", async () => { const result = await callTool("clutch_box_triage", { ids: [] }); await refresh({ force: true }); if (result?.started || result?.request_id || result?.submitted) { notice.hidden = false; notice.textContent = result.started ? (result.pid ? `Triage started (pid ${result.pid})` : "Triage started") : (result.request_id ? `Triage submitted: ${result.request_id}` : "Triage submitted"); } }));
       for (const [label, icon, action] of [["Refresh", "refresh", () => refresh({ force: true })], ["Open config.yaml", "gear", () => openFile(snap?.configPath)]]) { const control = iconButton("", icon, action); control.title = label; control.setAttribute("aria-label", label); toolbar.append(control); }
       const repoSelect = el("select", undefined, "repo-select"); repoSelect.setAttribute("aria-label", "Switch repository");
@@ -244,7 +321,8 @@ export async function createDashboardApp(options = {}) {
       toolbar.append(repoSelect);
       repoSwitcher.hidden = !!snap.root && !repoOpen;
       if (!boxInitialized) { sections.box.open = snap.boxCounts.pending > 0; boxInitialized = true; }
-      ticketsView.render(snap); boxView.render(snap); if (changedRoot) focus = undefined; detailView.render(snap, focus); renderActions();
+      renderWorkspace();
+      ticketsView.render(snap); boxView.render(snap); if (changedRoot) focus = undefined; renderDetail(); renderActions();
       steps.replaceChildren(...snap.steps.map(stepRow));
       for (const key of Object.keys(historyFooters)) renderHistory(key);
       help.replaceChildren();
@@ -259,7 +337,10 @@ export async function createDashboardApp(options = {}) {
         const link = entry?.link; if (link?.path) row.append(button(link.label, () => openFile(link.path))); else if (link?.url) { const anchor = el("a", link.label); anchor.href = link.url; anchor.target = "_blank"; row.append(anchor); }
         help.append(row);
       }
-      if (!poll || changedRoot || configRoot !== snap.root) {
+      // Older checkout snapshots omit configPath. A workspace explicitly has no config.
+      const hasConfig = snap.configPath === undefined ? !!snap.root : !!snap.configPath;
+      for (const input of Object.values(configInputs)) input.disabled = !hasConfig;
+      if (hasConfig && (!poll || changedRoot || configRoot !== snap.root)) {
         const config = await callTool("clutch_app_config", { action: "get" });
         if (generation !== refreshGen) return;
         configRoot = snap.root;
@@ -275,7 +356,12 @@ export async function createDashboardApp(options = {}) {
     for (const [name, kind] of [["Supervise Drain Loop", "drain-loop"], ["Run Roadmap (Drain)", "plan-ticket-drain"], ["Run Roadmap (Serve)", "plan-ticket-serve"], ["Diagnose Ticket", "diagnose"], ["Review Drafts", "drafts"]]) promptBar.append(button(name, () => { const stem = focus?.kind === "ticket" ? focus.id : ""; if (kind === "diagnose" && !stem) { showError("Select a ticket to diagnose."); return; } return sendPrompt(kind, stem && kind === "diagnose" ? [stem] : [], background.checked); }));
   }
   const applyContext = context => { if (context?.theme) applyDocumentTheme(context.theme); if (context?.styles?.variables) applyHostStyleVariables(context.styles.variables); };
-  app.ontoolinput = params => { if (typeof params?.arguments?.repo === "string") { const changed = explicitRepo !== params.arguments.repo; explicitRepo = params.arguments.repo; repoInput.value = explicitRepo; if (connected) { if (changed) loading(explicitRepo); refresh({ force: true, loading: changed }); } } options.ontoolinput?.(params); };
+  app.ontoolinput = params => {
+    if (typeof params?.arguments?.project === "string") {
+      selectedProject = params.arguments.project;
+      if (connected && typeof params.arguments.repo !== "string") refresh({ force: true });
+    }
+    if (typeof params?.arguments?.repo === "string") { const changed = explicitRepo !== params.arguments.repo; explicitRepo = params.arguments.repo; repoInput.value = explicitRepo; if (connected) { if (changed) loading(explicitRepo); refresh({ force: true, loading: changed }); } } options.ontoolinput?.(params); };
   app.ontoolresult = result => { if (result?.structuredContent?.repo) { repoInput.value = result.structuredContent.repo; if (connected) refresh({ force: true }); } options.ontoolresult?.(result); };
   app.onhostcontextchanged = context => { applyContext(context); renderPrompts(); options.onhostcontextchanged?.(context); };
   await app.connect(); connected = true; applyContext(app.getHostContext()); renderPrompts();

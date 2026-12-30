@@ -161,6 +161,7 @@ class Repo(BaseModel):
 
 
 class Dashboard(Repo):
+    project: str | None = None
     tab: Literal["tickets", "steps", "box", "stats", "help"] = "tickets"
 
 
@@ -178,6 +179,7 @@ HistoryLimit = Annotated[int, Field(ge=0, strict=True)] | Literal["all"] | None
 
 
 class Snapshot(Repo):
+    project: str | None = None
     merged_limit: HistoryLimit = None
     resolved_box_limit: HistoryLimit = None
     steps_limit: HistoryLimit = None
@@ -506,6 +508,14 @@ class ClutchMCPServer:
             self._client = ServiceClient(default_socket_path(self.env), db_path=default_db_path(self.env), spawn=self.spawn)
         return self._client
 
+    def _workspace_snapshot(self, project: str | None):
+        if self._client is None and project is None:
+            return None
+        try:
+            return asyncio.run(observe.fetch_workspace_snapshot(self._service_client(), project=project, ensure_started=False))
+        except ValueError as exc:
+            raise runner.Refusal(str(exc), "choose a registered project slug from clutch_project_list", code="unknown_project") from None
+
     def call_tool(self, name, args):
         if name == "clutch_service_control":
             client = self._service_client()
@@ -583,9 +593,16 @@ class ClutchMCPServer:
                         pass
                 result = {**state, "saved": saved}
             return result, "ok"
-        if name == "clutch_open_dashboard" and args.repo is None and self.default_repo() is None:
-            value = {"repo": None, "tab": args.tab, "ready": False, "version": version("clutchwork"), "message": "Supply a ClutchWork checkout path to load the dashboard."}
-            return value, value["message"]
+        if name in {"clutch_open_dashboard", "clutch_snapshot", "clutch_app_snapshot"} and args.repo is None and self.default_repo() is None:
+            ws = self._workspace_snapshot(args.project)
+            if name == "clutch_open_dashboard":
+                if ws is not None and ws["projects"]:
+                    return {"repo": None, "tab": args.tab, "ready": True, "workspace": ws["counts"], "version": version("clutchwork")}, "ClutchWork workspace dashboard ready."
+                value = {"repo": None, "tab": args.tab, "ready": False, "version": version("clutchwork"), "message": "Supply a ClutchWork checkout path to load the dashboard."}
+                return value, value["message"]
+            if ws is not None and (ws["projects"] or args.project is not None):
+                value = observe.workspace_only_snapshot(ws, now=self.clock())
+                return value, "ok" if name == "clutch_app_snapshot" else json.dumps(value)
         checkout, ctx = self.checkout(args.repo)
         cfg, fs = checkout.config, checkout.fs
         store = EvidenceStore(cfg.state_dir, fs, fs.read_bytes, fs.size, lambda text: text)
@@ -647,7 +664,7 @@ class ClutchMCPServer:
                 return default if value is None else None if value == "all" else value
 
             limits = (limit(args.merged_limit, cfg.snapshot_merged_limit), limit(args.resolved_box_limit, cfg.snapshot_resolved_box_limit), limit(args.steps_limit, cfg.snapshot_steps_limit))
-            key = (str(checkout.repo), *limits)
+            key = (str(checkout.repo), args.project, *limits)
             with self._snapshot_lock:
                 flight = self._snapshots.get(key)
                 leader = flight is None
@@ -668,6 +685,8 @@ class ClutchMCPServer:
             if "error" in flight:
                 raise flight["error"]
             value = flight["value"]
+            if (ws := self._workspace_snapshot(args.project)) is not None:
+                value = {**value, "workspace": ws}
         elif name == "clutch_status":
             from clutch.__main__ import _status
             from clutch.status import bound_status_payload, render
@@ -922,6 +941,9 @@ def check_server(server: ClutchMCPServer) -> dict[str, object]:
 
 
 def serve_stdio(*, stdin=None, stdout=None, **kwargs):
+    if stdin is None and "service_client" not in kwargs:
+        env = kwargs.get("env")
+        kwargs["service_client"] = ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=kwargs.get("spawn", seams.spawn_detached))
     stdin = stdin if stdin is not None else sys.stdin
     out = stdout if stdout is not None else sys.stdout
     server = ClutchMCPServer(**kwargs)

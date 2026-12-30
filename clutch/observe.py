@@ -25,6 +25,7 @@ from clutch.journalcache import open_journal_cache
 from clutch.lockfile import ENGINE_VERBS
 from clutch.providers import ADAPTERS
 from clutch.rework import settled_dependencies
+from clutch.service import ServiceUnavailable
 from clutch.specs import load_spec
 from clutch.status import (
     CLOSED,
@@ -1100,3 +1101,165 @@ def ping_engine(state_dir, read=Path.read_bytes):
     engine = verb in ENGINE_VERBS
     lifecycle, hold = control.read_active(state_dir, read) if engine else (None, None)
     return {"alive": alive, "engine": engine, "verb": verb, "pid": holder.get("pid"), "started_at": holder.get("started_at"), "lifecycle_id": lifecycle, "hold_id": hold}
+
+
+def _selected_project(projects, project):
+    if project:
+        for item in projects:
+            if project in (item["slug"], item["id"]):
+                return item
+        raise ValueError(f"Unknown project: {project}")
+
+
+def workspace_snapshot(projects, impromptu_rows, roadmap_rows, tickets, *, revisions=None, attempts=None, handoffs=None, project=None) -> dict:
+    projects = sorted(projects, key=lambda p: p["slug"])
+    selected = _selected_project(projects, project)
+    slugs = {p["id"]: p["slug"] for p in projects}
+    choices = [{"value": "", "label": f"All projects ({len(projects)})"}]
+    choices.extend(dict(value=p["slug"], label=p["slug"], rootPath=p["root_path"], active=bool(p.get("active", True))) for p in projects)
+
+    def visible(rows):
+        return [r for r in rows if not selected or r["project_id"] == selected["id"]]
+
+    def ticket_order(t):
+        return ({"impromptu": 0, "roadmap": 1}.get(t["source_kind"], 2), t["state"] in SETTLED, t["priority"], slugs[t["project_id"]], t["stem"])
+
+    def section(heading, text):
+        return {"heading": heading, "text": text}
+
+    links = {}
+    items = []
+    for t in sorted(visible(tickets), key=ticket_order):
+        tid = t["ticket_id"]
+        links[t["project_id"], t["stem"]] = tid
+        slug = slugs[t["project_id"]]
+        label = f"{slug}:{t['stem']}"
+        detail = [section(label, f"{t['source_kind']} · {t['priority']} · {t['state']} · rev {t['current_rev']}")]
+        if revision := (revisions or {}).get(tid):
+            detail.extend(
+                [
+                    section("Goal / Why", revision["spec"].get("goal", "")),
+                    section("Review status", revision["review_status"]),
+                    section("Scope fence", "\n".join(revision["fence"])),
+                    section("Base SHA", revision["base_sha"]),
+                ]
+            )
+        by_attempt = {a["attempt_no"]: a for a in (attempts or {}).get(tid, [])}
+        artifacts = []
+        for h in (handoffs or {}).get(tid, []):
+            stage, number, payload = h["stage"], h["attempt_no"], h["payload"]
+            if stage not in ("run_record", "checks", "review", "diagnosis", "rework"):
+                continue
+            attempt = by_attempt.get(number, {})
+            # Attempts retain only the last stage's status.
+            status = payload.get("outcome") or payload.get("verdict") or payload.get("action")
+            if stage in ("checks", "rework"):
+                passed = payload.get("passed" if stage == "checks" else "valid")
+                if passed is not None:
+                    status = "ok" if passed else "snag"
+            status = status or (attempt.get("status") if attempt.get("stage") == stage else None) or "recorded"
+            summary = payload.get("summary") or status
+            artifacts.append(
+                dict(
+                    attempt=number,
+                    stage=stage,
+                    status=status,
+                    branchSha=payload.get("branch_sha") or payload.get("reviewed_sha") or attempt.get("branch_sha"),
+                    evidenceCallId=h.get("evidence_call_id"),
+                    createdAt=h["created_at"],
+                    summary=summary,
+                    payload=payload,
+                )
+            )
+            lines = [summary]
+            for key in ("verification_ran", "commands", "fence_findings", "findings", "root_cause", "lessons", "lint_findings"):
+                if payload.get(key):
+                    lines.append(key + ": " + json.dumps(payload[key], ensure_ascii=False, indent=2))
+            detail.append(section(f"Attempt {number} · {stage.replace('_', ' ').title()}", "\n".join(lines)))
+        items.append(dict(ticketId=tid, project=slug, stem=t["stem"], sourceKind=t["source_kind"], priority=t["priority"], state=t["state"], label=label, detail=detail, artifacts=artifacts))
+
+    queues = {}
+    for key, rows in (("impromptu", impromptu_rows), ("roadmap", roadmap_rows)):
+        queues[key] = []
+        for r in sorted(visible(rows), key=lambda r: (r["state"] in SETTLED, r["row_id"])):
+            slug = slugs[r["project_id"]]
+            label = f"#{r['row_id']} {slug}:{r['stem']}"
+            detail = [section(label, f"{key} · {r['priority']} · {r['state']}"), section("Content", r["content"])]
+            queues[key].append(
+                dict(
+                    id=f"{key}:{r['row_id']}",
+                    rowId=r["row_id"],
+                    project=slug,
+                    stem=r["stem"],
+                    label=label,
+                    priority=r["priority"],
+                    state=r["state"],
+                    ticketId=links.get((r["project_id"], r["stem"])),
+                    help={"queue": f"queue.{key}"},
+                    detail=detail,
+                )
+            )
+    return dict(
+        selectedProject=selected["slug"] if selected else "",
+        projects=projects,
+        projectChoices=choices,
+        queueOrder=list(queues),
+        queues=queues,
+        tickets=items,
+        counts=dict(projects=len(projects), tickets=len(items), **{k: len(v) for k, v in queues.items()}),
+        help={k: f"queue.{k}" for k in queues},
+    )
+
+
+async def fetch_workspace_snapshot(client, *, project=None, ensure_started=False) -> dict | None:
+    async def fetch(method, **params):
+        return await client.call(method, params, ensure_started=ensure_started)
+
+    try:
+        projects = await fetch("project.list")
+        selected = _selected_project(projects, project)
+        impromptu = await fetch("impromptu.list")
+        roadmap = await fetch("roadmap.list")
+        tickets = await fetch("ticket.list")
+        revisions, attempts, handoffs = {}, {}, {}
+        for t in tickets:
+            if selected and t["project_id"] != selected["id"]:
+                continue
+            tid = t["ticket_id"]
+            revisions[tid] = await fetch("ticket.revision", ticket_id=tid, rev=t["current_rev"])
+            attempts[tid] = await fetch("ticket.attempts", ticket_id=tid)
+            handoffs[tid] = await fetch("handoff.list", ticket_id=tid)
+    except ServiceUnavailable:
+        return None
+    return workspace_snapshot(projects, impromptu, roadmap, tickets, revisions=revisions, attempts=attempts, handoffs=handoffs, project=project)
+
+
+def workspace_only_snapshot(workspace: dict, *, now: datetime | None = None, help_data: tuple[dict, list] | None = None) -> dict:
+    help, pick = help_data or help_payload()
+    counts = dict(blocked=0, queued=0, running=0, merged=0)
+    box = dict(pending=0, author=0, tombstone=0, declined=0)
+    header = {**{k: f"section.{k}" for k in counts}, "engine": "lock.engine"}
+    if "lock.commit" in help:
+        header["commit"] = "lock.commit"
+    return dict(
+        root=None,
+        configPath=None,
+        rows=[],
+        box=[],
+        steps=[],
+        verdictDecisions=[],
+        verdictDecisionsHelp="verdict.decisions",
+        counts=counts,
+        boxCounts=box,
+        headerHelp=header,
+        boxHeaderHelp={k: f"boxOutcome.{k}" for k in box},
+        help=help,
+        helpPick=pick,
+        runningStem=None,
+        engine=False,
+        lock="",
+        blockedCount=0,
+        at=(now or datetime.now().astimezone()).isoformat(),
+        workspace=workspace,
+        **({"commitLock": ""} if "lock.commit" in help else {}),
+    )
