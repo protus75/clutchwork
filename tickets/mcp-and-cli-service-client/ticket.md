@@ -30,6 +30,7 @@ kind: feature
 - clutch/__main__.py::_parser
 - clutch/__main__.py::main
 - tests/unit/test_mcp_tools.py::test_schemas_and_prompts
+- tests/unit/test_mcp_app_dashboard.py::test_dashboard_tools
 - tests/integration/conftest.py::REAL_IO_TESTS
 
 ## Goal / Why
@@ -54,8 +55,8 @@ Today `clutch/service.py` and `clutch/statedb.py` exist as standalone modules, w
 - consumers: `clutch mcp serve` stdio clients (Antigravity, Claude Code, MCP App dashboard)
 - observable change: Add optional `service_client=None` parameter to `ClutchMCPServer.__init__` (lazily constructing `ServiceClient(default_socket_path(self.env), db_path=default_db_path(self.env), spawn=self.spawn)` without opening DuckDB or touching `service.sock` until a service tool is invoked). Register four model+app tools in `TOOLS`: `clutch_service_control` (`action: "ping" | "shutdown"`, `ensure_started: bool = False`), `clutch_service_status` (`project: str | None = None`, `active_only: bool = False`), `clutch_project_register` (`slug: str`, `root_path: str`, `default_branch: str = "main"`, `active: bool = True`), and `clutch_project_list` (`active_only: bool = False`). Map `ServiceError` in `_error()` and catch it in `dispatch("tools/call", ...)` so service errors return structured `isError: True` tool results.
 - compatibility: All existing v1 MCP tools, prompts, resources, visibility rules, and repo resolution remain unchanged.
-- acceptance: All four new tools proxy through `ServiceClient` (`service.sock`) without calling `self.checkout()`, writing target repo files, or opening DuckDB directly; `ServiceError` maps to structured `isError: True` responses; `clutch/mcp.py` stays at or above the 90% unit coverage floor.
-- tests: `tests/unit/test_mcp_cli_service_client.py`, `tests/unit/test_mcp_tools.py`, `tests/unit/test_mcp_surface_contract.py`, `tests/integration/test_mcp_and_cli_service.py`
+- acceptance: All four new tools proxy through `ServiceClient` (`service.sock`) without calling `self.checkout()`, writing target repo files, or opening DuckDB directly; `ServiceError` maps to structured `isError: True` responses; the app tool catalog grows from 28 to 32; `clutch/mcp.py` stays at or above the 90% unit coverage floor.
+- tests: `tests/unit/test_mcp_cli_service_client.py`, `tests/unit/test_mcp_tools.py`, `tests/unit/test_mcp_surface_contract.py`, `tests/unit/test_mcp_app_dashboard.py`, `tests/integration/test_mcp_and_cli_service.py`
 - post-merge source of truth: `clutch/mcp.py`
 
 ### Service and project CLI command groups (`clutch/__main__.py`)
@@ -96,7 +97,7 @@ In:
   - Import `ServiceClient`, `ServiceError`, `ServiceUnavailable`, `default_socket_path` from `clutch.service` and `default_db_path` from `clutch.statedb` (never import `StateDB` or open `state.duckdb`).
   - Add `service_client=None` keyword parameter to `main()`.
   - Add top-level `service` group (`ping [--start]`, `status [--project SLUG] [--active-only]`, `stop`) and `project` group (`add <root_path> [--slug SLUG] [--branch BRANCH]`, `list [--active-only]`) in `_parser()` using `_command()` with complete descriptions, lock/exit docs, and parseable examples.
-  - Handle `args.verb in {"service", "project"}` before `load_config()` using the injected `service_client` or `ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)`:
+  - Handle `args.verb in {"service", "project"}` before `load_config()` using the injected `service_client` or `ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)`; construct the `ServiceClient` only inside that branch so other verbs (which tests call with `env={}` and `load_config` patched) never touch it:
     - `service ping [--start]`: calls `client.ping(ensure_started=args.start)` and prints JSON.
     - `service status [--project SLUG] [--active-only]`: calls `ping` (`ensure_started=True`), `project.list` (`{"active_only": args.active_only}`), and `ticket.list` (when `--project` is given, matches `p["slug"] == args.project or p["id"] == args.project` in the returned `projects` list, raising `ServiceError(f"Unknown project: {args.project}", code="UNKNOWN_PROJECT")` if absent, and passes `{"project_id": matched["id"]}` to `ticket.list`), and prints JSON `{"service": ..., "projects": [...], "tickets": [...]}`.
     - `service stop`: calls `client.call("shutdown", ensure_started=False)` and prints JSON; catches `ServiceUnavailable` (a `ServiceError` subclass) before the general `ServiceError` handler, printing `"service not running"` and returning `0`.
@@ -109,6 +110,8 @@ In:
   - `README.md`: list the `service` (`ping`, `status`, `stop`) and `project` (`add`, `list`) commands in the observing/commands block.
 - `tests/unit/test_mcp_tools.py`:
   - Add `"clutch_service_control"`, `"clutch_service_status"`, `"clutch_project_register"`, and `"clutch_project_list"` to the exact tool-name set in `test_schemas_and_prompts` (nothing else changes in `tests/unit/test_mcp_tools.py`).
+- `tests/unit/test_mcp_app_dashboard.py`:
+  - Change only line 65's `assert len(catalog) == 28` to `assert len(catalog) == 32`, keeping every dashboard visibility assertion unchanged.
 - Create `tests/unit/test_mcp_cli_service_client.py` (using only `tmp_path` and an injected fake `ServiceClient`, with zero real sockets, subprocesses, or DuckDB connections):
   - `child_env` strips `VIRTUAL_ENV` and `PYTHONPATH` (for both `serving=None` and an explicit serving provider) while preserving non-secret vars and the serving provider's auth key.
   - `ClutchMCPServer` routes `clutch_service_control` (`ping`, `shutdown`), `clutch_service_status` (all projects, filtered by `--project` slug, unknown project error), `clutch_project_register`, and `clutch_project_list` through the injected `ServiceClient` without invoking `checkout()`, and maps `ServiceError` to `isError: True` structured responses with `code`, `message`, and `paved_road`.
@@ -135,19 +138,20 @@ Out:
 - docs/how-clutch-works.md
 - README.md
 - tests/unit/test_mcp_tools.py
+- tests/unit/test_mcp_app_dashboard.py
 - tests/unit/test_mcp_cli_service_client.py
 - tests/integration/test_mcp_and_cli_service.py
 - tests/integration/conftest.py
 
 ## Acceptance criteria
 1. `clutch.providers.child_env` strips `VIRTUAL_ENV` and `PYTHONPATH` (alongside configured secrets) for both `serving=None` and LLM calls with a serving provider, rather than leaking the engine's virtual environment or module path into child processes, while preserving non-secret env vars and the serving provider's auth key, checked by `./dev.py test tests/unit/test_mcp_cli_service_client.py`.
-2. `clutch.mcp.ClutchMCPServer` exposes `clutch_service_control`, `clutch_service_status`, `clutch_project_register`, and `clutch_project_list` with visibility `("model", "app")`, proxies them through `ServiceClient` (`service.sock`) without calling `checkout()` or opening DuckDB, and returns structured `isError: True` responses (not JSON-RPC `-32603`) on `ServiceError`, checked by `./dev.py test tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py`.
+2. `clutch.mcp.ClutchMCPServer` exposes `clutch_service_control`, `clutch_service_status`, `clutch_project_register`, and `clutch_project_list` with visibility `("model", "app")` (bringing the app tool catalog to 32), proxies them through `ServiceClient` (`service.sock`) without calling `checkout()` or opening DuckDB, and returns structured `isError: True` responses (not JSON-RPC `-32603`) on `ServiceError`, checked by `./dev.py test tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_app_dashboard.py`.
 3. `clutch.__main__.main` exposes `clutch service ping|status|stop` and `clutch project add|list` before `load_config()`, proxies them through `ServiceClient` (`service.sock`), prints JSON on success, returns exit 0 on `service stop` when unavailable and exit 2 on other `ServiceError` refusals, and keeps CLI help and command docs aligned with the parser, checked by `./dev.py test tests/unit/test_mcp_cli_service_client.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/integration/test_help.py`.
 4. Two concurrent `ClutchMCPServer` clients and CLI `project`/`service` calls share live state over a real Unix socket under `tmp_path` by auto-starting `python -m clutch.service`, never call `duckdb.connect` in the client process (asserted by monkeypatching `duckdb.connect` to fail), write zero files inside either target project directory (`repo_a` and `repo_b` before/after snapshots are `[]`), and cleanly stop the service via `clutch service stop`, checked by `./dev.py test tests/integration/test_mcp_and_cli_service.py tests/integration/test_disk_io_skip_list.py`.
 
 ## Verification
 ```
-./dev.py test tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py
+./dev.py test tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py
 ./dev.py test tests/integration/test_mcp_and_cli_service.py tests/integration/test_help.py tests/integration/test_disk_io_skip_list.py
 ```
 
@@ -155,6 +159,7 @@ Out:
 - `clutch/mcp.py` or `clutch/__main__.py` imports `StateDB` or opens `state.duckdb` directly instead of proxying through `ServiceClient` (`service.sock`).
 - `clutch/providers.py::child_env` leaves `VIRTUAL_ENV` or `PYTHONPATH` in the returned child environment.
 - Any existing v1 MCP tool or CLI verb breaks, or `clutch/mcp.py` drops below the 90% unit coverage floor in `test-gate.toml`.
+- `tests/unit/test_mcp_app_dashboard.py` changes anything beyond the catalog count on line 65.
 - Any test in `tests/unit/test_mcp_cli_service_client.py` opens a real socket, spawns a subprocess, or reads/writes outside `tmp_path`.
 - Any integration test writes temporary files or sockets under `/tmp` instead of `tmp_path`, or writes files into either registered project directory.
 - Any file outside the scope fence is modified.
