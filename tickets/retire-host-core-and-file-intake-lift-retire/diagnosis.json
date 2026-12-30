@@ -1,21 +1,22 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "a404d890f95e94a9f8d9972ceee9b5bf37384ad9",
+  "produced_at_sha": "1658499c2c292ed985f2ecbbd945b0d3bdf0085a",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "attempt": 5,
+  "attempt": 6,
   "terminal": "gate_failed",
-  "stage": "review",
+  "stage": "check",
   "verdict": "retry",
   "lessons": [
-    "Review found clutch/mergequeue.py:392 calls `ctx.git.restore(worktree, [TICKETS_DIR], source=stem)` before `read_candidate` and `gather_safety_evidence`. That restore brings back stale `tickets/<stem>/review.md` and `run.md` still tracked on main, so a fresh approval is refused.",
-    "Fix in clutch/mergequeue.py, which is in the fence: keep the pre-rebase restore away from this stem's untracked outbox files (`tickets/<stem>/`), or read run.md, review.md and the registered reports before the restore and pass them through. Keep every call through clutch/git.py.",
-    "The same restore can bring back a purged, main-tracked `review-baseline-report.json`, which the empty-diff `merge.write_squash` path would then admit. Make sure admission only sees this run's worktree outbox reports.",
-    "Do not just delete `test_a_rerun_worktree_with_lifted_tracked_copies_is_restored_and_merges` in tests/integration/test_merge.py. Rewrite it: with old run.md, checks.json and review.md tracked on main, the rerun merges using the fresh worktree approval and run record.",
-    "Add the regression next to the rewritten test: merge admission on a stem with historical outbox files tracked on main. Then rerun all four `## Verification` commands as written and keep the rest of the branch's lift-retirement work."
+    "Check failed on unfenced tests/unit/test_mergequeue_external_main_move.py (all 4 cases). It drives MergeQueue.process via tests/regression/test_mergequeue_external_main_move.py::exercise, where ctx.worktree returns the str 'workspace' and ctx.repo is 'repo'. Both files are outside the fence, so fix",
+    "The likely cause is attempt-6 commit cdeb4ae1b ('Preserve current worktree evidence across rerun rebases and rollback') in clutch/mergequeue.py. The ticket does not ask for that. Revert it and keep only the retained_ticket worktree review.md read that the Scope in lists for mergequeue.",
+    "MergeQueue.process must not do new Path ops or disk reads on ctx.worktree(stem) beyond calls the exercise fixture patches (served_review, read_candidate, gather_safety_evidence, write_squash). Move any new worktree read into those stage/merge functions, or into retained_ticket only.",
+    "Before finishing, run ./dev.py test tests/unit/test_mergequeue_external_main_move.py tests/unit/test_mergequeue_retained_ticket.py. Also run the 4 Verification commands with tests/integration/test_merge.py, and keep the in-fence work already committed."
   ],
   "mechanical": null,
-  "trimmed_lessons": [],
+  "trimmed_lessons": [
+    0
+  ],
   "spec_version": "1.11",
   "provider": "claude",
   "model": "claude-opus-5-5"
