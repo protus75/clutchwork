@@ -4,16 +4,15 @@ premise_failed
 
 ## Surprises / judgment calls
 
-Both verification commands passed sequentially with 19 unit tests and 64 integration tests passing, and 31 integration tests skipped by repository policy. All 191 affected unit tests passed. Mutation checks caught the restored symbols, constructor compatibility paths, help topic and snapshot fields. The regenerated dashboard is ignored by Git, so its renderer source is committed. The engine lock and Git.main_write remain intact.
+Both verification commands passed sequentially with 19 unit tests passed and 64 integration tests passed, 31 skipped. Another 56 focused tests passed. Mutation checks confirmed the retirement assertions catch restored APIs and snapshot fields. The dashboard regenerated without changes.
 
 ## Dead ends
 
-Removing only the production lock would leave callers and test fixtures broken, so all fenced consumers were migrated without compatibility shims.
+Retaining a compatibility parameter would conceal the remaining caller and violate the explicit removal contract, so the existing removal was preserved.
 
 ## Second problems filed
 
-- box-001212-6bbba4b4: clutch/docs/host-running.md:58 still describes meta refresh as taking the commit lock.
-- box-001213-2de59c5f: docs/roadmap-driver-plan.md:142 still describes concurrent roadmap edits as contending on commit.lock.
+- box-001215-811dd5db: docs/roadmap-driver-plan.md:142 still describes commit.lock as protecting concurrent roadmap edits.
 
 ## Resolved engine/model
 
@@ -23,5 +22,5 @@ Removing only the production lock would leave callers and test fixtures broken, 
 
 ## Predicted vs actual
 
-Expected 20 minutes, completed the in-fence work within budget.
+Under the 20-minute estimate because the prior implementation commit was retained.
 
