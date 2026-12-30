@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 6e56404d
-hash: b144c13b5deed31cf3dc0e94e55300ae3df2ec7c911df0195d345c1a34cccf78
+verified: f225d3fd
+hash: 827ad8de9649ecb86221d4ca27eba425c7c4c68fc6970efbe480e0a66f912918
 -->
 # How ClutchWork works
 
@@ -55,6 +55,11 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `meta check [paths]` | no | Report missing, malformed, empty-purpose and drifted blocks; refuse a named path selecting no tracked file under a configured root. |
 | `meta fill [paths]` | yes | Fill metadata using a read-only model; refuse a named path selecting no tracked file under a configured root. |
 | `view watch [--once]` | no | Prints a live text view of the configured host state, refreshing every three seconds unless `--once` is supplied. |
+| `service ping` | no | Check the per-user service and start it with --start. |
+| `service status` | no | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
+| `service stop` | no | Stop the per-user service if running. |
+| `project add` | no | Register a root path with optional --slug and --branch. Defaults are the directory name and main. |
+| `project list` | no | List registered projects. Use --active-only to select active projects. |
 | `mcp hook-repo` | no | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |
 | `mcp serve` | no | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
 | `view snapshot` | no | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a nonnegative count or `all`, defaulting to configured limits. |

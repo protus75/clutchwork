@@ -90,6 +90,11 @@ For example, ask your chat agent:
 # Observing
 
 uv run clutch mcp serve  # run the stdio MCP server
+uv run clutch service ping --start  # Check the per-user service and start it with --start
+uv run clutch service status --project demo  # Show service, projects and tickets
+uv run clutch service stop  # Stop the per-user service if running
+uv run clutch project add ./demo  # Register a root path with optional --slug and --branch
+uv run clutch project list --active-only  # List registered projects
 uv run clutch view status   # show the journal projection
 uv run clutch view watch    # show the live text view
 uv run clutch view stats    # show health and efficiency figures

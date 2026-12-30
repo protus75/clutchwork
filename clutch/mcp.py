@@ -30,6 +30,8 @@ from clutch.journal import Journal, JournalCorruption
 from clutch.lockfile import CommitLock, CommitLockTimeout, LockHeld
 from clutch.providers import ProviderSetupError, child_env
 from clutch.seams import ExecutableNotFound, LocalFileSystem, SubprocessExec
+from clutch.service import ServiceClient, ServiceError, default_socket_path
+from clutch.statedb import default_db_path
 
 DASHBOARD_URI = "ui://clutch/dashboard.html"
 MCP_APP_MIME = "text/html;profile=mcp-app"
@@ -67,6 +69,31 @@ def record_active_repo_from_hook(stdin, *, last_repo_path=None, env=None, fs=Non
     except OSError, ValueError, TypeError, UnicodeError, RecursionError:
         pass
     return {}
+
+
+class ServiceControl(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["ping", "shutdown"]
+    ensure_started: bool = False
+
+
+class ServiceStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project: str | None = None
+    active_only: bool = False
+
+
+class ProjectRegister(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    slug: str
+    root_path: str
+    default_branch: str = "main"
+    active: bool = True
+
+
+class ProjectList(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    active_only: bool = False
 
 
 class Repo(BaseModel):
@@ -190,6 +217,10 @@ HOST_PROMPT_DESCRIPTION = "Render a host-defined prompt from prompts_dir."
 
 
 TOOLS: dict[str, ToolSpec] = {
+    "clutch_service_control": ToolSpec(ServiceControl, ("model", "app")),
+    "clutch_service_status": ToolSpec(ServiceStatus, ("model", "app")),
+    "clutch_project_register": ToolSpec(ProjectRegister, ("model", "app")),
+    "clutch_project_list": ToolSpec(ProjectList, ("model", "app")),
     "clutch_open_dashboard": ToolSpec(Dashboard, ("model", "app")),
     "clutch_app_ui_state": ToolSpec(UiState, ("app",)),
     "clutch_app_config": ToolSpec(AppConfig, ("app",)),
@@ -248,7 +279,26 @@ def _json(value):
     return value
 
 
+async def service_status(client, project, active_only):
+    service = await client.call("ping", ensure_started=True)
+    projects = await client.call("project.list", {"active_only": active_only})
+    params = {}
+    if project is not None:
+        match = next((p for p in projects if project in (p["slug"], p["id"])), None)
+        if match is None:
+            raise ServiceError(f"Unknown project: {project}", code="UNKNOWN_PROJECT")
+        params["project_id"] = match["id"]
+    tickets = await client.call("ticket.list", params)
+    return {"service": service, "projects": projects, "tickets": tickets}
+
+
 def _error(exc):
+    if isinstance(exc, ServiceError):
+        return {
+            "code": exc.code or type(exc).__name__,
+            "message": str(exc) or type(exc).__name__,
+            "paved_road": "check the per-user service status with clutch service ping and retry",
+        }
     if isinstance(exc, LockHeld):
         return {"code": "lock_held", "message": str(exc), "paved_road": "wait for the current writer to finish, then retry"}
     if isinstance(exc, runner.Refusal):
@@ -310,10 +360,12 @@ class ClutchMCPServer:
         connect=duckdb.connect,
         creator=index.default_creator,
         spawn=seams.spawn_detached,
+        service_client=None,
     ):
         self.ui_html_path = ui_html_path if ui_html_path is not None else DEFAULT_DASHBOARD_HTML
         self.creator = creator
         self.spawn = spawn
+        self._client = service_client
         self.cwd = Path(default_cwd or Path.cwd()).resolve()
         self.config_path = config_path
         self.env = dict(os.environ if env is None else env)
@@ -384,7 +436,29 @@ class ClutchMCPServer:
 
         return ask.resolve_prompt(kind, stems, name=name, config=checkout.config, repo=checkout.repo, running_stems=running, draft_stems=drafts)
 
+    def _service_client(self):
+        if self._client is None:
+            self._client = ServiceClient(default_socket_path(self.env), db_path=default_db_path(self.env), spawn=self.spawn)
+        return self._client
+
     def call_tool(self, name, args):
+        if name == "clutch_service_control":
+            client = self._service_client()
+            if args.action == "ping":
+                value = asyncio.run(client.ping(ensure_started=args.ensure_started))
+            else:
+                value = asyncio.run(client.call("shutdown", ensure_started=False))
+            return value, json.dumps(value)
+        if name == "clutch_service_status":
+            value = asyncio.run(service_status(self._service_client(), args.project, args.active_only))
+            return value, json.dumps(value)
+        if name == "clutch_project_register":
+            value = asyncio.run(self._service_client().call("project.register", args.model_dump()))
+            return value, json.dumps(value)
+        if name == "clutch_project_list":
+            projects = asyncio.run(self._service_client().call("project.list", args.model_dump()))
+            value = {"projects": projects}
+            return value, json.dumps(value)
         if name == "clutch_app_ui_state":
             keys = ["details", "steps", "tickets", "box", "stats", "settings", "help"]
             state = {
@@ -686,6 +760,7 @@ class ClutchMCPServer:
                 value, text = self.call_tool(name, args)
                 return {"content": [{"type": "text", "text": text or "(empty)"}], "structuredContent": _json(value)}
             except (
+                ServiceError,
                 runner.Refusal,
                 LockHeld,
                 CommitLockTimeout,

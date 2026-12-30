@@ -104,16 +104,19 @@ class ProviderCallError(Exception):
         self.paved_road = paved_road
 
 
+ENGINE_ENV_VARS = frozenset({"VIRTUAL_ENV", "PYTHONPATH"})
+
+
 def child_env(
     env: Mapping[str, str],
     config: Config | ConfigSnapshot,
     serving: Provider | ConfigSnapshot | None = None,
 ) -> dict[str, str]:
-    """INHERIT-MINUS-SECRETS: the full parent env minus every configured secret, plus only the serving call's own key.
+    """INHERIT-MINUS-SECRETS: the parent env minus engine variables and configured secrets, plus only the serving call's own key.
 
     Every non-LLM child (checks, verification, replay) passes `serving=None` and gets no key at all.
     """
-    out = {k: v for k, v in env.items() if k not in secret_names(config)}
+    out = {k: v for k, v in env.items() if k not in ENGINE_ENV_VARS and k not in secret_names(config)}
     if serving is not None and serving.auth:
         if serving.auth not in env:
             raise ProviderSetupError(f"provider {serving.name!r} needs env var {serving.auth} and it is unset; export it before the run")

@@ -48,6 +48,8 @@ from clutch.providers import (
 from clutch.redact import Redactor
 from clutch.restart import Restart
 from clutch.seams import Clock, CommandNotifications, ExecutableNotFound, LocalFileSystem, ProcessExec, SubprocessExec
+from clutch.service import ServiceClient, ServiceError, ServiceUnavailable, default_socket_path
+from clutch.statedb import default_db_path
 from clutch.status import admission_facts, latest_transitions, lint_admission, order_admission, overdue, project, reject_queue, render, review_admission
 from clutch.storm import StormLedger
 from clutch.tickets import (
@@ -83,6 +85,21 @@ def _config_reloader(path, repo):
 
 def _observe_context(repo, config, config_path, exec_, git, env):
     return observe.Context(repo.resolve(), config.state_dir.resolve(), (config_path or repo / "config.yaml").resolve(), exec_, git, child_env(env, config))
+
+
+async def _service_command(client, args, subverb):
+    if subverb == "ping":
+        return await client.ping(ensure_started=args.start)
+    if subverb == "stop":
+        return await client.call("shutdown", ensure_started=False)
+    if subverb == "status":
+        from clutch.mcp import service_status
+
+        return await service_status(client, args.project, args.active_only)
+    if subverb == "add":
+        root = args.root_path.resolve()
+        return await client.call("project.register", {"slug": args.slug or root.name, "root_path": str(root), "default_branch": args.branch, "active": True})
+    return await client.call("project.list", {"active_only": args.active_only})
 
 
 def _fail(verb, message):
@@ -303,6 +320,85 @@ def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="clutch", usage="%(prog)s [-h] [--config CONFIG] <command> ...", description="Host guides: clutch host docs")
     ap.add_argument("--config", type=Path, help="config path (default: config.yaml at the checkout root)")
     sub = ap.add_subparsers(dest="verb", required=True, metavar="<command>")
+    service = sub.add_parser(
+        "service",
+        help="Inspect and control the per-user service",
+        description="Inspect and control the per-user service. Subcommands: ping, status, stop.",
+        epilog="Examples:\nclutch service ping",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    service_sub = service.add_subparsers(dest="service_verb", required=True)
+    ping = _command(
+        service_sub,
+        "ping",
+        summary="check the per-user service and start it with --start",
+        does="Check the per-user service and start it with --start.",
+        reads="Per-user service socket.",
+        writes="JSON to stdout. Service files on startup.",
+        lock="No checkout lock.",
+        exits="0 on success; 2 on service error.",
+        examples=["clutch service ping --start"],
+    )
+    status = _command(
+        service_sub,
+        "status",
+        summary="show service, projects and tickets",
+        does="Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG.",
+        reads="Per-user service socket.",
+        writes="JSON to stdout. Service files on startup.",
+        lock="No checkout lock.",
+        exits="0 on success; 2 on service error.",
+        examples=["clutch service status --project demo"],
+    )
+    _command(
+        service_sub,
+        "stop",
+        summary="stop the per-user service if running",
+        does="Stop the per-user service if running.",
+        reads="Per-user service socket.",
+        writes="Shutdown request and JSON or a message if already stopped.",
+        lock="No checkout lock.",
+        exits="0 on success; 2 on service error.",
+        examples=["clutch service stop"],
+    )
+    project = sub.add_parser(
+        "project",
+        help="Register and list projects",
+        description="Register and list projects. Subcommands: add, list.",
+        epilog="Examples:\nclutch project add ./demo",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    project_sub = project.add_subparsers(dest="project_verb", required=True)
+    add = _command(
+        project_sub,
+        "add",
+        summary="register a root path with optional --slug and --branch",
+        does="Register a root path with optional --slug and --branch. Defaults are the directory name and main.",
+        reads="Per-user service socket and root path.",
+        writes="JSON to stdout. Service files on startup and project registration.",
+        lock="No checkout lock.",
+        exits="0 on success; 2 on service error.",
+        examples=["clutch project add ./demo"],
+    )
+    project_list = _command(
+        project_sub,
+        "list",
+        summary="list registered projects",
+        does="List registered projects. Use --active-only to select active projects.",
+        reads="Per-user service socket.",
+        writes="JSON to stdout. Service files on startup.",
+        lock="No checkout lock.",
+        exits="0 on success; 2 on service error.",
+        examples=["clutch project list --active-only"],
+    )
+    ping.add_argument("--start", action="store_true")
+    status.add_argument("--project", metavar="SLUG")
+    status.add_argument("--active-only", action="store_true")
+    add.add_argument("root_path", type=Path)
+    add.add_argument("--slug")
+    add.add_argument("--branch", default="main")
+    project_list.add_argument("--active-only", action="store_true")
+
     mcp_group = sub.add_parser(
         "mcp",
         help="run the MCP server",
@@ -1301,6 +1397,7 @@ def main(
     pipeline: runner.Pipeline = runner.pipeline,
     reexec: ProcessExec | None = None,
     spawn: Callable = seams.spawn_detached,
+    service_client=None,
     terminal: tuple[Callable[[], bool], Callable[[str], str]] | None = None,
 ) -> int:
     invocation = list(argv) if argv is not None else sys.argv[1:]
@@ -1320,6 +1417,20 @@ def main(
     repo = Path(cwd) if cwd is not None else Path.cwd()
     env = dict(os.environ) if env is None else env
 
+    if args.verb in {"service", "project"}:
+        subverb = args.service_verb if args.verb == "service" else args.project_verb
+        if service_client is None:
+            service_client = ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)
+        try:
+            print(json.dumps(asyncio.run(_service_command(service_client, args, subverb))))
+        except ServiceUnavailable as exc:
+            if subverb != "stop":
+                return _fail(f"{args.verb} {subverb}", str(exc))
+            print("service not running")
+        except ServiceError as exc:
+            return _fail(f"{args.verb} {subverb}", str(exc))
+        return 0
+
     if args.verb == "mcp":
         from clutch import mcp
 
@@ -1328,10 +1439,10 @@ def main(
             return 0
         try:
             if args.check:
-                mcp.check_server(mcp.ClutchMCPServer(default_cwd=repo, config_path=args.config, env=env, clock=clock))
+                mcp.check_server(mcp.ClutchMCPServer(default_cwd=repo, config_path=args.config, env=env, clock=clock, spawn=spawn, service_client=service_client))
                 print("MCP dashboard and tools verified")
                 return 0
-            mcp.serve_stdio(default_cwd=repo, config_path=args.config, env=env, clock=clock)
+            mcp.serve_stdio(default_cwd=repo, config_path=args.config, env=env, clock=clock, spawn=spawn, service_client=service_client)
         except runner.Refusal as exc:
             return _fail("mcp serve", f"{exc.code}: {exc}")
         except KeyboardInterrupt:
