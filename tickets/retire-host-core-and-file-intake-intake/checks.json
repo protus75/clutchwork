@@ -1,0 +1,267 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "929e88eb2f3a09b955f6e5ab39e02993a7f43bdc",
+  "stem": "retire-host-core-and-file-intake-intake",
+  "passed": true,
+  "changed_files": [
+    "clutch/__main__.py",
+    "clutch/docs/host-authoring.md",
+    "clutch/docs/host-contract.md",
+    "clutch/docs/host-running.md",
+    "clutch/drain.py",
+    "clutch/help.py",
+    "clutch/mcp.py",
+    "clutch/observe.py",
+    "clutch/runner.py",
+    "clutch/serve.py",
+    "clutch/status.py",
+    "clutch/tickets.py",
+    "docs/how-clutch-works.md",
+    "tests/approval.py",
+    "tests/drain_helpers.py",
+    "tests/harness/reliability_battery.py",
+    "tests/integration/test_bug_gate.py",
+    "tests/integration/test_cli.py",
+    "tests/integration/test_control_cli.py",
+    "tests/integration/test_drain.py",
+    "tests/integration/test_drain_upgrade.py",
+    "tests/integration/test_intake_keeps_draft.py",
+    "tests/integration/test_intake_scope.py",
+    "tests/integration/test_ladder.py",
+    "tests/integration/test_lint_verb.py",
+    "tests/integration/test_menu_verb_parity.py",
+    "tests/integration/test_merge.py",
+    "tests/integration/test_provider_cooldown_failover.py",
+    "tests/integration/test_review_command.py",
+    "tests/integration/test_serve_lifecycle.py",
+    "tests/integration/test_serve_scan_head.py",
+    "tests/integration/test_serve_scan_watch_overlap.py",
+    "tests/integration/test_ticket_write_serialization.py",
+    "tests/integration/test_tickets.py",
+    "tests/integration/test_watch.py",
+    "tests/loop_helpers.py",
+    "tests/regress_review_intakes_own_stem.py",
+    "tests/regress_serve_parallel_admission.py",
+    "tests/regress_serve_scan_head.py",
+    "tests/regress_serve_scan_watch_off_exclusive.py",
+    "tests/unit/test_admission_facts.py",
+    "tests/unit/test_boundary_contract_shape.py",
+    "tests/unit/test_drain_no_roadmap.py",
+    "tests/unit/test_drain_report_intake.py",
+    "tests/unit/test_file_intake_retired.py",
+    "tests/unit/test_git_commit.py",
+    "tests/unit/test_intake_plan.py",
+    "tests/unit/test_intake_scope.py",
+    "tests/unit/test_mcp_control_and_tickets.py",
+    "tests/unit/test_menu_admission.py",
+    "tests/unit/test_reject_reason_paths.py",
+    "tests/unit/test_runner_verdict_intake_refused.py",
+    "tests/unit/test_runner_verdict_reread.py",
+    "tests/unit/test_serve_idle_poll.py",
+    "tests/unit/test_serve_scan_head.py",
+    "tests/unit/test_serve_scan_intake_refused.py",
+    "tests/unit/test_serve_scan_watch_locks.py",
+    "tests/unit/test_supervise_idle_hooks.py",
+    "tests/unit/test_ticket_budget_limits.py",
+    "tests/unit/test_ticket_lint_host_hygiene.py",
+    "tests/unit/test_ticket_write_consumers_runner.py",
+    "tests/unit/test_verdict_extension.py",
+    "tests/unit/test_verdict_menu_parity.py"
+  ],
+  "inserted_lines": 456,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.015958
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.013682
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00014162901788949966
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00001630210317671299
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00001037190668284893
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.0798761397600174e-6
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.4060642570257187e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.735985279083252e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6510020941495895e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 16.664958,
+        "passed": 2703,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.3536366999614984,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3455442020203918,
+          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.2786492789164186,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.1695759689901024,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.1244290841277689,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0949479979462922
+        }
+      },
+      "coverage": {
+        "percent": 81.61080761848517,
+        "files": {
+          "clutch/__main__.py": 82.88948069241012,
+          "clutch/drain.py": 62.11031175059952,
+          "clutch/help.py": 100.0,
+          "clutch/mcp.py": 96.18949536560247,
+          "clutch/observe.py": 76.97247706422019,
+          "clutch/runner.py": 72.89617486338798,
+          "clutch/serve.py": 63.089622641509436,
+          "clutch/status.py": 99.36102236421725,
+          "clutch/tickets.py": 91.09217660728117
+        }
+      },
+      "duration_s": 16.7078
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 8.822068,
+        "passed": 342,
+        "failed": 0,
+        "skipped": 2791,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.1436113060917705,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.4414158030413091,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3131766051519662,
+          "tests/integration/test_multi_project_parallel_e2e.py::test_parallel_projects": 1.1833187008742243,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1595354347955436,
+          "tests/integration/test_fileless_pipeline_e2e.py::test_fileless_retry": 1.1221016342751682,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0030425670556724
+        }
+      },
+      "duration_s": 8.847744
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 9.614296
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.037096
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_file_intake_retired.py",
+        "tests/unit/test_main_help.py",
+        "tests/unit/test_help.py",
+        "tests/unit/test_admission_facts.py",
+        "tests/unit/test_boundary_contract_shape.py",
+        "tests/unit/test_daemon_helpers.py",
+        "tests/unit/test_drain_no_roadmap.py",
+        "tests/unit/test_drain_report_intake.py",
+        "tests/unit/test_git_commit.py",
+        "tests/unit/test_mcp_control_and_tickets.py",
+        "tests/unit/test_menu_admission.py",
+        "tests/unit/test_reject_reason_paths.py",
+        "tests/unit/test_runner_verdict_reread.py",
+        "tests/unit/test_serve_idle_poll.py",
+        "tests/unit/test_serve_scan_head.py",
+        "tests/unit/test_serve_scan_watch_locks.py",
+        "tests/unit/test_supervise_idle_hooks.py",
+        "tests/unit/test_ticket_budget_limits.py",
+        "tests/unit/test_ticket_lint_host_hygiene.py",
+        "tests/unit/test_ticket_write_consumers_runner.py",
+        "tests/unit/test_verdict_extension.py",
+        "tests/unit/test_verdict_menu_parity.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_file_intake_retired.py tests/unit/test_main_help.py tests/unit/test_help.py tests/unit/test_admission_facts.py tests/unit/test_boundary_contract_shape.py tests/unit/test_daemon_helpers.py tests/unit/test_drain_no_roadmap.py tests/unit/test_drain_report_intake.py tests/unit/test_git_commit.py tests/unit/test_mcp_control_and_tickets.py tests/unit/test_menu_admission.py tests/unit/test_reject_reason_paths.py tests/unit/test_runner_verdict_reread.py tests/unit/test_serve_idle_poll.py tests/unit/test_serve_scan_head.py tests/unit/test_serve_scan_watch_locks.py tests/unit/test_supervise_idle_hooks.py tests/unit/test_ticket_budget_limits.py tests/unit/test_ticket_lint_host_hygiene.py tests/unit/test_ticket_write_consumers_runner.py tests/unit/test_verdict_extension.py tests/unit/test_verdict_menu_parity.py\nbringing up nodes...\nbringing up nodes...\n\n........................................................................ [ 30%]\n........................................................................ [ 61%]\n........................................................................ [ 91%]\n...................                                                      [100%]\n235 passed in 3.05s\n",
+      "base_red": false,
+      "seconds": 6.730789
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_engine_text_verbs.py::test_no_engine_text_names_dev_py",
+        "tests/integration/test_tickets.py",
+        "tests/integration/test_drain.py",
+        "tests/integration/test_drain_upgrade.py",
+        "tests/integration/test_watch.py",
+        "tests/integration/test_serve_lifecycle.py",
+        "tests/integration/test_serve_scan_head.py",
+        "tests/integration/test_serve_scan_watch_overlap.py",
+        "tests/integration/test_merge.py",
+        "tests/integration/test_inbox.py",
+        "tests/integration/test_bug_gate.py",
+        "tests/integration/test_ladder.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_engine_text_verbs.py::test_no_engine_text_names_dev_py tests/integration/test_tickets.py tests/integration/test_drain.py tests/integration/test_drain_upgrade.py tests/integration/test_watch.py tests/integration/test_serve_lifecycle.py tests/integration/test_serve_scan_head.py tests/integration/test_serve_scan_watch_overlap.py tests/integration/test_merge.py tests/integration/test_inbox.py tests/integration/test_bug_gate.py tests/integration/test_ladder.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 20%]\n.sssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 41%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 62%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 82%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss             [100%]\n1 passed, 347 skipped in 1.77s\n",
+      "base_red": false,
+      "seconds": 9.620851
+    }
+  ]
+}
