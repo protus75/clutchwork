@@ -1,18 +1,18 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "6eb6673679e18418889131fe89b9bfeefb49bd3f",
+  "produced_at_sha": "a404d890f95e94a9f8d9972ceee9b5bf37384ad9",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "attempt": 4,
-  "terminal": "premise_failed",
-  "stage": "implement",
-  "verdict": "reject",
+  "attempt": 5,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "retry",
   "lessons": [
-    "The fence is incomplete, so the ticket's premise is false. clutch/training.py:301 reads diagnosis.json from repo / artifact_path(stem, DIAGNOSIS_FILE) on main. Once the diagnosis lift is gone, new runs leave no exportable diagnosis records and the skipped count grows silently.",
-    "clutch/observe.py:1021-1025 resolves Recent Steps links for run.md, checks.json, review.md and diagnosis.json through ctx.root / artifact_path(...). With the lifts gone, new step links fall back to ticket.md or None. Neither file is in the ticket's Scope fence.",
-    "Re-author the ticket in one of two ways: fence clutch/training.py, clutch/observe.py, their export and snapshot tests, and the help/doc entries for step links; or add a depends-on prerequisite that sources diagnosis and step artifacts from journaled evidence before lifts are removed.",
-    "The committed branch work stays usable: the implementer reports that all four ## Verification commands passed (271 passed, 790 skipped). The revised ticket should keep that diff and add only the training/observe consumers plus their tests.",
-    "docs/training-data-plan.md:41 still says outbox artifacts are committed on main (filed as box-001233-cc1857a6). If the revised ticket fences training.py, fence and update this doc too."
+    "Review found clutch/mergequeue.py:392 calls `ctx.git.restore(worktree, [TICKETS_DIR], source=stem)` before `read_candidate` and `gather_safety_evidence`. That restore brings back stale `tickets/<stem>/review.md` and `run.md` still tracked on main, so a fresh approval is refused.",
+    "Fix in clutch/mergequeue.py, which is in the fence: keep the pre-rebase restore away from this stem's untracked outbox files (`tickets/<stem>/`), or read run.md, review.md and the registered reports before the restore and pass them through. Keep every call through clutch/git.py.",
+    "The same restore can bring back a purged, main-tracked `review-baseline-report.json`, which the empty-diff `merge.write_squash` path would then admit. Make sure admission only sees this run's worktree outbox reports.",
+    "Do not just delete `test_a_rerun_worktree_with_lifted_tracked_copies_is_restored_and_merges` in tests/integration/test_merge.py. Rewrite it: with old run.md, checks.json and review.md tracked on main, the rerun merges using the fresh worktree approval and run record.",
+    "Add the regression next to the rewritten test: merge admission on a stem with historical outbox files tracked on main. Then rerun all four `## Verification` commands as written and keep the rest of the branch's lift-retirement work."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
