@@ -13,9 +13,16 @@ kind: feature
 - docs/workspace-mcp-plan.md#3.8
 - docs/workspace-mcp-plan.md#4.
 - clutch/service.py::ServiceClient
+- clutch/service.py::ServiceDispatcher
 - clutch/service.py::ServiceError
+- clutch/service.py::ServiceUnavailable
+- clutch/service.py::ServiceStartupTimeout
 - clutch/service.py::default_socket_path
+- clutch/statedb.py::_SCHEMA
 - clutch/statedb.py::default_db_path
+- clutch/statedb.py::StateDB.register_project
+- clutch/statedb.py::StateDB.list_projects
+- clutch/statedb.py::StateDB.list_tickets
 - clutch/providers.py::child_env
 - clutch/mcp.py::TOOLS
 - clutch/mcp.py::ClutchMCPServer
@@ -80,19 +87,19 @@ In:
   - Add `service_client=None` keyword parameter to `ClutchMCPServer.__init__` and a helper method `_service_client()` returning the injected client or lazily creating `ServiceClient(default_socket_path(self.env), db_path=default_db_path(self.env), spawn=self.spawn)`.
   - Add four Pydantic models (`ConfigDict(extra="forbid")`) and register them in `TOOLS` with visibility `("model", "app")`:
     - `clutch_service_control` (`action: Literal["ping", "shutdown"]`, `ensure_started: bool = False`): calls `client.ping(ensure_started=args.ensure_started)` for `"ping"` and `client.call("shutdown", ensure_started=False)` for `"shutdown"`.
-    - `clutch_service_status` (`project: str | None = None`, `active_only: bool = False`): calls `client.call("ping", ensure_started=True)`, `client.call("project.list", {"active_only": args.active_only})`, and `client.call("ticket.list", ...)` (when `args.project` is provided, resolves it by matching `slug` or `id` in the listed projects — or via `project.get(slug=args.project)` — raising `ServiceError(f"Unknown project: {args.project}", code="UNKNOWN_PROJECT")` if absent, then passing `{"project_id": matched["id"]}` to `ticket.list`), returning `{"service": ..., "projects": [...], "tickets": [...]}`.
+    - `clutch_service_status` (`project: str | None = None`, `active_only: bool = False`): calls `client.call("ping", ensure_started=True)`, `client.call("project.list", {"active_only": args.active_only})`, and `client.call("ticket.list", ...)` (when `args.project` is provided, finds the matching project in the returned `projects` list where `p["slug"] == args.project or p["id"] == args.project`, raising `ServiceError(f"Unknown project: {args.project}", code="UNKNOWN_PROJECT")` if absent, then passes `{"project_id": matched["id"]}` to `ticket.list`), returning `{"service": ..., "projects": [...], "tickets": [...]}`.
     - `clutch_project_register` (`slug: str`, `root_path: str`, `default_branch: str = "main"`, `active: bool = True`): calls `client.call("project.register", {"slug": args.slug, "root_path": args.root_path, "default_branch": args.default_branch, "active": args.active})`.
     - `clutch_project_list` (`active_only: bool = False`): calls `client.call("project.list", {"active_only": args.active_only})`, returning `{"projects": [...]}`.
   - Handle all four service tools in `call_tool()` BEFORE `self.checkout(args.repo)` so they require no `tickets/` directory or `config.yaml` and never touch target repositories.
-  - Extend `_error(exc)` to format `ServiceError` as `{"code": exc.code or type(exc).__name__, "message": str(exc) or type(exc).__name__, "paved_road": "check the per-user service status with clutch service ping and retry"}`, and catch `ServiceError` in `ClutchMCPServer.dispatch("tools/call", ...)`.
+  - Extend `_error(exc)` to format `ServiceError` (including its subclasses `ServiceUnavailable` and `ServiceStartupTimeout`) as `{"code": exc.code or type(exc).__name__, "message": str(exc) or type(exc).__name__, "paved_road": "check the per-user service status with clutch service ping and retry"}`, and catch `ServiceError` in `ClutchMCPServer.dispatch("tools/call", ...)`.
 - `clutch/__main__.py`:
   - Import `ServiceClient`, `ServiceError`, `ServiceUnavailable`, `default_socket_path` from `clutch.service` and `default_db_path` from `clutch.statedb` (never import `StateDB` or open `state.duckdb`).
   - Add `service_client=None` keyword parameter to `main()`.
   - Add top-level `service` group (`ping [--start]`, `status [--project SLUG] [--active-only]`, `stop`) and `project` group (`add <root_path> [--slug SLUG] [--branch BRANCH]`, `list [--active-only]`) in `_parser()` using `_command()` with complete descriptions, lock/exit docs, and parseable examples.
   - Handle `args.verb in {"service", "project"}` before `load_config()` using the injected `service_client` or `ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)`:
     - `service ping [--start]`: calls `client.ping(ensure_started=args.start)` and prints JSON.
-    - `service status [--project SLUG] [--active-only]`: calls `ping` (`ensure_started=True`), `project.list`, and `ticket.list` (filtering by matched project `id` when `--project` is given, or raising `ServiceError(..., code="UNKNOWN_PROJECT")`), and prints JSON `{"service": ..., "projects": [...], "tickets": [...]}`.
-    - `service stop`: calls `client.call("shutdown", ensure_started=False)` and prints JSON; on `ServiceUnavailable`, prints `"service not running"` and returns `0`.
+    - `service status [--project SLUG] [--active-only]`: calls `ping` (`ensure_started=True`), `project.list` (`{"active_only": args.active_only}`), and `ticket.list` (when `--project` is given, matches `p["slug"] == args.project or p["id"] == args.project` in the returned `projects` list, raising `ServiceError(f"Unknown project: {args.project}", code="UNKNOWN_PROJECT")` if absent, and passes `{"project_id": matched["id"]}` to `ticket.list`), and prints JSON `{"service": ..., "projects": [...], "tickets": [...]}`.
+    - `service stop`: calls `client.call("shutdown", ensure_started=False)` and prints JSON; catches `ServiceUnavailable` (a `ServiceError` subclass) before the general `ServiceError` handler, printing `"service not running"` and returning `0`.
     - `project add <root_path> [--slug SLUG] [--branch BRANCH]`: resolves `Path(args.root_path).resolve()` (defaulting `slug` to that path's `.name` and `default_branch` to `"main"`), calls `client.call("project.register", ...)` and prints JSON.
     - `project list [--active-only]`: calls `client.call("project.list", {"active_only": args.active_only})` and prints JSON.
     - On `ServiceError`, calls `_fail(f"{args.verb} {subverb}", ...)` and returns exit `2`.
