@@ -1,0 +1,189 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "5373f17c491220bf9adcbf92a747e3f5033178ed",
+  "stem": "fix-main-integration-test-failures",
+  "passed": true,
+  "changed_files": [
+    "tests/integration/test_authoring_document_test_rule.py",
+    "tests/integration/test_repo_requisition_sonnet.py",
+    "tests/unit/repro_invoice_tolerant_reader.py",
+    "tests/unit/test_box_policy_defaults_draft.py",
+    "tests/unit/test_invoice_tolerant_reader.py"
+  ],
+  "inserted_lines": 19,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.057941
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.013339
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000012726988643407822
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.342997610569e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000011774944141507149
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.2370368242263794e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000400888966396451
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.6349443942308426e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6188714653253555e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.0149163901805878e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 16.146702,
+        "passed": 2615,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.8488219678401947,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.412151982076466,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.3757706282194704,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2639961657114327
+        }
+      },
+      "coverage": {
+        "percent": 79.8370917261857,
+        "files": {}
+      },
+      "duration_s": 16.187399
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 18.954844,
+        "passed": 333,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8672917541116476,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.4040246489457786,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3676962782628834,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0738122949842364,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0049880335573107
+        }
+      },
+      "duration_s": 18.980297
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.069655
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.348517
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_authoring_document_test_rule.py",
+        "tests/integration/test_repository_config_valid.py",
+        "tests/integration/test_git_fake_adoption.py",
+        "tests/integration/test_shared_fakes_guard.py",
+        "tests/unit/test_invoice_tolerant_reader.py",
+        "tests/unit/test_box_policy_defaults_draft.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_authoring_document_test_rule.py tests/integration/test_repository_config_valid.py tests/integration/test_git_fake_adoption.py tests/integration/test_shared_fakes_guard.py tests/unit/test_invoice_tolerant_reader.py tests/unit/test_box_policy_defaults_draft.py\nbringing up nodes...\nbringing up nodes...\n\n........................                                                 [100%]\n24 passed in 2.18s\n",
+      "base_red": false,
+      "seconds": 9.493608
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "python",
+        "tests/unit/repro_invoice_tolerant_reader.py"
+      ],
+      "rc": 0,
+      "tail": "{\"regression_result\": \"pass\"}\n",
+      "base_red": false,
+      "seconds": 6.48661
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "python",
+        "-c",
+        "from pathlib import Path; assert not Path('tests/integration/test_repo_requisition_sonnet.py').exists()"
+      ],
+      "rc": 0,
+      "tail": "",
+      "base_red": false,
+      "seconds": 0.073158
+    }
+  ]
+}
