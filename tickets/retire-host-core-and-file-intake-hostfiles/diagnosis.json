@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "cd08f56f84d472021472e770349b308fb5dde43f",
+  "stem": "retire-host-core-and-file-intake-hostfiles",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "reject",
+  "lessons": [
+    "The ticket cannot pass as written. Removing \"core_drift\" from clutch/gates.py::ENGINE_GATE_CODES cuts the set to 11 codes, but tests/unit/test_meta_drift_gate.py:17 asserts len(ENGINE_GATE_CODES) == 12. That test is outside the scope fence, so the implementer cannot change it.",
+    "Refile with tests/unit/test_meta_drift_gate.py added to the scope fence and the Scope In test list. Change line 17 to assert len(ENGINE_GATE_CODES) == 11, matching the core_drift removal in this ticket's Boundary contract.",
+    "A grep of tests/ for ENGINE_GATE_CODES ==, core_drift and hostfiles finds no other unfenced file. Every other match is already fenced or listed for deletion. Keep the rest of the diff as it is: the Verification commands and the full unit run passed apart from this one test.",
+    "To prevent repeats, the author should grep tests/ for every changed closed-set constant, including count assertions like len(ENGINE_GATE_CODES), and fence each test that pins a changed name, value or count, as the fence rule in CLAUDE.md requires."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
