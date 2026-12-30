@@ -1,0 +1,108 @@
+{
+  "attempt": 0,
+  "stage": "implement",
+  "terminal": "premise_failed",
+  "findings": [
+    {
+      "code": "fence_gap",
+      "path": "eval/diagnose.py",
+      "line": 22,
+      "message": "Imports CommitLock and supplies commit_lock to Git at line 236.",
+      "paved_road": "Fence this file and remove the import and constructor argument.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "eval/harness.py",
+      "line": 35,
+      "message": "Imports CommitLock and supplies commit_lock to Git at lines 448 and 534.",
+      "paved_road": "Fence this file and migrate both Git constructions.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "eval/visual_harness.py",
+      "line": 19,
+      "message": "Imports CommitLock and supplies commit_lock to Git at line 166.",
+      "paved_road": "Fence this file and remove the import and constructor argument.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "hosts/fixture/bin/claude",
+      "line": 64,
+      "message": "The fixture imports CommitLock and supplies commit_lock to Git at line 67.",
+      "paved_road": "Fence the fixture and migrate its Git construction.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_unified_serve_e2e.py",
+      "line": 17,
+      "message": "The test imports the deleted CommitLock and passes the removed constructor argument at line 38.",
+      "paved_road": "Fence this test and remove both references.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_git_fake.py",
+      "line": 65,
+      "message": "The test requires GitFake._commit_lock, which the ticket removes.",
+      "paved_road": "Fence this test and remove the obsolete assertion while retaining main_write coverage.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_main_help.py",
+      "line": 107,
+      "message": "The meta refresh help test requires the obsolete text 'Commit lock only.'",
+      "paved_road": "Fence this test and update the refresh lock expectation to 'None.'",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_intake_plan.py",
+      "line": 42,
+      "message": "The intake fixture explicitly assigns the retired _commit_lock attribute, contrary to the required migration of all test helpers.",
+      "paved_road": "Fence this test and remove the obsolete assignment and unused lock fixture.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_menu_admission.py",
+      "line": 266,
+      "message": "The menu admission fixture explicitly assigns the retired _commit_lock attribute.",
+      "paved_road": "Fence this test and remove the obsolete assignment and any resulting unused import.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/regress_merge_config_local.py",
+      "line": 18,
+      "message": "The regression fixture still constructs a Git substitute with _commit_lock.",
+      "paved_road": "Fence this regression fixture and remove the obsolete attribute.",
+      "kind": null,
+      "unit": null
+    }
+  ],
+  "reason": null,
+  "diff_stat": " clutch/__main__.py                                 |  14 +-\n clutch/docs/host-contract.md                       |   4 +-\n clutch/doctor.py                                   |   4 +-\n clutch/git.py                                      |  25 +--\n clutch/help.py                                     |   2 +-\n clutch/lockfile.py                                 |  55 +-----\n clutch/mcp.py                                      |   5 +-\n clutch/merge.py                                    |   3 +-\n clutch/observe.py                                  |   4 +-\n clutch/providers.py                                |   5 +-\n clutch/serve.py                                    |  12 +-\n clutch/tickets.py                                  |  65 ++++---\n docs/how-clutch-works.md                           |  18 +-\n tests/approval.py                                  |   3 +-\n tests/git_fake.py                                  |   1 -\n tests/harness/daemon_soak.py                       |   5 +-\n tests/harness/host_loop.py                         |   3 +-\n tests/harness/reliability_battery.py               |   5 +-\n tests/harness/shakeout/bench.py                    |   3 +-\n tests/harness/shakeout/run.py                      |   3 +-\n tests/integration/test_author.py                   |   6 +-\n tests/integration/test_box.py                      |   6 +-\n tests/integration/test_checkpoint.py               |   5 +-\n tests/integration/test_cli.py                      |   1 -\n tests/integration/test_control_cli.py              |  20 +--\n tests/integration/test_daemon_composition.py       |   1 -\n tests/integration/test_daemon_soak.py              |   3 +-\n tests/integration/test_daemon_soak_runner.py       |   3 +-\n tests/integration/test_drain.py                    |   7 +-\n tests/integration/test_fileless_pipeline_e2e.py    |   4 +-\n tests/integration/test_fixture_host.py             |   2 -\n tests/integration/test_gates.py                    |   3 +-\n tests/integration/test_git.py                      |  74 ++------\n tests/integration/test_git_merged_tickets.py       |   2 +-\n tests/integration/test_git_tree_id.py              |   3 +-\n tests/integration/test_host_onboarding_doc.py      |   2 +-\n tests/integration/test_image_candidates_select.py  |   5 +-\n tests/integration/test_inbox.py                    |   4 +-\n tests/integration/test_lint_verb.py                |   3 +-\n tests/integration/test_lockfile.py                 |  42 -----\n tests/integration/test_menu_verb_parity.py         |   3 +-\n tests/integration/test_merge.py                    |   1 -\n tests/integration/test_mergequeue.py               |   1 -\n tests/integration/test_meta_refresh_commit_lock.py |  17 --\n tests/integration/test_reconcile.py                |   3 +-\n tests/integration/test_reject_queue.py             |   5 +-\n tests/integration/test_release.py                  |   4 +-\n tests/integration/test_release_publish.py          |   4 +-\n tests/integration/test_requisition.py              |   3 +-\n tests/integration/test_review_command.py           |  25 ---\n tests/integration/test_roadmap_merged.py           |   3 +-\n tests/integration/test_roadmap_named_stem.py       |   4 +-\n tests/integration/test_roadmap_refile.py           |   4 +-\n tests/integration/test_roadmap_ship.py             |   4 +-\n tests/integration/test_roadmap_status.py           |   4 +-\n tests/integration/test_snapshot_cache_facts.py     |   2 +-\n tests/integration/test_stages.py                   |   1 -\n tests/integration/test_stale_running.py            |   5 +-\n tests/integration/test_status.py                   |   4 +-\n .../integration/test_ticket_write_serialization.py |  61 ++-----\n tests/integration/test_tickets.py                  |  34 +---\n tests/integration/test_watch.py                    |  29 +---\n tests/mcp_app_dashboard.js                         |   4 +-\n tests/mcp_app_dashboard_history.js                 |   4 +-\n tests/mcp_app_dashboard_pin_action_repo.js         |   2 +-\n tests/mcp_app_dashboard_proxy_recovery.js          |   2 +-\n tests/mcp_app_dashboard_stopped.js                 |   4 +-\n tests/mcp_app_dashboard_switch_errors.js           |   4 +-\n tests/misc_helpers.py                              |   6 -\n tests/regress_retro_reemit_skip.py                 |   1 -\n tests/regress_status_optional_locks.py             |   3 +-\n tests/ui_shared_renderers.js                       |   2 +-\n tests/unit/test_commit_lock.py                     | 190 ---------------------\n tests/unit/test_commit_lock_retired.py             |  35 ++++\n tests/unit/test_evidence_rusage_record.py          |   2 +-\n tests/unit/test_git_commit.py                      |  41 +----\n tests/unit/test_git_commit_edit.py                 |  20 +--\n tests/unit/test_git_main_write.py                  |   2 +-\n tests/unit/test_git_merged_tickets_parse.py        |   2 +-\n tests/unit/test_git_ticket_touches.py              |   2 +-\n tests/unit/test_git_tree_id.py                     |   8 +-\n tests/unit/test_help.py                            |   2 +-\n tests/unit/test_history_limits.py                  |   1 -\n tests/unit/test_intake_commit_lock_release.py      |  82 ---------\n tests/unit/test_intake_lock_order.py               |  80 ---------\n tests/unit/test_main_ticket_group.py               |   2 +-\n tests/unit/test_main_ticket_verdicts.py            |   2 +-\n tests/unit/test_main_view_group.py                 |   3 +-\n tests/unit/test_mcp_control_and_tickets.py         |   3 +-\n tests/unit/test_merge_dirty_commit_lock.py         |  39 -----\n .../test_mergequeue_reset_on_incomplete_admit.py   |   4 +-\n tests/unit/test_misc_helpers.py                    |  18 +-\n tests/unit/test_reject_reason_paths.py             |   2 +-\n tests/unit/test_release.py                         |  10 +-\n tests/unit/test_release_changelog.py               |   2 +-\n tests/unit/test_release_publish.py                 |   4 +-\n tests/unit/test_serve_commit_lock_timeout.py       | 118 -------------\n tests/unit/test_stats_boundary_outcomes.py         |   2 +-\n tests/unit/test_ticket_write_consumers_rework.py   |  19 +--\n tests/unit/test_verdict_extension.py               |   2 +-\n tests/vscode_draw_failure.js                       |   2 +-\n vscode-clutchwork/media/view.js                    |   6 +-\n 102 files changed, 229 insertions(+), 1164 deletions(-)\n",
+  "stage_log_tail": "{\"outcome\":\"premise_failed\",\"summary\":\"Committed the in-fence lock retirement as 10443026b, but ten out-of-fence files still reference the retired API or require its old behavior.\",\"surprises\":\"Both verification commands passed sequentially with 19 unit tests and 64 integration tests passing, and 31 integration tests skipped by repository policy. All 191 affected unit tests passed. Mutation checks caught the restored symbols, constructor compatibility paths, help topic and snapshot fields. The regenerated dashboard is ignored by Git, so its renderer source is committed. The engine lock and Git.main_write remain intact.\",\"second_problems\":[{\"summary\":\"clutch/docs/host-running.md:58 still describes meta refresh as taking the commit lock.\"},{\"summary\":\"docs/roadmap-driver-plan.md:142 still describes concurrent roadmap edits as contending on commit.lock.\"}],\"dead_ends\":\"Removing only the production lock would leave callers and test fixtures broken, so all fenced consumers were migrated without compatibility shims.\",\"predicted_vs_actual\":\"Expected 20 minutes, completed the in-fence work within budget.\",\"findings\":[{\"code\":\"fence_gap\",\"path\":\"eval/diagnose.py\",\"line\":22,\"message\":\"Imports CommitLock and supplies commit_lock to Git at line 236.\",\"paved_road\":\"Fence this file and remove the import and constructor argument.\"},{\"code\":\"fence_gap\",\"path\":\"eval/harness.py\",\"line\":35,\"message\":\"Imports CommitLock and supplies commit_lock to Git at lines 448 and 534.\",\"paved_road\":\"Fence this file and migrate both Git constructions.\"},{\"code\":\"fence_gap\",\"path\":\"eval/visual_harness.py\",\"line\":19,\"message\":\"Imports CommitLock and supplies commit_lock to Git at line 166.\",\"paved_road\":\"Fence this file and remove the import and constructor argument.\"},{\"code\":\"fence_gap\",\"path\":\"hosts/fixture/bin/claude\",\"line\":64,\"message\":\"The fixture imports CommitLock and supplies commit_lock to Git at line 67.\",\"paved_road\":\"Fence the fixture and migrate its Git construction.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_unified_serve_e2e.py\",\"line\":17,\"message\":\"The test imports the deleted CommitLock and passes the removed constructor argument at line 38.\",\"paved_road\":\"Fence this test and remove both references.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_git_fake.py\",\"line\":65,\"message\":\"The test requires GitFake._commit_lock, which the ticket removes.\",\"paved_road\":\"Fence this test and remove the obsolete assertion while retaining main_write coverage.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_main_help.py\",\"line\":107,\"message\":\"The meta refresh help test requires the obsolete text 'Commit lock only.'\",\"paved_road\":\"Fence this test and update the refresh lock expectation to 'None.'\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_intake_plan.py\",\"line\":42,\"message\":\"The intake fixture explicitly assigns the retired _commit_lock attribute, contrary to the required migration of all test helpers.\",\"paved_road\":\"Fence this test and remove the obsolete assignment and unused lock fixture.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_menu_admission.py\",\"line\":266,\"message\":\"The menu admission fixture explicitly assigns the retired _commit_lock attribute.\",\"paved_road\":\"Fence this test and remove the obsolete assignment and any resulting unused import.\"},{\"code\":\"fence_gap\",\"path\":\"tests/regress_merge_config_local.py\",\"line\":18,\"message\":\"The regression fixture still constructs a Git substitute with _commit_lock.\",\"paved_road\":\"Fence this regression fixture and remove the obsolete attribute.\"}]}",
+  "events_tail": "\"item\":{\"id\":\"item_58\",\"type\":\"agent_message\",\"text\":\"{\\\"outcome\\\":\\\"premise_failed\\\",\\\"summary\\\":\\\"Committed the in-fence lock retirement as 10443026b, but ten out-of-fence files still reference the retired API or require its old behavior.\\\",\\\"surprises\\\":\\\"Both verification commands passed sequentially with 19 unit tests and 64 integration tests passing, and 31 integration tests skipped by repository policy. All 191 affected unit tests passed. Mutation checks caught the restored symbols, constructor compatibility paths, help topic and snapshot fields. The regenerated dashboard is ignored by Git, so its renderer source is committed. The engine lock and Git.main_write remain intact.\\\",\\\"second_problems\\\":[{\\\"summary\\\":\\\"clutch/docs/host-running.md:58 still describes meta refresh as taking the commit lock.\\\"},{\\\"summary\\\":\\\"docs/roadmap-driver-plan.md:142 still describes concurrent roadmap edits as contending on commit.lock.\\\"}],\\\"dead_ends\\\":\\\"Removing only the production lock would leave callers and test fixtures broken, so all fenced consumers were migrated without compatibility shims.\\\",\\\"predicted_vs_actual\\\":\\\"Expected 20 minutes, completed the in-fence work within budget.\\\",\\\"findings\\\":[{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"eval/diagnose.py\\\",\\\"line\\\":22,\\\"message\\\":\\\"Imports CommitLock and supplies commit_lock to Git at line 236.\\\",\\\"paved_road\\\":\\\"Fence this file and remove the import and constructor argument.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"eval/harness.py\\\",\\\"line\\\":35,\\\"message\\\":\\\"Imports CommitLock and supplies commit_lock to Git at lines 448 and 534.\\\",\\\"paved_road\\\":\\\"Fence this file and migrate both Git constructions.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"eval/visual_harness.py\\\",\\\"line\\\":19,\\\"message\\\":\\\"Imports CommitLock and supplies commit_lock to Git at line 166.\\\",\\\"paved_road\\\":\\\"Fence this file and remove the import and constructor argument.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"hosts/fixture/bin/claude\\\",\\\"line\\\":64,\\\"message\\\":\\\"The fixture imports CommitLock and supplies commit_lock to Git at line 67.\\\",\\\"paved_road\\\":\\\"Fence the fixture and migrate its Git construction.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_unified_serve_e2e.py\\\",\\\"line\\\":17,\\\"message\\\":\\\"The test imports the deleted CommitLock and passes the removed constructor argument at line 38.\\\",\\\"paved_road\\\":\\\"Fence this test and remove both references.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_git_fake.py\\\",\\\"line\\\":65,\\\"message\\\":\\\"The test requires GitFake._commit_lock, which the ticket removes.\\\",\\\"paved_road\\\":\\\"Fence this test and remove the obsolete assertion while retaining main_write coverage.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_main_help.py\\\",\\\"line\\\":107,\\\"message\\\":\\\"The meta refresh help test requires the obsolete text 'Commit lock only.'\\\",\\\"paved_road\\\":\\\"Fence this test and update the refresh lock expectation to 'None.'\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_intake_plan.py\\\",\\\"line\\\":42,\\\"message\\\":\\\"The intake fixture explicitly assigns the retired _commit_lock attribute, contrary to the required migration of all test helpers.\\\",\\\"paved_road\\\":\\\"Fence this test and remove the obsolete assignment and unused lock fixture.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_menu_admission.py\\\",\\\"line\\\":266,\\\"message\\\":\\\"The menu admission fixture explicitly assigns the retired _commit_lock attribute.\\\",\\\"paved_road\\\":\\\"Fence this test and remove the obsolete assignment and any resulting unused import.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/regress_merge_config_local.py\\\",\\\"line\\\":18,\\\"message\\\":\\\"The regression fixture still constructs a Git substitute with _commit_lock.\\\",\\\"paved_road\\\":\\\"Fence this regression fixture and remove the obsolete attribute.\\\"}]}\",\"phase\":\"final_answer\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":2463855,\"cached_input_tokens\":2371673,\"cache_write_input_tokens\":0,\"output_tokens\":7662,\"reasoning_output_tokens\":215}}\n",
+  "wall_seconds": 279.835244,
+  "usd": 1.0,
+  "run_record": "tickets/retire-host-core-and-file-intake-commit-lock/run.md",
+  "provider": "codex",
+  "model": "gpt-6.3-astra",
+  "usd_estimated": true,
+  "budget_capable": false
+}
