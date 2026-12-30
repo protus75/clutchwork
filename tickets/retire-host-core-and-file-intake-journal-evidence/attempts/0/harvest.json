@@ -1,0 +1,72 @@
+{
+  "attempt": 0,
+  "stage": "implement",
+  "terminal": "premise_failed",
+  "findings": [
+    {
+      "code": "fence_gap",
+      "path": "clutch/scorecard.py",
+      "line": 100,
+      "message": "The scorecard reads Check durations and observations only from effect completions, leaving both test_completed_check_durations_and_rendering cases with empty surfaces.",
+      "paved_road": "Extend the fence to clutch/scorecard.py and consume the latest check_invoice observations and durations at their journal event positions.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_mcp_tools.py",
+      "line": 342,
+      "message": "test_collect_stats_filters_invoices requires git show and a ticket-plane completion key, contradicting the signal-only stats contract.",
+      "paved_road": "Extend the fence to this test and replace its completion fixtures and expectations with check_invoice signals, tuple keys and zero Git reads.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_review_panel_use.py",
+      "line": 111,
+      "message": "Two single-review cases require an empty journal and the panel combination case requires exactly one panel_facts signal, excluding the required review_record.",
+      "paved_road": "Extend the fence to this test and assert the review_record alongside the existing single-review and panel expectations.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_images_gate.py",
+      "line": 93,
+      "message": "test_check_runs_render_before_gate supplies a driver without a journal and fails when admitted Check appends its signal.",
+      "paved_road": "Extend the fence to this test and provide a writable FakeJournal on its driver.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_stages_render_check.py",
+      "line": 67,
+      "message": "test_check_wiring supplies a driver without a journal and fails at the required Check signal append.",
+      "paved_road": "Extend the fence to this test and provide a writable FakeJournal on its driver.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_meta_drift_check.py",
+      "line": 92,
+      "message": "All three test_check_outcome cases supply a read-only journal fake without append, preventing admitted Check from recording its invoice.",
+      "paved_road": "Extend the fence to this test and replace the read-only journal stub with FakeJournal.",
+      "kind": null,
+      "unit": null
+    }
+  ],
+  "reason": null,
+  "diff_stat": " clutch/journal.py                           |   2 +\n clutch/retro.py                             |  64 ++++++++--------\n clutch/stages.py                            |   2 +\n clutch/stats.py                             |  35 +++++----\n clutch/triage.py                            |  43 ++++-------\n docs/how-clutch-works.md                    |   4 +-\n tests/harness/host_loop.py                  |  16 ++--\n tests/integration/test_closed_sets.py       |   2 +\n tests/integration/test_host_loop.py         |   2 +-\n tests/integration/test_invoice_journal.py   | 114 ++++++++++++++++++++++++++++\n tests/integration/test_retro.py             |  18 +----\n tests/integration/test_scorecard.py         |  20 ++---\n tests/integration/test_stats.py             |   8 +-\n tests/integration/test_triage.py            |  12 +--\n tests/unit/repro_invoice_tolerant_reader.py |   8 +-\n tests/unit/test_gate_report_duration.py     |  16 ++--\n tests/unit/test_invoice_tolerant_reader.py  |   7 +-\n tests/unit/test_retro_due_owner.py          |   6 +-\n tests/unit/test_retro_measurements.py       |   8 +-\n tests/unit/test_stats_sizing.py             |  29 ++++---\n 20 files changed, 253 insertions(+), 163 deletions(-)\n",
+  "stage_log_tail": "{\"outcome\":\"premise_failed\",\"summary\":\"Committed the in-scope signal writers, reader migrations, tests and documentation as 377de20f8, but six required files are outside the scope fence.\",\"surprises\":\"Final sequential verification produced 7 passed and 96 skipped, then 69 skipped, then 38 passed and 2 failed. Both scorecard duration failures passed on base 277b71777. Nine additional failures in targeted consumer tests also passed on base. The closed-set assertion passed directly, and the signal scan found both new names but reproduced an existing roadmap_gate mismatch on base. Changed-file lint and formatting passed. Mutation checks exposed the intended incorrect implementations and were restored.\",\"second_problems\":[{\"summary\":\"The existing signal vocabulary scan fails on base because roadmap_gate is listed in SIGNAL_NAMES but absent from the engine signal scan.\"}],\"dead_ends\":\"The scorecard processes Check observations and durations only inside its effect-completion branch, so changing retro alone cannot preserve scorecard results from plain signals.\",\"predicted_vs_actual\":\"Expected 30 minutes. The in-scope implementation and verification finished within budget.\",\"findings\":[{\"code\":\"fence_gap\",\"path\":\"clutch/scorecard.py\",\"line\":100,\"message\":\"The scorecard reads Check durations and observations only from effect completions, leaving both test_completed_check_durations_and_rendering cases with empty surfaces.\",\"paved_road\":\"Extend the fence to clutch/scorecard.py and consume the latest check_invoice observations and durations at their journal event positions.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_mcp_tools.py\",\"line\":342,\"message\":\"test_collect_stats_filters_invoices requires git show and a ticket-plane completion key, contradicting the signal-only stats contract.\",\"paved_road\":\"Extend the fence to this test and replace its completion fixtures and expectations with check_invoice signals, tuple keys and zero Git reads.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_review_panel_use.py\",\"line\":111,\"message\":\"Two single-review cases require an empty journal and the panel combination case requires exactly one panel_facts signal, excluding the required review_record.\",\"paved_road\":\"Extend the fence to this test and assert the review_record alongside the existing single-review and panel expectations.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_images_gate.py\",\"line\":93,\"message\":\"test_check_runs_render_before_gate supplies a driver without a journal and fails when admitted Check appends its signal.\",\"paved_road\":\"Extend the fence to this test and provide a writable FakeJournal on its driver.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_stages_render_check.py\",\"line\":67,\"message\":\"test_check_wiring supplies a driver without a journal and fails at the required Check signal append.\",\"paved_road\":\"Extend the fence to this test and provide a writable FakeJournal on its driver.\"},{\"code\":\"fence_gap\",\"path\":\"tests/unit/test_meta_drift_check.py\",\"line\":92,\"message\":\"All three test_check_outcome cases supply a read-only journal fake without append, preventing admitted Check from recording its invoice.\",\"paved_road\":\"Extend the fence to this test and replace the read-only journal stub with FakeJournal.\"}]}",
+  "events_tail": " Journal admitted Check and Review evidence and migrate signal readers (partial)\\n 20 files changed, 253 insertions(+), 163 deletions(-)\\n create mode 100644 tests/integration/test_invoice_journal.py\\n\\n\\n\",\"exit_code\":0,\"status\":\"completed\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_80\",\"type\":\"tool_call\",\"tool\":\"exec\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_82\",\"type\":\"agent_message\",\"text\":\"{\\\"outcome\\\":\\\"premise_failed\\\",\\\"summary\\\":\\\"Committed the in-scope signal writers, reader migrations, tests and documentation as 377de20f8, but six required files are outside the scope fence.\\\",\\\"surprises\\\":\\\"Final sequential verification produced 7 passed and 96 skipped, then 69 skipped, then 38 passed and 2 failed. Both scorecard duration failures passed on base 277b71777. Nine additional failures in targeted consumer tests also passed on base. The closed-set assertion passed directly, and the signal scan found both new names but reproduced an existing roadmap_gate mismatch on base. Changed-file lint and formatting passed. Mutation checks exposed the intended incorrect implementations and were restored.\\\",\\\"second_problems\\\":[{\\\"summary\\\":\\\"The existing signal vocabulary scan fails on base because roadmap_gate is listed in SIGNAL_NAMES but absent from the engine signal scan.\\\"}],\\\"dead_ends\\\":\\\"The scorecard processes Check observations and durations only inside its effect-completion branch, so changing retro alone cannot preserve scorecard results from plain signals.\\\",\\\"predicted_vs_actual\\\":\\\"Expected 30 minutes. The in-scope implementation and verification finished within budget.\\\",\\\"findings\\\":[{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"clutch/scorecard.py\\\",\\\"line\\\":100,\\\"message\\\":\\\"The scorecard reads Check durations and observations only from effect completions, leaving both test_completed_check_durations_and_rendering cases with empty surfaces.\\\",\\\"paved_road\\\":\\\"Extend the fence to clutch/scorecard.py and consume the latest check_invoice observations and durations at their journal event positions.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_mcp_tools.py\\\",\\\"line\\\":342,\\\"message\\\":\\\"test_collect_stats_filters_invoices requires git show and a ticket-plane completion key, contradicting the signal-only stats contract.\\\",\\\"paved_road\\\":\\\"Extend the fence to this test and replace its completion fixtures and expectations with check_invoice signals, tuple keys and zero Git reads.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_review_panel_use.py\\\",\\\"line\\\":111,\\\"message\\\":\\\"Two single-review cases require an empty journal and the panel combination case requires exactly one panel_facts signal, excluding the required review_record.\\\",\\\"paved_road\\\":\\\"Extend the fence to this test and assert the review_record alongside the existing single-review and panel expectations.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_images_gate.py\\\",\\\"line\\\":93,\\\"message\\\":\\\"test_check_runs_render_before_gate supplies a driver without a journal and fails when admitted Check appends its signal.\\\",\\\"paved_road\\\":\\\"Extend the fence to this test and provide a writable FakeJournal on its driver.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_stages_render_check.py\\\",\\\"line\\\":67,\\\"message\\\":\\\"test_check_wiring supplies a driver without a journal and fails at the required Check signal append.\\\",\\\"paved_road\\\":\\\"Extend the fence to this test and provide a writable FakeJournal on its driver.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/unit/test_meta_drift_check.py\\\",\\\"line\\\":92,\\\"message\\\":\\\"All three test_check_outcome cases supply a read-only journal fake without append, preventing admitted Check from recording its invoice.\\\",\\\"paved_road\\\":\\\"Extend the fence to this test and replace the read-only journal stub with FakeJournal.\\\"}]}\",\"phase\":\"final_answer\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":2367437,\"cached_input_tokens\":2289292,\"cache_write_input_tokens\":0,\"output_tokens\":10606,\"reasoning_output_tokens\":367}}\n",
+  "wall_seconds": 331.575138,
+  "usd": 1.0,
+  "run_record": "tickets/retire-host-core-and-file-intake-journal-evidence/run.md",
+  "provider": "codex",
+  "model": "gpt-6.3-astra",
+  "usd_estimated": true,
+  "budget_capable": false
+}
