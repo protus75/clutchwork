@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-All 117 verification tests passed sequentially with 94.48% coverage. The prior implementation remains committed, and the worktree is clean.
+The previous implementation was already committed on the branch, so only the newly fenced assertion required a change.
 
 ## Dead ends
 
-Changing the parser to satisfy the existing three-command assertion would violate the required fold CLI contract.
+Kept the exact subcommand assertion instead of weakening it, preserving detection of unexpected commands.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-20 minutes expected, approximately one minute spent verifying the existing implementation and reproducing the blocker.
+Expected 20 minutes. The retry took approximately 3 minutes.
 
