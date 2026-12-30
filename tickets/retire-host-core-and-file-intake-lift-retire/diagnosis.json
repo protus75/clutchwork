@@ -1,21 +1,23 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "1658499c2c292ed985f2ecbbd945b0d3bdf0085a",
+  "produced_at_sha": "8664849291e9099910432523485876f6e194d2f2",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "attempt": 6,
+  "attempt": 7,
   "terminal": "gate_failed",
   "stage": "check",
   "verdict": "retry",
   "lessons": [
-    "Check failed on unfenced tests/unit/test_mergequeue_external_main_move.py (all 4 cases). It drives MergeQueue.process via tests/regression/test_mergequeue_external_main_move.py::exercise, where ctx.worktree returns the str 'workspace' and ctx.repo is 'repo'. Both files are outside the fence, so fix",
-    "The likely cause is attempt-6 commit cdeb4ae1b ('Preserve current worktree evidence across rerun rebases and rollback') in clutch/mergequeue.py. The ticket does not ask for that. Revert it and keep only the retained_ticket worktree review.md read that the Scope in lists for mergequeue.",
-    "MergeQueue.process must not do new Path ops or disk reads on ctx.worktree(stem) beyond calls the exercise fixture patches (served_review, read_candidate, gather_safety_evidence, write_squash). Move any new worktree read into those stage/merge functions, or into retained_ticket only.",
-    "Before finishing, run ./dev.py test tests/unit/test_mergequeue_external_main_move.py tests/unit/test_mergequeue_retained_ticket.py. Also run the 4 Verification commands with tests/integration/test_merge.py, and keep the in-fence work already committed."
+    "Check failed on tests/unit/test_mergequeue_reset_on_incomplete_admit.py, which is outside the fence and was not in Verification. Run it with ./dev.py test before finishing. Its rig, tests/regression/mergequeue_reset_branch_on_incomplete_admit.py::BranchGit, is outside the fence too and cannot be",
+    "BranchGit offers only rev_parse, restore, rebase, rebase_stop_at_conflict, reset_hard and _run (which returns 'src/other.py' for every call). The admission_rig ctx has no fs. The new pre-rebase block in clutch/mergequeue.py calls ctx.git.status_porcelain and ctx.fs.read_bytes, so it breaks every",
+    "In clutch/mergequeue.py near line 392, drop the status_porcelain/ls-tree save of tracked outbox files. Main already runs ctx.git.restore(worktree, [TICKETS_DIR], source=stem) before rebase. With no lift commits the ticket never asks for that preservation, so keep only calls BranchGit supports.",
+    "If tests/integration/test_merge.py::test_a_rerun_worktree_with_lifted_tracked_copies_is_restored_and_merges depended on that block, rewrite it to the no-lift behaviour. The ticket says to delete or rewrite tests that assert lifted copies. Do not add new admission logic in mergequeue.",
+    "Keep the rest of the committed in-fence work. After the fix, run the Verification suites plus tests/unit/test_mergequeue_reset_on_incomplete_admit.py and every unfenced unit test that imports clutch.mergequeue."
   ],
   "mechanical": null,
   "trimmed_lessons": [
-    0
+    0,
+    1
   ],
   "spec_version": "1.11",
   "provider": "claude",
