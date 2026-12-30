@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "df9e8d792ec0dbf38bc3de41772878fc1b0f9277",
+  "produced_at_sha": "3b4cf4a54131944f4e007d0ac10e2c2d088c9285",
   "stem": "mcp-and-cli-service-client",
-  "passed": false,
+  "passed": true,
   "changed_files": [
     "README.md",
     "clutch/__main__.py",
@@ -13,10 +13,11 @@
     "docs/how-clutch-works.md",
     "tests/integration/conftest.py",
     "tests/integration/test_mcp_and_cli_service.py",
+    "tests/unit/test_mcp_app_dashboard.py",
     "tests/unit/test_mcp_cli_service_client.py",
     "tests/unit/test_mcp_tools.py"
   ],
-  "inserted_lines": 433,
+  "inserted_lines": 435,
   "bypassed": [],
   "reports": [
     {
@@ -24,494 +25,97 @@
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.012752
+      "duration_s": 0.01776
     },
     {
       "code": "ruff-format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.014493
+      "duration_s": 9.69071
     },
     {
       "code": "scope_fence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.000014045974239706993
+      "duration_s": 0.000016411067917943
     },
     {
       "code": "verification",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 4.564877599477768e-6
+      "duration_s": 4.324130713939667e-6
     },
     {
       "code": "run_record",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.00001069018617272377
+      "duration_s": 0.00001040194183588028
     },
     {
       "code": "diff_budget",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 2.1560117602348328e-6
+      "duration_s": 1.8849968910217285e-6
     },
     {
       "code": "core_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.0003456380218267441
+      "duration_s": 0.0003587920218706131
     },
     {
       "code": "bug_evidence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.8379651010036469e-6
+      "duration_s": 1.8710270524024963e-6
     },
     {
       "code": "image_quality",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.3390090316534042e-6
+      "duration_s": 1.4570541679859161e-6
     },
     {
       "code": "meta_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.4600809663534164e-6
+      "duration_s": 1.6351696103811264e-6
     },
     {
       "code": "unit",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[None-False-passed-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[declined-False-None-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[declined-False-failed-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[declined-False-passed-True] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[declined-False-skipped-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[ticket-False-passed-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[ticket-True-passed-True] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_flake_declined_release.py::test_check_release[tombstone-False-passed-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_rerun_failed_only.py::test_coverage_reruns_full_command failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_rerun_failed_only.py::test_nonzero_rerun_still_fails_closed failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_rerun_failed_only.py::test_passing_selected_is_flaky_and_releases_first_pass failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_rerun_failed_only.py::test_selected_failure_and_capture failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_rerun_failed_only.py::test_selected_rerun_under_serve_snapshot failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_rerun_select.py::test_selection_and_rerun failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_time_budget.py::test_budget_outcomes[10.0-False-pass-0-0] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_time_budget.py::test_budget_outcomes[15.0-True-fail-1-0] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_time_budget.py::test_budget_outcomes[20.0-False-pass-0-1] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_time_budget.py::test_budget_outcomes[21.0-False-fail-1-0] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_time_budget.py::test_budget_outcomes[21.0-True-fail-2-0] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_check_timing.py::test_command_clock failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_history_limits.py::test_snapshot_limits failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_host_check_selection.py::test_invalid_coverage[0] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_host_check_selection.py::test_invalid_coverage[1] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_box_group.py::test_triage_lock_holder[drain-0] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_box_group.py::test_triage_lock_holder[release-2] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_host_group.py::test_core_roads_name_group failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_ticket_group.py::test_lint_git_skips_optional_locks failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_ticket_group.py::test_refusal_names_group failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_ticket_verdicts.py::test_dispatch_passes_subcommand failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_events.py::test_events_parser_and_interrupt failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_events_once.py::test_interrupt failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_events_once.py::test_once failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_events_once.py::test_refusal[args0] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_events_once.py::test_refusal[args1] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_events_once.py::test_refusal[args2] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_events_once.py::test_refusal[args3] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_main_view_group.py::test_dispatch_and_optional_locks failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_mcp_app_dashboard.py::test_dashboard_tools failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_reject_reason_paths.py::test_parser_and_dispatch failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_stages_flake_coverage.py::test_check_flake_coverage[edited] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_stages_flake_coverage.py::test_check_flake_coverage[malformed] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_stages_flake_coverage.py::test_check_flake_coverage[unset] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_stats_boundary_outcomes.py::test_cli_split failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_verdict_extension.py::test_verdict_and_review_loop_over_stems failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        }
-      ],
+      "verdict": "pass",
+      "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 30.447153,
-        "passed": 2584,
-        "failed": 44,
+        "seconds": 20.891744,
+        "passed": 2628,
+        "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.161433113971725,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3977145429234952,
-          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3618322000838816,
-          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0630885323043913
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.010640376014635,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.38489432586357,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.339100434910506,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0571201860439032
         }
       },
       "coverage": {
-        "percent": 79.27077621994204,
+        "percent": 80.19425841068421,
         "files": {
-          "clutch/__main__.py": 78.04878048780488,
-          "clutch/mcp.py": 95.72072072072072,
-          "clutch/providers.py": 86.25698324022346
+          "clutch/__main__.py": 82.52032520325203,
+          "clutch/mcp.py": 96.17117117117117,
+          "clutch/providers.py": 86.24161073825503
         }
       },
-      "duration_s": 55.1139
+      "duration_s": 20.923537
     },
     {
       "code": "integration",
@@ -519,32 +123,31 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 14.362678,
+        "seconds": 18.711825,
         "passed": 335,
         "failed": 0,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8486623570788652,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.2264327951706946,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.1984456728678197,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0078841829672456
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.7918640600983053,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.2476427282672375,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.006764817982912
         }
       },
-      "duration_s": 14.392014
+      "duration_s": 18.734536
     },
     {
       "code": "lint",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.076689
+      "duration_s": 0.15715
     },
     {
       "code": "format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 5.717053
+      "duration_s": 0.054812
     }
   ],
   "seeds": [],
@@ -556,14 +159,15 @@
         "tests/unit/test_mcp_cli_service_client.py",
         "tests/unit/test_mcp_tools.py",
         "tests/unit/test_mcp_surface_contract.py",
+        "tests/unit/test_mcp_app_dashboard.py",
         "tests/unit/test_main_help.py",
         "tests/unit/test_host_running.py",
         "tests/unit/test_readme.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py\nbringing up nodes...\nbringing up nodes...\n\n..................................................                       [100%]\n50 passed in 2.09s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored\n  hint: Use `--active` to target the active environment instead\n",
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py\nbringing up nodes...\nbringing up nodes...\n\n....................................................                     [100%]\n52 passed in 2.18s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored\n  hint: Use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 5.961549
+      "seconds": 6.469756
     },
     {
       "argv": [
@@ -574,9 +178,9 @@
         "tests/integration/test_disk_io_skip_list.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_mcp_and_cli_service.py tests/integration/test_help.py tests/integration/test_disk_io_skip_list.py\nbringing up nodes...\nbringing up nodes...\n\n......                                                                   [100%]\n6 passed in 1.44s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored\n  hint: Use `--active` to target the active environment instead\n",
+      "tail": "$ uv run pytest -q tests/integration/test_mcp_and_cli_service.py tests/integration/test_help.py tests/integration/test_disk_io_skip_list.py\nbringing up nodes...\nbringing up nodes...\n\n......                                                                   [100%]\n6 passed in 1.52s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored\n  hint: Use `--active` to target the active environment instead\n",
       "base_red": false,
-      "seconds": 6.180526
+      "seconds": 6.410668
     }
   ]
 }
