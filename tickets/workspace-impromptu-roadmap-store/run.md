@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-Imports match rows by project and stem so manual row numbers can collide safely with concurrent additions. Request replays preserve newer manual edits. Coverage gates remain for Check.
+The branch already contained the workspace implementation, so the retry changed only Python detection and its test expectations. Fixtures retain a local script to catch future overrides. Ruff lint and formatting checks passed. Coverage remains for Check.
 
 ## Dead ends
 
-Unconditional force-rendering after import could overwrite newer edits during request replay, so forced rendering now requires a fresh import of unchanged source bytes.
+The previous repository-specific override failed five checks against the revised requirements, so I removed it and reused the existing generic Python detection rule.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-20 minutes expected, approximately 7 minutes actual.
+20 minutes expected, approximately 2 minutes for this retry.
 
