@@ -5,8 +5,8 @@
 # purpose: Tests capability-ladder escalation, Reject-queue routing with an automatic keep, operator confirm resetting the rung, and rework split, update or escalation through the production drain
 # relates: [clutch/__main__.py, clutch/caps.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/runner.py, tests/approval.py]
 # owner: engine
-# verified: 7050142a
-# hash: 0ad9f9bce71c17b2f4c5f761945a650295b12a3defe5ed3745c7712303a79f2b
+# verified: bc1825a8
+# hash: c913b578e45cdae4c85ae2ca6b149087a7c1b87333a7ad76b16e11a61e0ec508
 
 import json
 
@@ -259,7 +259,7 @@ def test_split_dispatches_reviewed_rework(repo, monkeypatch, failure):
         assert git(repo, "status", "--porcelain") == ""
         assert not (repo / "tickets/piece-one/ticket.md").exists()
         assert not (repo / "tickets/piece-two/ticket.md").exists()
-        # Keep the original parked and exercise the next drain's real intake.
+        # Keep the original parked and verify the next drain leaves it untouched.
         j = Journal(repo / ".clutch/state", clock)
         for _ in range(load_config(None, cwd=repo).caps.retry):
             consume(j, STEM, "retry", "old")
@@ -291,11 +291,13 @@ def test_rework_escalation_preserves_starting_capability_and_caps(repo, action):
 
     (repo / "config.yaml").write_text(ROUTING)
     author(repo)
-    # Intake happens before the scripted model call; journal capability is deliberately higher than birth.
+    # Journal capability is deliberately higher than birth.
     starting = (repo / f"tickets/{STEM}/ticket.md").read_text()
     if action == "exhausted":
         starting = starting.replace("kind: feature", "kind: feature\nagent_tier: high\nagent_effort: max")
-        (repo / f"tickets/{STEM}/ticket.md").write_text(starting)
+        from tests.drain_helpers import commit_ticket
+
+        commit_ticket(repo, STEM, starting)
         from tests.approval import approve
 
         approve(repo, STEM, clock)

@@ -4,12 +4,11 @@
 # purpose: Checks the admission rules behind ticket and box menu verbs (order, lint, run, review, triage, dismiss), and that the snapshot and intake share one pending-ticket plan
 # relates: [clutch/__main__.py, clutch/box.py, clutch/journal.py, clutch/observe.py, clutch/runner.py, clutch/status.py, clutch/tickets.py, clutch/triage.py]
 # owner: engine
-# verified: 2a074d51
-# hash: fa828df6c983d44fe314b246ae8083924b24346ddbfc2817136013e057abae06
+# verified: bc1825a8
+# hash: 6df9df090f805b0a464f712d48f3c5be207019c67c9694ba8a1267e76862f3d5
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -116,7 +115,6 @@ def fake_snapshot_inputs(ctx, facts, stems, holder, interrupted):
         patch.object(Path, "read_text", lambda *a, **kw: "disk text"),
         patch.object(observe, "_graph", return_value={}),
         patch.object(observe, "validate_ticket", validation),
-        patch.object(observe, "_intake_plan_stem", lambda repo, stem, *a, **kw: ("disk text", "claimed text", decisions[stem])),
         patch.object(observe, "frontmatter", return_value={}),
     ):
         inputs, _, _ = SNAPSHOT_INPUTS(replace(ctx, git=git), facts, stems, holder, interrupted)
@@ -134,19 +132,11 @@ def test_run_review_admission(verb):
     admit = getattr(status, verb + "_admission")
     good = dispatch_ticket()
     finding = _f("specific lint failure", "repair that field")
-    assert admit("item", status.admission_facts([]), True, good, good).outcome == "admit"  # Successful claimed pending text is accepted.
-    assert admit("item", status.admission_facts([]), True, good).outcome == "admit"  # A clean committed ticket needs no intake decision.
-    kwargs = {"pending": True} if verb == "review" else {}
-    refused = admit("item", status.admission_facts([]), True, good, [finding], **kwargs)
-    assert refused.outcome == "refuse" and "failed intake: " in refused.message
-    assert "specific lint failure" in refused.message  # Rules out reporting disk validation instead of intake.
+    assert admit("item", status.admission_facts([]), True, good).outcome == "admit"
     invalid = admit("item", status.admission_facts([]), True, [finding])
     assert invalid.outcome == "refuse" and "is invalid: " in invalid.message
     assert admit("item", status.admission_facts([]), False, None).outcome == "refuse"
-    stray = admit("item", status.admission_facts([]), True, good, stray=["staged.py"], **kwargs)
-    assert stray.message == "staged changes outside pending ticket files: staged.py"
     if verb == "review":
-        assert admit("item", status.admission_facts([]), True, good, stray=["staged.py"], pending=False).outcome == "admit"
         assert admit("item", status.admission_facts([event("running")]), True, good).outcome == "admit"
         assert admit("item", status.admission_facts([event("already_satisfied")]), True, good).message == "item is settled or rejected"
     else:
@@ -158,16 +148,12 @@ def test_run_review_admission(verb):
 
 
 @pytest.mark.parametrize("verb", ["run", "review"])
-@pytest.mark.parametrize("failure", ["intake", "invalid", "missing", "settled"])
+@pytest.mark.parametrize("failure", ["invalid", "missing", "settled"])
 def test_dispatch_verbs_use_admission_refusals(monkeypatch, verb, failure):
     from clutch import tickets
 
     finding = tickets._f("specific failure", "specific repair")
     events = [event("merged")] if failure == "settled" else []
-    result = NS(refused={"item": [finding]} if failure == "intake" else {})
-    monkeypatch.setattr(runner, "intake", AsyncMock(return_value=result))
-    monkeypatch.setattr(tickets, "intake", AsyncMock(return_value=result))
-    monkeypatch.setattr(runner, "ticket_pending", AsyncMock(return_value=True))
     monkeypatch.setattr(Path, "is_file", lambda p: failure != "missing")
     monkeypatch.setattr(Path, "read_text", lambda *a: "disk text")
     good = dispatch_ticket()
@@ -185,8 +171,6 @@ def test_dispatch_verbs_use_admission_refusals(monkeypatch, verb, failure):
         status.admission_facts(events),
         failure != "missing",
         [finding] if failure == "invalid" else good,
-        [finding] if failure == "intake" else None,
-        **({"pending": True} if verb == "review" else {}),
     )
     assert expected.outcome == "refuse"  # A fixture that accidentally admits would hide delegation drift.
     with pytest.raises(runner.Refusal) as exc:
@@ -231,57 +215,11 @@ def test_snapshot_reads_one_porcelain_and_shared_graphs(monkeypatch, count, inva
         return parsed[stem]
 
     monkeypatch.setattr(tickets, "parse_ticket", parse)
-    git = GitFake(status_porcelain="", _run="committed main text")
+    git = GitFake(status_porcelain=" M tickets/item-0/ticket.md\n" if invalid_disk else "", _run="committed main text")
     ctx = observe.Context(root, root / "state", root / "config", None, git, None)
     snap = observe.snapshot(ctx)
     assert len(snap["rows"]) == count  # An empty snapshot would trivially avoid per-stem git calls.
     assert all(r["menu"]["clutchRun"] == ("off" if invalid_disk else "on") for r in snap["rows"])
     assert all(r["menu"]["clutchReview"] == "on" for r in snap["rows"])  # Main validation must not reuse load_tickets' invalid disk set.
-    assert [call for call in git.calls if call[0] == "status_porcelain"] == [("status_porcelain", (root, "--untracked-files=all"), {})]
+    assert [call for call in git.calls if call[0] == "status_porcelain"] == [("status_porcelain", (root, "--untracked-files=all", "--", "tickets"), {})]
     assert graphs.call_args_list == [((root,),), ((root, "Runs before"),)]  # Two section scans, independent of row count.
-
-
-@pytest.mark.parametrize("settled", [False, True])
-def test_intake_and_snapshot_share_pending_plan(monkeypatch, settled):
-    from clutch import observe, tickets
-
-    root = Path("/fake")
-    rel = tickets.ticket_path("item")
-    text = "---\nstate: confirmed\nsource: human\npriority: P1\nkind: feature\n---\n"
-    files = {root / rel: text, root / "tickets/item/evidence/log": "staged regular evidence"}
-    monkeypatch.setattr(Path, "is_file", lambda p: p in files)
-    monkeypatch.setattr(Path, "is_symlink", lambda p: False)
-    monkeypatch.setattr(Path, "read_text", lambda p, **kw: files[p])
-    monkeypatch.setattr(observe, "help_payload", lambda: ({key: {"what": key, "text": key} for key in __import__("clutch.help", fromlist=["TOPICS"]).TOPICS}, []))
-    monkeypatch.setattr(tickets, "_graph", lambda *a: {})
-    monkeypatch.setattr(observe, "_graph", lambda *a: {})
-    good = dispatch_ticket()
-    monkeypatch.setattr(tickets, "parse_ticket", lambda *a: good)
-    monkeypatch.setattr(tickets, "_parse_ticket", lambda *a, **kw: good)
-    monkeypatch.setattr(tickets, "lint_findings", lambda *a: [])
-    monkeypatch.setattr(tickets, "evidence_findings", lambda *a, **kw: [])
-    listing = f" M {rel}\nA  tickets/item/evidence/log\n"
-    git = GitFake(status_porcelain=listing, _run="tickets/item/evidence/log\0")
-    git._commit = AsyncMock(return_value="committed")
-    history = [event("already_satisfied")] if settled else []
-    journal = NS(read=lambda: history, append=lambda *a, **kw: None)
-    plans = []
-    real_plan = tickets._intake_plan_stem
-
-    def plan(*args, **kwargs):
-        result = real_plan(*args, **kwargs)
-        plans.append(result)
-        return result
-
-    monkeypatch.setattr(tickets, "_intake_plan_stem", plan)
-    monkeypatch.setattr(observe, "_intake_plan_stem", plan)
-    monkeypatch.setattr(observe, "frontmatter", lambda *a: {"state": "confirmed"})
-    ctx = observe.Context(root, root / "state", root / "config", None, git, None)
-    inputs, dirty, new = observe.ticket_menu_inputs(ctx, status.admission_facts(history), {"item"}, None, set())
-    result = asyncio.run(tickets.intake(root, git, journal, NS(write=lambda *a: pytest.fail("unchanged text must not be written")), stems={"item"}))
-    assert plans == [(text, text, good), (text, text, good)]  # Different settled/evidence paths must still use identical decisions.
-    assert (dirty, new) == ({"item"}, set())
-    assert inputs["item"]["clutchRun"]["intake_decision"] is good
-    assert inputs["item"]["clutchRun"]["stray"] == []  # Staged regular evidence cannot be refused as stray.
-    assert result.committed == ("item",) and result.refused == {}
-    assert git._commit.call_args.kwargs["only"] == [rel, "tickets/item/evidence/log"]

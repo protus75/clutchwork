@@ -4,8 +4,8 @@
 # purpose: Checks drain dispatches, settles and exits without touching the roadmap module or any driver hook, while still running the idle supervisor step
 # relates: [clutch/drain.py, clutch/journal.py, clutch/roadmap.py, clutch/triage.py, tests/fakes.py]
 # owner: engine
-# verified: 45e4e081
-# hash: 0088f546f5a50e9e49d3e9432e457a68dc605135df70bfaedf1f14e106a1afb4
+# verified: bc1825a8
+# hash: 8f3a68b46158597afa40db6cb4e0ebf0dd3b1ee43d778e0145a16fce6d9fde0a
 import inspect
 from types import SimpleNamespace as NS
 from unittest.mock import AsyncMock
@@ -51,7 +51,6 @@ async def test_drain_settle_and_exit_without_roadmap(monkeypatch, tmp_path):
     d.deadline = __import__("datetime").datetime.max
     d.c.clock = lambda: __import__("datetime").datetime.min
     d._settle = lambda *args: None
-    monkeypatch.setattr(drain, "intake", AsyncMock())
     monkeypatch.setattr(triage, "report_intake", lambda *a: None)
     monkeypatch.setattr(drain, "supervise_idle", AsyncMock())
     assert await d.run() is d.report

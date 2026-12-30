@@ -5,8 +5,8 @@
 # purpose: Unit tests for the MCP server's mutation tools: ticket authoring, lint, ordering, verdicts, the suggestion box, triage, engine start and control, retro, and domain-error projection. They use fake process, lock, and provider seams.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/control.py, clutch/hostfiles.py, clutch/journal.py, clutch/lockfile.py]
 # owner: engine
-# verified: 2a074d51
-# hash: 7e69c38198513e350816d36983ed8b255ecf444637af18b7ea5a28c1d4778e45
+# verified: bc1825a8
+# hash: 2384cfeff4cd117e479a4d103bd3f0799931b73bf672daae2dc7ab26945deee7
 
 import asyncio
 import io
@@ -21,7 +21,6 @@ import pytest
 
 from clutch import __main__ as entry
 from clutch import box, control, mcp, observe, retro, runner, serve, tickets, triage
-from clutch.artifacts import Finding
 from clutch.journal import EventType, Journal
 from clutch.lockfile import LockHeld
 from clutch.providers import ProviderSetupError
@@ -368,7 +367,6 @@ def test_retro_idle_and_busy(rig, monkeypatch):
     "error",
     [
         LockHeld(Path("lock"), {"verb": "release"}),
-        tickets.IntakeRefused(Finding(code="intake", message="intake failed", paved_road="repair")),
         ProviderSetupError("provider unavailable"),
         ExecutableNotFound("missing executable"),
     ],
@@ -418,7 +416,6 @@ def test_same_content_repeat_verdict(rig, monkeypatch, app):
     checkout.journal.read = lambda: history
     monkeypatch.setattr(runner, "Lockfile", lambda *a, **kw: Mock())
     monkeypatch.setattr(runner, "reap", AsyncMock())
-    monkeypatch.setattr(runner, "intake", AsyncMock(return_value=SimpleNamespace(refused={})))
     checkout.git._overrides["rev_parse"] = "same-sha"
     result = call(server, "app_ticket_confirm" if app else "ticket_confirm", stem="sample")
     # Wrong: allow identical operator keeps or apply that restriction to human UI clicks.

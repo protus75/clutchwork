@@ -5,8 +5,8 @@
 # purpose: Standalone regression script reproducing that Serve.scan completes without waiting on a held DaemonAdmission implementation slot or leaving an exclusive request pending.
 # relates: [clutch/daemon.py, clutch/serve.py, tests/fakes.py]
 # owner: engine
-# verified: 4296219b
-# hash: eeb277344e378d82e173521e745f0d775c37fabb5ea7e5786ea30df1fa4bc3f8
+# verified: bc1825a8
+# hash: 61d70ae83ae09afdb42c12077cebc388f8b57e2a015321f9166a705f444ac1e4
 
 import asyncio
 import json
@@ -14,7 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -35,7 +35,6 @@ async def reproduce():
     owner.core = SimpleNamespace(admission=admission)
     owner.stopping = False
     owner.read, owner.stems = lambda stem: "changed", lambda: ["new"]
-    owner.scan_snapshot, owner.scanned = None, {}
     with tempfile.TemporaryDirectory() as directory:
         owner.checkout = SimpleNamespace(
             repo=Path(directory),
@@ -45,15 +44,14 @@ async def reproduce():
         )
         first = asyncio.create_task(admission.dispatch(SimpleNamespace(stem="first")))
         await started.wait()
-        with patch("clutch.serve.intake", AsyncMock()):
-            scan = asyncio.create_task(owner.scan())
-            for _ in range(10):
-                await asyncio.sleep(0)
-            passed = scan.done() and not admission.exclusive_pending()
-            scan.cancel()
-            release.set()
-            await asyncio.gather(first, scan, return_exceptions=True)
-            return passed
+        scan = asyncio.create_task(owner.scan())
+        for _ in range(10):
+            await asyncio.sleep(0)
+        passed = scan.done() and not admission.exclusive_pending()
+        scan.cancel()
+        release.set()
+        await asyncio.gather(first, scan, return_exceptions=True)
+        return passed
 
 
 if __name__ == "__main__":

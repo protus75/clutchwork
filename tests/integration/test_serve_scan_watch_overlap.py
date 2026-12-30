@@ -1,12 +1,12 @@
-"""Changed ticket intake and publication proceed beside active implementations."""
+"""Changed ticket scans and publication proceed beside active implementations."""
 # clutch:meta
 # schema: clutch.meta/1.0
 # kind: test
 # purpose: Tests that changed-ticket intake, draft and priority edits and stop requests proceed while two implementations hold admission slots, without an exclusive gate pending
 # relates: [clutch/llm.py, clutch/serve.py, tests/integration/serve_rig.py, tests/integration/test_cli.py, tests/integration/test_serve_parallel_admission.py]
 # owner: clutch/serve.py
-# verified: 58c46bba
-# hash: a4307499674d4477015876a805eec44cce092e4a733a06d12b03ac782ba512db
+# verified: bc1825a8
+# hash: 97af1c92729e761a497f158df251b61e9ceafcee1065c363a8f66f71427e744c
 
 import asyncio
 import json
@@ -37,17 +37,21 @@ async def test_changed_tickets_overlap_and_stop(root, monkeypatch):
 
     monkeypatch.setattr(FakeLLM, "call", blocked)
     admission_ticket(root, "one", paths=("docs/one",), priority="P0")
+    await rig.checkout.git.commit(root, "fixture ticket one", only=["tickets/one/ticket.md"])
     run = await start_admission(rig, monkeypatch)
     try:
         await until(rig, entered["one"].is_set)
         admission_ticket(root, "two", paths=("docs/two",), priority="P1")
+        await rig.checkout.git.commit(root, "fixture ticket two", only=["tickets/two/ticket.md"])
         await until(rig, entered["two"].is_set)
         assert not release.is_set()
         admission_ticket(root, "draft", paths=("docs/draft",))
         path = root / "tickets/draft/ticket.md"
         path.write_text(path.read_text().replace("state: confirmed", "state: draft"))
+        await rig.checkout.git.commit(root, "fixture ticket draft", only=["tickets/draft/ticket.md"])
         await until(rig, lambda: "draft" in rig.owner.core.scheduler.pending)
-        assert any(e.ticket == "draft" and e.body.get("signal") == "ticket_intake" and e.body.get("state") == "draft" for e in rig.journal.read())
+        assert rig.owner.core.scheduler.pending["draft"].frontmatter.state == "draft"
+        assert not any(e.body.get("signal") == "ticket_intake" for e in rig.journal.read())
         path.write_text(path.read_text().replace("priority: P2", "priority: P1"))
         await until(rig, lambda: rig.owner.core.scheduler.pending["draft"].frontmatter.priority == "P1")
         rig.time.advance(serve.SERVE_POLL_S * 2)

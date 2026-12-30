@@ -4,8 +4,8 @@
 # purpose: Tests the observe snapshot and watch projections: queue order, lock holder, recent steps, menu availability, badges, box rows, holds and the read-only view verbs
 # relates: [clutch/__main__.py, clutch/box.py, clutch/git.py, clutch/help.py, clutch/lockfile.py, clutch/observe.py, clutch/rework.py, clutch/seams.py]
 # owner: clutch/observe.py
-# verified: 2a074d51
-# hash: 4a6dc91b04722ec5026822325591ebc942d3ae985ddbd4ba25fdc5f65a15150b
+# verified: bc1825a8
+# hash: 21854ad8fc4b32752d1978bbdf005cb08d449ebf742d2b0c7555aabf726057a3
 import fcntl
 import json
 import os
@@ -409,14 +409,14 @@ def test_snapshot_menu_availability(tmp_path, monkeypatch):
     monkeypatch.setattr(watch, "uncommitted_tickets", lambda ctx: ({"held"}, set()))
     dirty = {row["stem"]: row for row in watch.snapshot(ctx)["rows"]}
     assert (dirty["held"]["menu"]["clutchConfirm"], dirty["held"]["menu"]["clutchReject"]) == ("off", "on")  # Intake does not make a content park confirmable.
-    assert dirty["held"]["menu"]["clutchReview"] == "on"  # Dirty review runs intake without the engine lock.
+    assert dirty["held"]["menu"]["clutchReview"] == "on"
     assert dirty["invalid"]["menu"]["clutchReview"] == "off"  # Invalid rows remain unavailable.
     monkeypatch.setattr(watch, "lock_holder", lambda state, *args: None)
     snap = watch.snapshot(ctx)
     stopped = {row["stem"]: row for row in snap["rows"]}
     assert (stopped["held"]["menu"]["clutchConfirm"], stopped["held"]["menu"]["clutchReject"]) == ("off", "on")  # A content park is rejectable but not confirmable.
     assert (stopped["ready"]["menu"]["clutchRun"], stopped["ready"]["menu"]["clutchReview"]) == ("on", "on")  # Runnable and reviewable work is unlocked.
-    assert stopped["held"]["menu"]["clutchReview"] == "on"  # Dirty review can intake when the lock is free.
+    assert stopped["held"]["menu"]["clutchReview"] == "on"
     assert stopped["invalid"]["menu"]["clutchReview"] == "off"  # Stopping the engine does not validate a ticket.
     assert stopped["held-ready"]["menu"]["clutchRun"] == "on"  # A held runnable ticket remains runnable without the lock.
     assert next(row for row in snap["box"] if row["id"] == pending)["menu"] == {"clutchTriage": "on", "clutchDismiss": "on"}  # Pending actions unlock when the engine stops.

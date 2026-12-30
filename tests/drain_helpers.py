@@ -5,8 +5,8 @@
 # purpose: Shared in-memory drain test scaffolding: a scripted stage seam, a temp-checkout root builder, a drain runner, committed-ticket helpers, journal queries, a pause checkout and a re-entry drain over FakeLLM.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/caps.py, clutch/config.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/runner.py]
 # owner: engine
-# verified: 0a4d026b
-# hash: 112727eb52b7bc02cb91432df0264ea72cf2962a168258baa4fc5f78c4624a16
+# verified: bc1825a8
+# hash: d62f701b1343e5af98a4080c554e7be09632d12ae491403054bd9fb5685536c5
 
 import asyncio
 from dataclasses import replace
@@ -91,7 +91,7 @@ def journal(root):
 
 
 def confirmed(depends: str = "none", priority: str = "P2") -> str:
-    """A ticket as the ticket-plane lane commits it: frontmatter already stamped, no intake needed."""
+    """Complete human ticket with explicit frontmatter."""
     return ticket(depends).replace("---\npriority: P2", f"---\nstate: confirmed\nsource: human\npriority: {priority}", 1)
 
 
@@ -102,7 +102,7 @@ def commit_ticket(root: Path, stem: str, text: str) -> None:
     async def commit():
         fake = git_fake(root)
         await fake.add(root, [path])
-        await fake.commit(root, f"clutch({stem}): ticket", only=[path])
+        await fake.commit(root, f"fixture ticket {stem}", only=[path])
 
     asyncio.run(commit())
 

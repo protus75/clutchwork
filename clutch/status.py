@@ -118,16 +118,13 @@ class Admission:
     paved_road: str = ""
 
 
-def run_admission(stem, facts, file_exists, ticket, intake_decision=None, stray=()):
+def run_admission(stem, facts, file_exists, ticket):
     """Dispatch admission; ticket is the full disk validation, including evidence."""
     from clutch.tickets import ticket_path
 
-    if stray:
-        return intake_stray_admission(stray)
     road = f"fix the ticket, then `engine run {stem}` again"
-    for label, decision in (("failed intake", intake_decision), ("is invalid", ticket)):
-        if isinstance(decision, list) and decision:
-            return Admission("refuse", f"{ticket_path(stem)} {label}: " + "; ".join(f"[{f.code}] {f.message} ({f.paved_road})" for f in decision), road)
+    if isinstance(ticket, list) and ticket:
+        return Admission("refuse", f"{ticket_path(stem)} is invalid: " + "; ".join(f"[{f.code}] {f.message} ({f.paved_road})" for f in ticket), road)
     if not file_exists:
         return Admission("refuse", f"{ticket_path(stem)} does not exist", f"author it with `clutch ticket new {stem}`, fill it, then `clutch engine run {stem}`")
     if facts.states.get(stem) == "merged" or ticket.frontmatter.state == "merged":
@@ -139,25 +136,13 @@ def run_admission(stem, facts, file_exists, ticket, intake_decision=None, stray=
     return Admission("admit")
 
 
-def intake_stray_admission(stray):
-    return Admission(
-        "refuse",
-        f"staged changes outside pending ticket files: {', '.join(stray)}",
-        "unstage them; a ticket-plane commit carries only `tickets/<stem>/ticket.md` and regular, non-symlink evidence files for that pending stem",
-    )
-
-
-def review_admission(stem, facts, file_exists, ticket, intake_decision=None, stray=(), pending=False):
-    """Review admission; ticket is validated main text, or claimed pending text."""
+def review_admission(stem, facts, file_exists, ticket):
+    """Review admission; ticket is validated main text."""
     from clutch.tickets import stem_findings, ticket_path
 
     if findings := stem_findings(stem):
         return Admission("refuse", findings[0].message, findings[0].paved_road)
-    if pending and stray:
-        return intake_stray_admission(stray)
     road = f"fix the ticket and retry `ticket review {stem}`"
-    if pending and isinstance(intake_decision, list) and intake_decision:
-        return Admission("refuse", f"{ticket_path(stem)} failed intake: " + "; ".join(f.message for f in intake_decision), road)
     if not file_exists:
         return Admission("refuse", f"{ticket_path(stem)} does not exist", f"author the ticket before `ticket review {stem}`")
     if facts.states.get(stem) in CLOSED:

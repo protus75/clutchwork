@@ -5,8 +5,8 @@
 # purpose: Checks that Serve's idle scan, watch, merge and box-intake polls detect real work without taking the admission gates while idle.
 # relates: [clutch/daemon.py, clutch/journal.py, clutch/runner.py, clutch/seams.py, clutch/serve.py, tests/fakes.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: 393910c92d1ba17e101379217c285c7a35d6e25f4172a9807dfdb145f25e9948
+# verified: bc1825a8
+# hash: 3eefec707b85fc9ab12b067a8ae43024a64110e64cb6c7fb97d9577faff61c9b
 
 import asyncio
 import hashlib
@@ -46,7 +46,6 @@ def owner(tmp_path):
     journal = FakeJournal(clock)
     git = GitFake(status_porcelain="", rev_parse="head", main_write=asyncio.Lock)
     s.checkout = Checkout(repo=tmp_path, config=None, env={}, exec_=None, fs=fs, clock=clock, journal=journal, git=git, sleep=stop_poll)
-    s.scan_snapshot, s.scanned = None, {}
     s.report_arrivals, s.report_retry = set(), None
     s.read, s.stems = lambda stem: "ticket", lambda: []
     s.stopping = False
@@ -99,11 +98,7 @@ async def poll(owner, name):
 
 
 @pytest.mark.asyncio
-async def test_scan_inputs_and_own_writes(owner, monkeypatch):
-    async def intake_writes(*args, **kwargs):
-        owner.checkout.git._overrides["rev_parse"] = "intake-committed-head"
-
-    monkeypatch.setattr(serve, "intake", AsyncMock(side_effect=intake_writes))
+async def test_scan_skips_admission_gates(owner):
     await owner.scan()
     owner.entries.clear()
     owner.checkout.journal.append(EventType.STATE_TRANSITION, {"to": "running"}, ticket="held")
@@ -113,29 +108,14 @@ async def test_scan_inputs_and_own_writes(owner, monkeypatch):
     assert owner.entries == []
     owner.checkout.git._overrides["rev_parse"] = "merged-head"
     await owner.scan()
-    # With no pending ticket, a merge does not unblock intake validation.
     assert owner.entries == []
     owner.entries.clear()
     owner.checkout.fs.write(owner.checkout.repo / "tickets/new/ticket.md", b"new")
     owner.stems = lambda: ["new"]
     await owner.scan()
-    # Dropping ticket inputs from the snapshot misses this new stem.
     assert owner.entries == []
     owner.entries.clear()
     await owner.scan()
-    # Forgetting the post-intake snapshot re-enters on intake's own writes.
-    assert owner.entries == []
-
-
-@pytest.mark.asyncio
-async def test_pending_stem_state_retries_intake(owner, monkeypatch):
-    monkeypatch.setattr(serve, "intake", AsyncMock())
-    owner.checkout.git._overrides["status_porcelain"] = " M tickets/refused/ticket.md\n"
-    await owner.scan()
-    owner.entries.clear()
-    owner.checkout.journal.append(EventType.STATE_TRANSITION, {"to": "rejected"}, ticket="refused")
-    await owner.scan()
-    # Omitting pending stems' last states leaves a refusal permanently cached.
     assert owner.entries == []
 
 

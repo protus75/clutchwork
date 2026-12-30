@@ -5,8 +5,8 @@
 # purpose: Closed, disposable production provider battery.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/hostfiles.py]
 # owner: engine
-# verified: 2a074d51
-# hash: 21687bd1e44824a891bb372425010ae6018d9e319f4b2d991bb65f87ef88a8c8
+# verified: bc1825a8
+# hash: 686031e59b51053eaf190de96b1a3d7e79e6df8aeb21137e56dc82446dd9b09f
 
 import asyncio
 import json
@@ -30,7 +30,7 @@ from clutch.journal import EventType, Journal, render_ts, run_terminals
 from clutch.lockfile import Lockfile
 from clutch.providers import PROBE_PROMPT
 from clutch.seams import LocalFileSystem, SubprocessExec
-from clutch.tickets import intake, validate_ticket
+from clutch.tickets import validate_ticket
 from tests.dispatch_settle import dispatch_settled
 from tests.harness.daemon_soak import _Time, _turn
 
@@ -226,7 +226,7 @@ class _Member:
             "## Time budget\n- expected: 10m\n- stuck: 20m\n"
         )
         self.fs.write(self.root / f"tickets/{stem}/ticket.md", raw.encode())
-        await intake(self.root, self.git, self.journal, self.fs, stems=None)
+        await self.git.commit(self.root, "fixture ticket", only=[f"tickets/{stem}/ticket.md"])
         from tests.approval import approve
 
         approve(self.root, stem, self.time)

@@ -862,7 +862,6 @@ class ClutchMCPServer:
                 ServiceError,
                 runner.Refusal,
                 LockHeld,
-                tickets.IntakeRefused,
                 ProviderSetupError,
                 ExecutableNotFound,
                 ConfigError,

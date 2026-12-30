@@ -4,8 +4,8 @@
 # purpose: Tests that non-ticket main commits do not block parallel admission and that a HEAD change retries a refused ticket intake
 # relates: [clutch/llm.py, clutch/scheduler.py, clutch/seams.py, clutch/serve.py, tests/fakes.py, tests/integration/serve_rig.py, tests/integration/test_cli.py]
 # owner: clutch/serve.py
-# verified: 58c46bba
-# hash: bc1a4b7eae894571bfe2f26807f67fb89ea48f81667ca8bcfc644f49d4814c00
+# verified: bc1825a8
+# hash: 17c69f8e71893d957b9e7480fef764541def22ddba22bdeaaf40b539d20b2fe7
 import asyncio
 
 import pytest
@@ -23,7 +23,7 @@ pytestmark = pytest.mark.disk_io_skip
 
 
 @pytest.mark.asyncio
-async def test_main_commits_preserve_parallel_admission_and_retry_refusal(root, monkeypatch):
+async def test_main_commits_preserve_parallel_admission(root, monkeypatch):
     rig = await parallel_rig(root, monkeypatch, 2)
     monkeypatch.setattr(rig.fs, "entries", LocalFileSystem().entries)
     entered = {stem: asyncio.Event() for stem in ("one", "two")}
@@ -44,7 +44,9 @@ async def test_main_commits_preserve_parallel_admission_and_retry_refusal(root, 
     monkeypatch.setattr(FakeLLM, "call", blocked)
     monkeypatch.setattr(Scheduler, "dispatch_next", ordered)
     admission_ticket(root, "one", paths=("docs/one",), priority="P0")
+    await rig.checkout.git.commit(root, "fixture ticket one", only=["tickets/one/ticket.md"])
     admission_ticket(root, "two", paths=("docs/two",), priority="P1")
+    await rig.checkout.git.commit(root, "fixture ticket two", only=["tickets/two/ticket.md"])
     # Pre-create the roadmap parent before the held run; ticket listing stays fixed.
     (root / "docs").mkdir(exist_ok=True)
     run = await start_admission(rig, monkeypatch)
@@ -61,14 +63,14 @@ async def test_main_commits_preserve_parallel_admission_and_retry_refusal(root, 
 
         monkeypatch.setattr(admission, "exclusive_pending", observe)
         scans = []
-        snapshot = rig.owner.intake_snapshot
+        snapshot = rig.owner.scan
 
         async def sampled():
             value = await snapshot()
             scans.append(value)
             return value
 
-        monkeypatch.setattr(rig.owner, "intake_snapshot", sampled)
+        monkeypatch.setattr(rig.owner, "scan", sampled)
         # Commit each non-ticket input independently so either HEAD invalidation is visible.
         for path in ("tickets/one/run.md", "docs/roadmap.md"):
             rig.fs.write(root / path, b"operator record\n")
@@ -88,26 +90,6 @@ async def test_main_commits_preserve_parallel_admission_and_retry_refusal(root, 
         await until(rig, lambda: terminals(rig, "one") and terminals(rig, "two"))
         await until(rig, lambda: rig.owner.upgrade_idle())
 
-        # A missing Context path makes intake refuse while leaving the ticket pending.
-        admission_ticket(root, "refused", paths=("docs/refused",))
-        ticket = root / "tickets/refused/ticket.md"
-        rig.fs.write(ticket, ticket.read_text().replace("- clutch/thing.py", "- clutch/arrived.py").encode())
-        await rig.owner.scan()
-        status = await rig.checkout.git.status_porcelain(root, "--", "tickets/")
-        # A fixture that was already intaken cannot exercise the refused-ticket retry.
-        refused = "tickets/refused/" in status
-        before = rig.owner.scan_snapshot
-        rig.fs.write(root / "clutch/arrived.py", b"arrived = True\n")
-        await rig.checkout.git.add(root, ["clutch/arrived.py"])
-        await rig.checkout.git.commit(root, "supply refused Context", only=["clutch/arrived.py"])
-        # Ignoring HEAD even with pending intake leaves the refused snapshot unchanged.
-        invalidated = await rig.owner.intake_snapshot() != before
-        await rig.owner.scan()
-        # Skipping the retry leaves the ticket untracked after its Context becomes valid.
-        pending = await rig.checkout.git.status_porcelain(root, "--", "tickets/refused/")
-        _, rc, committed, _ = await rig.checkout.git._call(root, "show", "main:tickets/refused/ticket.md")
-        # Clearing status without publishing the actual ticket is not successful intake.
-        assert (refused, invalidated, pending, rc, "- clutch/arrived.py" in committed) == (True, True, "", 0, True)
     finally:
         release.set()
         await finish(rig, run)

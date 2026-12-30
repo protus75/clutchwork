@@ -5,8 +5,8 @@
 # purpose: Unit tests checking that serve and drain run idle supervision only at idle boundaries, inside the mutation lock and after retro, and prepare context only when eligible work exists
 # relates: [clutch/config.py, clutch/drain.py, clutch/journal.py, clutch/serve.py, clutch/triage.py, tests/unit/test_supervise_idle_point.py]
 # owner: engine
-# verified: 45e4e081
-# hash: 73850da6886d48cc1d92a87a55bcfbfed544a69c783dde57147e83f5c0f78cad
+# verified: bc1825a8
+# hash: eccbdb8c07fbb567f57be4a5c2dce943c7743ac1906c3c03d350e979f8e2bd58
 
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -132,7 +132,6 @@ def drain_rig(tmp_path, monkeypatch, checkout, dispatch):
     d._scan = AsyncMock(return_value=SimpleNamespace(tickets={}))
     d._select = lambda *args: (None, False)
     d._settle = lambda *args: None
-    monkeypatch.setattr(drain, "intake", AsyncMock())
     monkeypatch.setattr(triage, "report_intake", lambda c: None)
     return d
 

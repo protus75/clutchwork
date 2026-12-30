@@ -1,4 +1,4 @@
-"""The `run <stem>` scaffold verb: one ticket through intake, the
+"""The `run <stem>` scaffold verb: one ticket through the
 single-writer lockfile, and the stage-dispatch seam, all in the one process holding the lock.
 
 Exit codes: 0 merged, 1 a non-ok ticket terminal, 2 an engine-plane refusal.
@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, assert_never, cast
 from uuid import uuid4
 
-from clutch import control, tickets
+from clutch import control
 
 if TYPE_CHECKING:
     from clutch.daemon import PauseConsumer
@@ -49,13 +49,11 @@ from clutch.tickets import (
     HARVEST_FILE,
     REWORK_FILE,
     RUN_FILE,
-    IntakeRefused,
     Ticket,
     TicketInvalid,
     artifact_path,
     harvest_path,
     in_fence,
-    intake,
     parse_ticket,
     split_frontmatter,
     stamp,
@@ -728,9 +726,6 @@ async def verdict(stem: str, checkout: Checkout, *, kill: bool, extension: bool 
 
 async def verdict_locked(stem: str, checkout: Checkout, *, kill: bool, extension: bool = False, reason: str | None = None) -> int:
     """Apply verdict rules with the writer lock already held."""
-    intake_result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout))
-    if refused := intake_result.refused.get(stem):
-        raise Refusal(f"{ticket_path(stem)} failed intake: " + "; ".join(f.message for f in refused), "fix the ticket and retry the verdict")
     history = checkout.journal.read()
     rel = ticket_path(stem)
     path = checkout.repo / rel
@@ -835,20 +830,18 @@ async def _dead_dependents(dead: str, checkout: Checkout) -> None:
 
 
 async def _admit(stem: str, checkout: Checkout) -> Ticket:
-    """Intake the named ticket, then validate it for dispatch; refuse anything not dispatchable."""
+    """Validate the named ticket for dispatch."""
     repo = checkout.repo
-    result = await intake(repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout))
     path = repo / ticket_path(stem)
     exists = path.is_file()
     ticket = None
-    # Intake refusal precedes disk validation, which precedes dispatch state checks.
-    if exists and not result.refused.get(stem):
+    if exists:
         try:
             ticket = validate_ticket(stem, path.read_text(), repo)
         except TicketInvalid as exc:
             ticket = exc.findings
     history = checkout.journal.read() if ticket is not None and not isinstance(ticket, list) else ()
-    admission = run_admission(stem, admission_facts(history), exists, ticket, result.refused.get(stem))
+    admission = run_admission(stem, admission_facts(history), exists, ticket)
     if admission.outcome == "refuse":
         raise Refusal(admission.message, admission.paved_road)
     return ticket
@@ -907,7 +900,7 @@ async def apply_admission(stem, verb, key, actor, c, *, reason=None):
     if not applied:
         try:
             await verdict_locked(stem, c, kill=verb == "reject", extension=actor == "extension", **({"reason": reason} if reason is not None else {}))
-        except (Refusal, IntakeRefused) as exc:
+        except Refusal as exc:
             refusal = str(exc)
     return {"refusal": refusal}
 
@@ -922,12 +915,6 @@ async def submit_engine(checkout, exc, verb, *, stem=None, extension=False, ids=
     _require_engine(exc)
     if verb == "reject" and reason is not None and not reason.strip():
         raise Refusal("blank reason", "omit reason or supply a nonblank reason", code="blank_reason")
-    if stem is not None and await ticket_pending(checkout.git, checkout.repo, stem):
-        from clutch.tickets import intake
-
-        result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout))
-        if refused := result.refused.get(stem):
-            raise Refusal(f"{ticket_path(stem)} failed intake: " + "; ".join(f.message for f in refused), "fix the ticket and retry the verdict")
     try:
         lifecycle, hold = read_active_fn(checkout.config.state_dir, Path.read_bytes) if read_active_fn else control.read_active(checkout.config.state_dir, Path.read_bytes)
     except ValueError as exc:

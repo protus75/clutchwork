@@ -25,7 +25,7 @@ from clutch import antigravity, ask, context, control, drain, index, issue, obse
 from clutch.box import BOX_DIR, Box, UnknownBoxId
 from clutch.config import ConfigError, ConfigSnapshot, load_config, load_config_text, migrate_config
 from clutch.daemon import DaemonCore, PauseConsumer, StartupBoundary, daemon_core
-from clutch.git import Git
+from clutch.git import Git, GitError
 from clutch.journal import EventType, Journal, JournalCorruption, last_transition
 from clutch.llm import TIERS, LLMRequest
 from clutch.lockfile import Lockfile, LockHeld
@@ -54,13 +54,9 @@ from clutch.storm import StormLedger
 from clutch.tickets import (
     KINDS,
     PRIORITIES,
-    IntakeRefused,
     Ticket,
     TicketInvalid,
-    _intake_claims,
     _load_frontmatter,
-    _pending,
-    _porcelain,
     evidence_findings,
     lint_findings,
     missing_evidence_findings,
@@ -1147,7 +1143,7 @@ def _parser() -> argparse.ArgumentParser:
         "lint",
         summary="validate tickets without writing",
         does="Validate tickets and graphics judge independence without running them.",
-        reads="Tickets, journal (the main checkout's in a linked worktree), git status and config.",
+        reads="Tickets, journal (the main checkout's in a linked worktree), evidence paths from git and config.",
         writes="Nothing.",
         lock="None.",
         exits="0 when valid; 1 for findings; 2 for a missing named ticket or unreadable tickets directory.",
@@ -1158,9 +1154,9 @@ def _parser() -> argparse.ArgumentParser:
         ticket_sub,
         "review",
         summary="review a committed ticket",
-        does="Commit only named ticket edits through intake and review each committed ticket with a model.",
+        does="Review each named ticket on main with a model.",
         reads="Tickets, journal, git state and config.",
-        writes="Named ticket commits and journal verdicts; provisional reviews with unmerged dependencies are printed only.",
+        writes="Journal verdicts; provisional reviews with unmerged dependencies are printed only.",
         lock="None.",
         exits="0 on approve; 1 on snag or rma; 2 on refusal.",
         examples=["clutch ticket review add-widget"],
@@ -1170,7 +1166,7 @@ def _parser() -> argparse.ArgumentParser:
         ticket_sub,
         "order",
         summary="edit ticket priority or ordering",
-        does="Edit priority and runs-before ordering for intake to commit.",
+        does="Edit priority and runs-before ordering in the working tree.",
         reads="Ticket, journal and lock holder.",
         writes="Ticket in the working tree.",
         lock="None.",
@@ -1193,9 +1189,9 @@ def _parser() -> argparse.ArgumentParser:
             does=does + " A person answers y at a terminal unless --yes or --extension is given.",
             reads="Tickets, journal, git state and config.",
             writes=(
-                "Named ticket pending edits through intake, then a clutch(<stem>): confirmed commit and draft_confirmed signal or reject_verdict keep signal; "
+                "A clutch(<stem>): confirmed commit and draft_confirmed signal or reject_verdict keep signal; "
                 if verb == "confirm"
-                else "Named ticket pending edits through intake, then a clutch(<stem>): rejected commit, reject_verdict kill with optional --reason and rejected events and dependent box messages; "
+                else "A clutch(<stem>): rejected commit, reject_verdict kill with optional --reason and rejected events and dependent box messages; "
             )
             + "with drain or serve running, submit a verdict request instead. Acceptance is not completion; serve applies ticket verdicts during active Check or model work.",
             lock="Writer lock; publish to a running drain or serve holding it, refuse any other holder.",
@@ -1246,7 +1242,7 @@ def _parser() -> argparse.ArgumentParser:
         engine_sub,
         "run",
         summary="drive one ticket through the pipeline",
-        does="Drive one ticket through intake and every stage.",
+        does="Drive one ticket through every stage.",
         reads="Config, ticket and journal.",
         writes="Ticket commits, journal events and engine state.",
         lock="Writer lock.",
@@ -2273,7 +2269,7 @@ def main(
         return handlers[args.verb]()
     except UnknownBoxId as e:
         return _fail(args.verb, f"{e} -- name ids that clutch view status lists")
-    except (ConfigError, runner.Refusal, LockHeld, IntakeRefused, JournalCorruption, ProviderSetupError, ExecutableNotFound) as e:
+    except (ConfigError, runner.Refusal, LockHeld, JournalCorruption, ProviderSetupError, ExecutableNotFound) as e:
         path = "engine retro" if args.verb == "engine" and args.engine_verb == "retro" else "coverage map" if args.verb == "coverage" and args.coverage_verb == "map" else args.verb
         road = f" -- repair the selected config and retry {path}" if path in {"engine retro", "coverage map"} and isinstance(e, ConfigError) else ""
         return _fail(args.verb, f"{e}{road}")
@@ -2281,28 +2277,27 @@ def main(
 
 async def _review(checkout: runner.Checkout, stem: str) -> int:
     from clutch.driver import Driver
-    from clutch.tickets import intake
 
-    # Preserve stem, intake, existence and settled refusal precedence before reading main.
+    # Preserve stem, existence and settled refusal precedence before reading main.
     admission = review_admission(stem, admission_facts(()), True, None)
     if admission.outcome == "refuse":
         raise runner.Refusal(admission.message, admission.paved_road)
-    pending = await runner.ticket_pending(checkout.git, checkout.repo, stem)
-    result = await intake(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={stem}, **tickets.ticket_lint_kwargs(checkout)) if pending else None
     path = checkout.repo / ticket_path(stem)
-    intake_decision = result.refused.get(stem) if result else None
-    history = checkout.journal.read() if path.is_file() and not intake_decision else ()
+    history = checkout.journal.read() if path.is_file() else ()
     facts = admission_facts(history)
     states = facts.states
-    admission = review_admission(stem, facts, path.is_file(), None, intake_decision, pending=pending)
+    admission = review_admission(stem, facts, path.is_file(), None)
     if admission.outcome == "refuse":
         raise runner.Refusal(admission.message, admission.paved_road)
-    text = await checkout.git._run(checkout.repo, "show", f"main:{ticket_path(stem)}")
+    try:
+        text = await checkout.git._run(checkout.repo, "show", f"main:{ticket_path(stem)}")
+    except GitError as exc:
+        raise runner.Refusal(f"cannot read {ticket_path(stem)} on main", "commit the ticket on main before review") from exc
     try:
         ticket = validate_ticket(stem, text, checkout.repo)
     except TicketInvalid as exc:
         ticket = exc.findings
-    admission = review_admission(stem, facts, True, ticket, pending=pending)
+    admission = review_admission(stem, facts, True, ticket)
     if admission.outcome == "refuse":
         raise runner.Refusal(admission.message, admission.paved_road)
     unmerged = [dep for dep in ticket.depends if states.get(dep) != "merged"]
@@ -2377,9 +2372,6 @@ async def _lint(checkout: runner.Checkout, stems: Sequence[str]) -> int:
         stems,
         admission_facts_fn=admission_facts,
         lint_admission_fn=lint_admission,
-        pending_fn=_pending,
-        porcelain_fn=_porcelain,
-        intake_claims_fn=_intake_claims,
         validate_fn=validate_ticket,
         lint_fn=lint_findings,
         evidence_fn=evidence_findings,

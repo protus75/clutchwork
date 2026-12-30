@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: dfcc05e6
-hash: 06c8d41e1e3f41449da7c2ca4b2548911f54fd2c5fe4da697dfd760f4bf931fa
+verified: bc1825a8
+hash: 97d62be8d1315fb4a7828d036d225db01a61aa122666f2c070c95096395abfe2
 -->
 # Host contract
 
@@ -310,7 +310,7 @@ diagnosis. Providers, routing, route candidates, argv and strategy paths are
 nonempty lists where declared. Retro uses nested `merges`, `settled`, and `spikes` blocks, each with an `enabled` switch; their overdue thresholds are `every`, `every`, and `count`, reported by `view status` and `host doctor`. Retro and Calibration run only when invoked with `engine retro` and `engine calibrate`; `calibration.every` is both its overdue threshold and its report window. `spikes.kinds` is a nonempty allowlist with each kind listed once. Override is measured and reported when a retro runs, but cannot make a retro due. If all triggers are disabled, set `retro.enabled: false` or enable a trigger. The master switch disables retro overdue reminders without blocking a forced retro. Notify requires a nonblank executable and
 NUL-free strings.
 
-Each `review.ticket_lint` command runs during `clutch ticket lint` and intake, receiving the repo-relative `tickets/<stem>/ticket.md` path as its final argument.
+Each `review.ticket_lint` command runs during `clutch ticket lint`, receiving the repo-relative `tickets/<stem>/ticket.md` path as its final argument.
 
 `release ship` runs each configured package after the tag and names the paths kept by the run.
 
@@ -372,8 +372,8 @@ State is `draft | confirmed | rejected | merged`; priority `P0 | P1 | P2 | P3`;
 kind `bug | feature | chore`; tier and effort `low | medium | high | max`.
 Source is `human`, historical `seed` or `box:<class>` matching `box:[a-z][a-z0-9_]*`.
 Each gate_bypass has only nonblank `code` (an engine gate code) and `reason`.
-`Depends on` names only tickets whose merged code this ticket needs; other ordering goes in priority and `## Runs before`, not extra metadata. New human intake
-stamps source human and confirms; machine sources belong to engine authoring.
+`Depends on` names only tickets whose merged code this ticket needs; other ordering goes in priority and `## Runs before`, not extra metadata. Hand-written tickets specify
+`source: human` and an explicit state. Machine sources belong to engine authoring.
 
 ## Checks and injectable seams
 

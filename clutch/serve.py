@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from clutch import git, observe, runner, seams, tickets, triage
+from clutch import git, observe, runner, seams, triage
 from clutch.config import ConfigError, snapshot_config
 from clutch.daemon import DaemonTasks, TicketWriter, WorkerFailureObserver, WorkerStop, _protected_cleanup, _stop_workers, checkpoint_push
 from clutch.drain import record_reoffer, reexec_argv
@@ -28,10 +28,10 @@ from clutch.providers import ProviderSetupError
 from clutch.redact import Redactor
 from clutch.retro import Retro
 from clutch.seams import ExecutableNotFound, SubprocessExec, child_exit
-from clutch.status import CLOSED, last_states
+from clutch.status import CLOSED
 from clutch.storm import StormLedger
 from clutch.supervise_idle import supervise_idle
-from clutch.tickets import IntakeRefused, Ticket, TicketInvalid, _pending, _porcelain, intake, parse_ticket, ticket_path
+from clutch.tickets import Ticket, TicketInvalid, parse_ticket, ticket_path
 
 SERVE_POLL_S = 0.1
 
@@ -164,9 +164,6 @@ class Serve:
         self.writers: dict[str, TicketWriter] = {}
         self.published: dict[str, tuple[Ticket, str]] = {}
         self.queue = None
-        self.scan_snapshot = None
-        self.scanned = {}
-        self.intake_refusal = None
         self.report_arrivals = set()
         self.report_retry = None
         self.stopping = False
@@ -345,43 +342,12 @@ class Serve:
         async with self.core.admission.mutations():
             yield
 
-    async def intake_snapshot(self):
-        """Only intake inputs, never journal activity from an implementing run."""
-        c = self.checkout
-        try:
-            directory = c.repo / "tickets"
-            listing = tuple(c.fs.entries(directory))
-            files = tuple((stem, self.read(stem)) for stem in sorted(self.stems()))
-            status = await c.git.status_porcelain(c.repo, "--", "tickets/")
-            pending = _pending(c.repo, _porcelain(status))
-            head = await c.git.rev_parse(c.repo, "main") if pending else None
-            states = last_states(c.journal.read()) if pending else {}
-            return listing, files, status, head, tuple((stem, states.get(stem)) for stem in sorted(pending))
-        except OSError, GitError:
-            # Unknown is work; leave intake to report its normal error under the gate.
-            return None
-
     async def scan(self) -> dict[str, str | None]:
-        snapshot = await self.intake_snapshot()
-        if snapshot is not None and snapshot == self.scan_snapshot:
-            return self.scanned
         if self.stopping:
             return {}
         c = self.checkout
-        try:
-            await intake(c.repo, c.git, c.journal, c.fs, stems=None, **tickets.ticket_lint_kwargs(c))
-        except IntakeRefused as exc:
-            # A stray staged file belongs to a person; refusing intake must not stop serve or its runs.
-            if str(exc) != self.intake_refusal:
-                self.intake_refusal = str(exc)
-                self.log.event("intake_refused", error=str(exc))
-            return self.scanned
-        self.intake_refusal = None
         async with c.git.main_write():
-            self.scanned = {stem: self.read(stem) for stem in self.stems()}
-            # Intake's own stamps and commits must not manufacture another work poll.
-            self.scan_snapshot = await self.intake_snapshot()
-            return self.scanned
+            return {stem: self.read(stem) for stem in self.stems()}
 
     async def watch(self) -> None:
         response = self.responses[3]

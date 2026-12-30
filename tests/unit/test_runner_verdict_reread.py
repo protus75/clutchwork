@@ -5,8 +5,8 @@
 # purpose: Unit tests that runner.verdict_locked refuses an operator keep when a re-offer marks the ticket running during the rev_parse await, and accepts the keep when there is no re-offer
 # relates: [clutch/drain.py, clutch/journal.py, clutch/runner.py]
 # owner: engine
-# verified: 10f08d74
-# hash: f1fee260c350e3be09872fe72ab373f87864445e3041d7f95b612caa5c7fad07
+# verified: bc1825a8
+# hash: 77306646d1df977fde9fc544635f754285d237488275282cd9ff96fc6d47a016
 
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -20,7 +20,7 @@ from tests.git_fake import GitFake
 
 
 @pytest.fixture
-def checkout(tmp_path, monkeypatch):
+def checkout(tmp_path):
     ticket = tmp_path / "tickets/work/ticket.md"
     ticket.parent.mkdir(parents=True)
     ticket.write_text("---\nstate: confirmed\n---\n")
@@ -28,10 +28,6 @@ def checkout(tmp_path, monkeypatch):
     runner.mark_running(journal, "work", "old-sha")
     journal.append(EventType.STATE_TRANSITION, {"to": "gate_failed", "routed": "reject_queue", "dispatch": "reject_queue"}, ticket="work")
 
-    async def intake(*args, **kwargs):
-        return SimpleNamespace(refused={})
-
-    monkeypatch.setattr(runner, "intake", intake)
     return SimpleNamespace(repo=tmp_path, journal=journal, git=GitFake(), fs=None, config=SimpleNamespace())
 
 

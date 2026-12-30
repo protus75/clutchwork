@@ -4,13 +4,13 @@
 # purpose: test boundary contract shape
 # relates: [clutch/tickets.py]
 # owner: clutch/tickets.py
-# verified: 0a308920
-# hash: 9dd64d4df07da19d287bbfc293146a7c8f013e572b86e8495eb1d2a2cb3a54c2
+# verified: bc1825a8
+# hash: 65e7777ba2388702af18101d71c1b0e4595110646f68efac155a9f1ec60c0ffb
 from pathlib import Path
 
 import pytest
 
-from clutch.tickets import Ticket, TicketInvalid, _intake_plan_stem, validate_ticket
+from clutch.tickets import TicketInvalid, validate_ticket
 
 BASE = """---
 state: draft
@@ -43,7 +43,7 @@ Failure.
 ENTRY = """### parser
 - disposition: extend
 - owner: parser.py
-- consumers: intake
+- consumers: lint
 - observable change: new section
 - compatibility: old tickets remain valid
 - acceptance: valid shapes parse
@@ -92,13 +92,6 @@ def test_missing_owner_names_field(tmp_path):
     assert any("owner" in f.message and "owner" in f.paved_road for f in findings)
 
 
-@pytest.mark.parametrize("state", ["merged", "already_satisfied", "rejected"])
-def test_settled_exemption(tmp_path, state):
-    (tmp_path / "context.txt").write_text("context")
-    path = tmp_path / "tickets/example/ticket.md"
-    path.parent.mkdir(parents=True)
-    path.write_text(BASE + "\n## Boundary contract\nmalformed\n")
-    _, _, settled = _intake_plan_stem(tmp_path, "example", False, [], state)
-    _, _, draft = _intake_plan_stem(tmp_path, "example", False, [], None)
-    assert isinstance(settled, Ticket)
-    assert isinstance(draft, list) and any("Boundary contract" in f.message for f in draft)
+def test_settled_exemption(tmp_path):
+    assert check(tmp_path, "malformed")
+    assert not check(tmp_path, "malformed", settled=True)

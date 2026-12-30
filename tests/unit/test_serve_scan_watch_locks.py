@@ -5,8 +5,8 @@
 # purpose: Verify scan and watch locks beside running implementations.
 # relates: [clutch/serve.py, tests/unit/test_serve_idle_poll.py]
 # owner: engine
-# verified: 4296219b
-# hash: 8ae56879b9309e545af882a2f49e698454be13a1608bbd9622e49911bf26983f
+# verified: bc1825a8
+# hash: c591da41faa44ef81a2697c24cc497c6cceb7b77d382b3bd91346aa1f6ae7ff2
 
 import asyncio
 from types import SimpleNamespace
@@ -14,30 +14,25 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from clutch import serve
 from tests.unit.test_serve_idle_poll import owner  # noqa: F401
 
 
 @pytest.mark.asyncio
-async def test_scan_lock_and_stop(owner, monkeypatch):
+async def test_scan_lock_and_stop(owner):
     lock = asyncio.Lock()
     owner.checkout.git.main_write = lambda: lock
     reads = []
     owner.stems = lambda: ["changed"]
     owner.read = lambda stem: reads.append(lock.locked()) or "changed text"
-    intake = AsyncMock()
-    monkeypatch.setattr(serve, "intake", intake)
     # The fixture holds one admission slot; a gate would wait for that run.
     async with asyncio.timeout(1):
         result = await owner.scan()
     assert result == {"changed": "changed text"}
     assert owner.entries == []
-    assert reads[-2:] == [True, True]
+    assert reads == [True]
     owner.stopping = True
-    owner.scan_snapshot = None
-    intake.reset_mock()
     assert await owner.scan() == {}
-    intake.assert_not_awaited()
+    assert reads == [True]
 
 
 @pytest.mark.asyncio

@@ -4,8 +4,8 @@
 # purpose: Tests that ticket writes from verdict, Author and Rework hold the main-write and commit locks so intake never sees an intermediate stamp; also covers lock release on failure, merge squash waiting for the commit lock, and check commands running outside the locks.
 # relates: [clutch/daemon.py, clutch/effects.py, clutch/git.py, clutch/llm.py, clutch/runner.py, clutch/seams.py, clutch/stages.py, clutch/tickets.py]
 # owner: clutch/git.py
-# verified: 2a074d51
-# hash: cad82e7914eaea6e3ea8703ff1fd4ae55a0d44c674d40cb165ddfc4ba261c4df
+# verified: bc1825a8
+# hash: 5a150a6ec236308eee94821d0bb8084c023f19251acd744b6346857e601683f5
 # ruff: noqa: E501
 import asyncio
 import json
@@ -14,8 +14,7 @@ import pytest
 
 from clutch import daemon, runner
 from clutch.llm import FakeLLM
-from clutch.seams import LocalFileSystem
-from clutch.tickets import intake, stamp
+from clutch.tickets import stamp
 from clutch.triage import triage_pass
 from tests.config_helpers import SNAG, order, original, requisition
 from tests.daemon_helpers import ctx
@@ -26,7 +25,7 @@ from tests.misc_helpers import _box, _failure, _routes, requisition_reply
 pytestmark = pytest.mark.disk_io_skip
 
 
-async def race(checkout, action, stem, monkeypatch, journal=None):
+async def race(checkout, action, stem, monkeypatch):
     """Pause the real writer after its edit, with deliberately different intermediate bytes."""
     git = checkout.git
     original_commit = git.commit_edit
@@ -48,20 +47,24 @@ async def race(checkout, action, stem, monkeypatch, journal=None):
     monkeypatch.setattr(git, "commit_edit", intercepted)
     task = asyncio.create_task(action())
     await asyncio.wait_for(entered.wait(), 10)
-    pending = asyncio.create_task(intake(checkout.repo, git, journal or checkout.journal, LocalFileSystem(), stems=None))
+
+    async def read_ticket():
+        async with git.main_write():
+            return path.read_bytes()
+
+    pending = asyncio.create_task(read_ticket())
     await asyncio.sleep(0)
     assert not pending.done()
     release.set()
     result = await asyncio.wait_for(task, 20)
-    swept = await asyncio.wait_for(pending, 20)
-    assert swept.committed == () and swept.refused == {}
+    assert await asyncio.wait_for(pending, 20) == expected[0]
     assert (await git._run(checkout.repo, "show", f"HEAD:tickets/{stem}/ticket.md")).encode() == expected[0]
     assert path.read_bytes() == expected[0]
     return result, expected[0]
 
 
 @pytest.mark.parametrize("kill", [False, True])
-def test_verdict_does_not_expose_stamp_to_intake(tmp_path, monkeypatch, kill):
+def test_verdict_does_not_expose_stamp_to_reader(tmp_path, monkeypatch, kill):
     root = make_root(tmp_path)
     text = confirmed().replace("state: confirmed", "state: draft")
     commit_ticket(root, "target", text)
@@ -75,7 +78,7 @@ def test_verdict_does_not_expose_stamp_to_intake(tmp_path, monkeypatch, kill):
     asyncio.run(scenario())
 
 
-def test_author_does_not_expose_stamp_to_intake(tmp_path, monkeypatch):
+def test_author_does_not_expose_stamp_to_reader(tmp_path, monkeypatch):
     root = make_root(tmp_path)
     _routes(root)
     box = _box(root)
@@ -101,13 +104,13 @@ def test_author_does_not_expose_stamp_to_intake(tmp_path, monkeypatch):
     asyncio.run(scenario())
 
 
-def test_rework_does_not_expose_stamp_to_intake(ctx, monkeypatch):
+def test_rework_does_not_expose_stamp_to_reader(ctx, monkeypatch):
     async def scenario():
         ticket, text = await original(ctx)
         ctx.worktree(ticket.stem).mkdir(parents=True)
         revised = text.strip().replace("`thing.py` holds the word ok.", "Narrowed `thing.py` holds ok.")
         ctx.driver.llm = FakeLLM([order("update", [(ticket.stem, revised)]), requisition()])
-        result, actual = await race(ctx, lambda: daemon.apply_rework(ctx, ticket, [SNAG], attempt=0), ticket.stem, monkeypatch, ctx.driver.journal)
+        result, actual = await race(ctx, lambda: daemon.apply_rework(ctx, ticket, [SNAG], attempt=0), ticket.stem, monkeypatch)
         assert result.outcome == "ok", result.findings
         assert actual == revised.encode()
 

@@ -4,17 +4,14 @@
 # purpose: Checks how Git.commit stages paths, handles nothing-to-commit and squash merges, and how intake handles the commit lock, concurrent commits and stem scope
 # relates: [clutch/git.py, clutch/tickets.py]
 # owner: engine
-# verified: 2a074d51
-# hash: 49058d0b1bbac72d299e452639b466f05ef726139f7100fd61832de879a7db49
+# verified: bc1825a8
+# hash: 7394746fb59ff13100bdb66fac80c14405c30b42150d5dddf03f53e8148d9efd
 import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
-from clutch import tickets
 from clutch.git import Git, GitError, NothingToCommit
-from tests.git_fake import GitFake
 
 
 class FakeExec:
@@ -57,61 +54,3 @@ def test_commit_without_paths_and_squash():
     assert run(git.commit(Path("/repo"), "first")) == "first"
     assert run(git.merge_squash(Path("/repo"), "b", "squashed")) == "second"
     assert process.calls == [["commit", "-m", "first"], ["rev-parse", "--verify", "HEAD"], ["merge", "--squash", "b"], ["commit", "-m", "squashed"], ["rev-parse", "--verify", "HEAD"]]
-
-
-def test_intake_skips_concurrent_commit(monkeypatch):
-    calls = []
-
-    async def status_porcelain(repo):
-        return "?? tickets/one/ticket.md\n"
-
-    async def commit(repo, message, *, only):
-        calls.append((message, only))
-        raise NothingToCommit(["git"], 0, "", "")
-
-    class Journal:
-        def read(self):
-            return []
-
-        def append(self, *args, **kwargs):
-            pytest.fail("intake must not journal a concurrent commit")
-
-    monkeypatch.setattr(Path, "read_text", lambda self: "ticket")
-    monkeypatch.setattr(tickets, "_intake_claims", lambda *args: ("ticket", []))
-    monkeypatch.setattr(tickets, "validate_ticket", lambda *args: SimpleNamespace(frontmatter=SimpleNamespace(source="human", state="confirmed")))
-    monkeypatch.setattr(tickets, "evidence_findings", lambda *args, **kwargs: [])
-    monkeypatch.setattr(tickets, "lint_findings", lambda *args, **kwargs: [])
-    git = GitFake(status_porcelain=status_porcelain)
-    git._commit = commit
-    result = run(tickets.intake(Path("/repo"), git, Journal(), SimpleNamespace(), stems=None))
-    assert result.committed == () and result.refused == {}
-    assert calls == [("clutch(one): ticket", ["tickets/one/ticket.md"])]
-
-
-@pytest.mark.parametrize("stems,expected", [({"one"}, ("one",)), (None, ("one", "two"))])
-def test_intake_stem_scope(monkeypatch, stems, expected):
-    calls = []
-
-    async def commit(repo, message, *, only):
-        calls.append((message, only))
-        return "sha"
-
-    git = GitFake(status_porcelain="?? tickets/one/ticket.md\n?? tickets/two/ticket.md\n")
-    git._commit = commit
-
-    class Journal:
-        def read(self):
-            return []
-
-        def append(self, *args, **kwargs):
-            pass
-
-    monkeypatch.setattr(Path, "read_text", lambda self: "ticket")
-    monkeypatch.setattr(tickets, "_intake_claims", lambda *args: ("ticket", []))
-    monkeypatch.setattr(tickets, "validate_ticket", lambda *args: SimpleNamespace(frontmatter=SimpleNamespace(source="human", state="confirmed")))
-    monkeypatch.setattr(tickets, "evidence_findings", lambda *args, **kwargs: [])
-    monkeypatch.setattr(tickets, "lint_findings", lambda *args, **kwargs: [])
-    result = run(tickets.intake(Path("/repo"), git, Journal(), SimpleNamespace(), stems=stems))
-    assert calls == [(f"clutch({stem}): ticket", [f"tickets/{stem}/ticket.md"]) for stem in expected]
-    assert result.committed == expected
-    assert "two" not in result.refused

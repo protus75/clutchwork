@@ -5,8 +5,8 @@
 # purpose: Tests merge admission against a temp repo: squash with trailers, dirty-checkout and gate refusals, outbox-only admissions, the retro spec bridge, and core drift.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/box.py, clutch/checkpoint.py, clutch/config.py, clutch/driver.py]
 # owner: clutch/merge.py
-# verified: 2a074d51
-# hash: 4b57b1ed2722692b332bdebc991563433f0f3a28479a93fa5084279585e3c049
+# verified: bc1825a8
+# hash: 0e973a592bcb8479907da1c0720c4aa789c0c95c9e04aa774d20d9f36e98b454
 
 import asyncio
 import dataclasses
@@ -418,7 +418,7 @@ def test_outbox_only_admission_records_null_commit_and_retires(root, monkeypatch
         replay = await original_writer(ctx, ticket, admission.reviewed_sha, attempt=attempt)
         assert replay == admission and await ctx.git.rev_parse(root, "main") == before
         assert ctx.driver.journal.read() == events
-        # Exercise the actual intake/dependency reader against this producing journal.
+        # Exercise the historical authoring and dependency reader against this producing journal.
         from tests.stages_helpers import TICKET
 
         dependent = f"after-{ticket.stem}"

@@ -5,8 +5,8 @@
 # purpose: Tests `clutch ticket review`: it reviews the committed ticket, journals the verdict, handles checkout and commit locks, provisional dependencies, prior findings and named-only intake
 # relates: [clutch/__main__.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/reconcile.py, clutch/requisition.py, clutch/status.py]
 # owner: clutch/__main__.py
-# verified: 2a074d51
-# hash: f9684b1f22f466211716767b08db23c8a0e9d9e4bc2464dab7cffe6878c149ef
+# verified: bc1825a8
+# hash: a891539cba476b59ac723430f749db73b044beca04c8851953f7687aa4d9f36c
 
 import pytest
 
@@ -17,7 +17,7 @@ from clutch.lockfile import Lockfile
 from clutch.reconcile import orphans
 from clutch.requisition import FIRST_REVIEW
 from clutch.status import last_states
-from tests.cli_helpers import ENV, git_out, ticket, write
+from tests.cli_helpers import ENV, git_fake, git_out, write
 from tests.drain_helpers import Clock, commit_ticket, confirmed, make_root
 from tests.stage_replies import requisition_reply as reply
 
@@ -35,7 +35,7 @@ def verdicts(root):
 
 def test_review_preflight_failure_refuses(tmp_path, monkeypatch, capsys):
     root = make_root(tmp_path)
-    write(root, "candidate", ticket())
+    commit_ticket(root, "candidate", confirmed())
 
     async def preflight(self):
         return ["probe refused"]
@@ -51,7 +51,7 @@ def test_review_preflight_failure_refuses(tmp_path, monkeypatch, capsys):
 
 def test_review_approve_journals_verdict_for_committed_blob(tmp_path, monkeypatch):
     root = make_root(tmp_path)
-    write(root, "candidate", ticket())
+    commit_ticket(root, "candidate", confirmed())
     assert run(root, monkeypatch, FakeLLM([reply("approve")]), "candidate") == 0
     [event] = verdicts(root)
     assert event.body["verdict"] == "approve"
@@ -61,7 +61,7 @@ def test_review_approve_journals_verdict_for_committed_blob(tmp_path, monkeypatc
 
 def test_review_snag_prints_findings_and_exits_1(tmp_path, monkeypatch, capsys):
     root = make_root(tmp_path)
-    write(root, "candidate", ticket())
+    commit_ticket(root, "candidate", confirmed())
     finding = {"code": "fence", "path": "thing.py", "line": 7, "message": "missing caller", "paved_road": "add caller"}
     assert run(root, monkeypatch, FakeLLM([reply("snag", [finding])]), "candidate") == 1
     assert "- [fence] thing.py:7 missing caller (add caller)" in capsys.readouterr().out
@@ -93,7 +93,7 @@ def test_review_unmerged_dependency_is_provisional(tmp_path, monkeypatch, capsys
 
 def test_review_releases_checkout_lock_during_call(tmp_path, monkeypatch):
     root = make_root(tmp_path)
-    write(root, "candidate", ticket())
+    commit_ticket(root, "candidate", confirmed())
     state_dir = root / ".clutch/state"
     journal = Journal(state_dir, Clock())
     journal.append(EventType.STATE_TRANSITION, {"to": "confirmed"}, ticket="candidate")
@@ -141,7 +141,8 @@ def test_review_changed_ticket_while_checkout_locked(tmp_path, monkeypatch, caps
     try:
         llm = FakeLLM([reply("approve")])
         assert run(root, monkeypatch, llm, "candidate") == 0
-        assert "Pending edit" in git_out(root, "show", "main:tickets/candidate/ticket.md")
+        assert "Pending edit" not in llm.requests[0].rendered
+        assert "Pending edit" in path.read_text()
         assert verdicts(root)[0].body["verdict"] == "approve"
     finally:
         lock.release()
@@ -179,17 +180,16 @@ def test_review_does_not_reap_running_ticket(tmp_path, monkeypatch):
         lock.release()
 
 
-def test_review_intakes_only_named_ticket(tmp_path, monkeypatch):
+def test_review_leaves_pending_edits_alone(tmp_path, monkeypatch):
     root = make_root(tmp_path)
-    draft = ticket().replace("---\n", "---\nstate: draft\n", 1)
+    draft = confirmed().replace("state: confirmed", "state: draft")
+    commit_ticket(root, "alpha", confirmed())
     write(root, "alpha", draft)
     write(root, "beta", draft)
     beta = (root / "tickets/beta/ticket.md").read_bytes()
     assert run(root, monkeypatch, FakeLLM([reply("approve")]), "alpha") == 0
-    subjects = git_out(root, "log", "--format=%s").splitlines()
-    assert "clutch(alpha): ticket" in subjects
-    assert "clutch(beta): ticket" not in subjects
-    assert git_out(root, "status", "--porcelain", "--", "tickets/beta/").strip()
+    assert [args[1] for name, args, _ in git_fake(root).calls if name == "commit"] == ["fixture ticket alpha"]
+    assert (root / "tickets/alpha/ticket.md").read_text() == draft
     assert (root / "tickets/beta/ticket.md").read_bytes() == beta
     events = Journal(root / ".clutch/state", Clock()).read()
-    assert not any(e.type == EventType.SIGNAL and e.body.get("signal") == "ticket_intake" and e.ticket == "beta" for e in events)
+    assert not any(e.type == EventType.SIGNAL and e.body.get("signal") == "ticket_intake" for e in events)

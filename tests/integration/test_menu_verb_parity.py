@@ -5,8 +5,8 @@
 # purpose: Checks that each row's snapshot menu action states match what the real ticket and box verbs admit, across ticket states and with or without the drain lock held, and pins verb refusal and lint summary output.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/observe.py, clutch/reconcile.py]
 # owner: clutch/observe.py
-# verified: 2a074d51
-# hash: 64b33efb10228c3f7e65e384f606ce797c5c2ab8811230609c002e90fd41a2dd
+# verified: bc1825a8
+# hash: 11d14710402a81db60656082c8bd2474d54895bcf9d7b2236eac3ae3ac180e24
 
 import asyncio
 from types import SimpleNamespace as NS
@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from clutch import __main__ as entry
-from clutch import observe, runner, status, tickets
+from clutch import observe, status, tickets
 from clutch.box import Box, Resolution
 from clutch.config import load_config
 from clutch.git import Git
@@ -65,21 +65,14 @@ def verb_inputs(w, stem, row, live):
     """Compute the inputs as verbs do, independently of snapshot's input builder."""
     history = w.journal.read()
     path = w.root / tickets.ticket_path(stem)
-    entries = tickets._porcelain(asyncio.run(w.git.status_porcelain(w.root, "--untracked-files=all")))
-    pending, evidence, stray = asyncio.run(tickets.intake_pending(w.root, w.git, entries))
-    plan = tickets._intake_plan_stem(w.root, stem, pending[stem], evidence[stem], status.last_states(history).get(stem)) if stem in pending else None
-    pending_flag = asyncio.run(runner.ticket_pending(w.git, w.root, stem))
-    disk = validation(w, stem, plan[1] if plan else path.read_text())
-    main = validation(w, stem, plan[1] if plan else asyncio.run(w.git._run(w.root, "show", f"main:{tickets.ticket_path(stem)}")))
+    disk = validation(w, stem, path.read_text())
+    _, rc, text, _ = asyncio.run(w.git._call(w.root, "show", f"main:{tickets.ticket_path(stem)}"))
+    main = validation(w, stem, text) if not rc else None
     from clutch.reconcile import orphans
 
     common = dict(
         stem=stem,
         facts=status.admission_facts(history),
-        file_exists=path.is_file(),
-        intake_decision=plan[2] if plan else None,
-        stray=stray,
-        pending=pending_flag,
         draft=observe.frontmatter(path).get("state") == "draft",
         interrupted=set() if live else set(orphans(history)),
         lock_holder=object() if live else None,
@@ -88,6 +81,7 @@ def verb_inputs(w, stem, row, live):
     return {
         key: dict(
             common,
+            file_exists=path.is_file() and (key != "clutchReview" or rc == 0),
             ticket=main
             if key == "clutchReview"
             else validation(w, stem, path.read_text())
@@ -106,14 +100,14 @@ def verb_inputs(w, stem, row, live):
     "case,run,review,order,lint",
     [
         ("draft", False, True, True, True),
-        ("new", False, True, True, True),
-        ("staged-new", False, True, True, True),
+        ("new", False, False, True, True),
+        ("staged-new", False, False, True, True),
         ("dirty", True, True, True, True),
-        ("pending-lint", False, False, True, True),
+        ("pending-lint", True, True, True, True),
         ("depends-cycle", False, False, False, True),
         ("runs-before-cycle", False, False, False, True),
-        ("stray-clean", False, True, True, True),
-        ("stray-row-file", False, False, True, True),
+        ("stray-clean", True, True, True, True),
+        ("stray-row-file", True, True, True, True),
         ("staged-evidence", True, True, True, True),
         ("settled-missing-evidence", False, False, False, False),
         ("queued", True, True, True, True),
@@ -168,8 +162,6 @@ def test_menu_matches_verbs(world, capsys, case, run, review, order, lint):
         evidence.write_text("regular staged evidence\n")
         asyncio.run(w.git.add(w.root, [str(evidence.relative_to(w.root))]))
     if case == "settled-missing-evidence":
-        plan = tickets._intake_plan_stem(w.root, "item", False, [], "already_satisfied")
-        assert not isinstance(plan[2], list)  # Intake exempts settled evidence, while Run must not.
         assert any("no evidence file" in f.message for f in validation(w, "item", path.read_text()))
     if case == "content-parked":
         blob = asyncio.run(w.git.rev_parse(w.root, "HEAD:tickets/item/ticket.md"))

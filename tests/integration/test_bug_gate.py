@@ -5,8 +5,8 @@
 # purpose: Integration tests for the bug-evidence gate: the regression overlay proves the defect at base and the fix at head, plus result-protocol decoding, evidence custody, invalid carries, failed-execution handling, base-worktree cleanup, secret redaction, and wiring into Check, inline merge and the merge queue with real Git repositories
 # relates: [clutch/gates.py, clutch/merge.py, clutch/mergequeue.py, clutch/redact.py, clutch/seams.py, clutch/stages.py, clutch/tickets.py]
 # owner: engine
-# verified: 92889fdb
-# hash: 882f8b863a6aa947d3a03f3601beba3b69a4bfda2b16ec8a89add2421e5c1bba
+# verified: bc1825a8
+# hash: 2ecd6ab580b1e4060be86e96bc14511ea3aefd8e1812c26c16bb6d6eb7c9060d
 
 import asyncio
 import dataclasses
@@ -60,7 +60,7 @@ async def bug_ready(ctx, *, wrapper=WRAPPER, carries=PRODUCER, custody=True, byp
     ticket = dataclasses.replace(validate_ticket(STEM, text, ctx.repo), verification=(("true",),))
     if not custody:
         evidence.unlink()
-    await commit(ctx, ctx.repo, [f"tickets/{STEM}"], "bug intake")
+    await commit(ctx, ctx.repo, [f"tickets/{STEM}"], "bug fixture")
     await ctx.git.worktree_add(ctx.repo, ctx.worktree(STEM), STEM, "main")
     ctx.fs.write(ctx.worktree(STEM) / "clutch/thing.py", b"ok fixed\n")
     ctx.fs.write(ctx.worktree(STEM) / PRODUCER, wrapper.encode())

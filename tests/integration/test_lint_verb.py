@@ -4,8 +4,8 @@
 # purpose: Tests `clutch ticket lint`: findings and exit codes, claims on new stems, bug evidence, skipping settled tickets, budget limits, and that it stays read-only without taking the lock.
 # relates: [clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/tickets.py
-# verified: 2a074d51
-# hash: 91bd6ef9c5542f1ef59ffc928f83e6000be720b08ee1771af5103e8c8a28e200
+# verified: bc1825a8
+# hash: b8f8e6857cd4c11742f0334dbf36b6c172b37f242adcfbd7147a490b5ec4b72f
 import asyncio
 import multiprocessing
 from pathlib import Path
@@ -18,6 +18,7 @@ from clutch.journal import EventType
 from clutch.lockfile import Lockfile
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import ENV, Clock, journal, root, ticket, write
+from tests.drain_helpers import confirmed
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -38,9 +39,8 @@ def snapshot(root):
 
 
 def test_lint_all_valid(root, capsys):
-    # New human work may omit source and state: intake stamps them in memory.
-    write(root, "first", ticket())
-    write(root, "second", ticket("- first"))
+    write(root, "first", confirmed())
+    write(root, "second", confirmed("- first"))
     before = snapshot(root)
     assert lint(root) == 0
     assert capsys.readouterr().out == "lint: 2/2 tickets valid\n"
@@ -50,7 +50,7 @@ def test_lint_all_valid(root, capsys):
 
 def test_lint_reports_findings_and_exits_1(root, capsys):
     write(root, "broken", "no frontmatter\n")
-    write(root, "valid", ticket())
+    write(root, "valid", confirmed())
     assert lint(root) == 1
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].startswith("tickets/broken/ticket.md: ticket.md has no frontmatter (")
@@ -67,19 +67,6 @@ def test_lint_yaml_finding_is_one_line(root, capsys):
     assert lines[0].endswith("(fix the YAML between the `---` fences)")
 
 
-@pytest.mark.parametrize("claim", ["source: seed", "source: box:suggestion", "state: merged", "state: rejected"])
-@pytest.mark.parametrize("staged", [False, True])
-def test_lint_applies_new_stem_claims(root, capsys, claim, staged):
-    write(root, "claimed", ticket().replace("priority: P2", f"priority: P2\n{claim}"))
-    if staged:
-        git(root, "add", "--", "tickets/claimed/ticket.md")
-    before = snapshot(root)
-    assert lint(root, "claimed") == 1
-    out = capsys.readouterr().out
-    assert "new stem" in out and claim in out
-    assert snapshot(root) == before
-
-
 def test_lint_keeps_committed_claims(root, capsys):
     text = ticket().replace("priority: P2", "priority: P2\nsource: box:suggestion\nstate: draft")
     write(root, "established", text)
@@ -92,7 +79,7 @@ def test_lint_keeps_committed_claims(root, capsys):
 
 
 def test_lint_flags_bug_without_evidence(root, capsys):
-    text = ticket().replace("kind: feature", "kind: bug").replace("## Scope fence\n", "## Scope fence\n- tests/repro.py\n")
+    text = confirmed().replace("kind: feature", "kind: bug").replace("## Scope fence\n", "## Scope fence\n- tests/repro.py\n")
     text += "\n## Regression\n```\nuv run python tests/repro.py\n```\n- carries: tests/repro.py\n"
     write(root, "fix-thing", text)
     assert lint(root) == 1
@@ -116,7 +103,7 @@ def test_lint_skips_settled_tickets(root, capsys):
     for stem, state in (("merged", "merged"), ("noop", "already_satisfied"), ("rejected", "rejected")):
         write(root, stem, "old invalid grammar\n")
         journal(root).append(EventType.STATE_TRANSITION, {"to": state}, ticket=stem)
-    write(root, "active", ticket())
+    write(root, "active", confirmed())
     assert lint(root) == 0
     assert capsys.readouterr().out == "lint: 1/1 tickets valid\n"
     assert lint(root, "merged", "noop", "rejected") == 0
@@ -142,7 +129,7 @@ def test_lint_in_worktree_skips_main_settled_tickets(root, capsys):
 
 
 def test_lint_named_stems_and_missing_stem(root, capsys):
-    write(root, "valid", ticket())
+    write(root, "valid", confirmed())
     write(root, "broken", "invalid\n")
     assert lint(root, "valid") == 0
     assert capsys.readouterr().out == "lint: 1/1 tickets valid\n"
@@ -152,12 +139,12 @@ def test_lint_named_stems_and_missing_stem(root, capsys):
         assert "no ticket file" in out
         assert out.endswith("lint: 1/2 tickets valid\n")
     for invalid in ("Bad_Stem", "retro"):
-        write(root, invalid, ticket())
+        write(root, invalid, confirmed())
         assert lint(root, invalid) == 1
         assert "stem" in capsys.readouterr().out
     # An escaped existing file must never be read, even when otherwise valid.
     (root / "escape").mkdir()
-    (root / "escape/ticket.md").write_text(ticket())
+    (root / "escape/ticket.md").write_text(confirmed())
     assert lint(root, "../escape") == 2
 
 
@@ -172,7 +159,7 @@ def hold_lock(root, connection):
 
 
 def test_lint_is_read_only_and_lock_free(root, capsys):
-    write(root, "valid", ticket())
+    write(root, "valid", confirmed())
     journal(root).append(EventType.STATE_TRANSITION, {"to": "gate_failed"}, ticket="valid")
     context = multiprocessing.get_context("spawn")
     parent, child = context.Pipe()
@@ -198,7 +185,7 @@ def test_lint_is_read_only_and_lock_free(root, capsys):
 
 
 def test_lint_unreadable_tickets_directory(root, monkeypatch, capsys):
-    write(root, "valid", ticket())
+    write(root, "valid", confirmed())
     original = Path.iterdir
 
     def unreadable(path):
@@ -220,17 +207,17 @@ def test_lint_unreadable_ticket(root, capsys):
 
 
 def test_lint_flags_stuck_over_drain_ceiling(root, capsys):
-    write(root, "budget", ticket().replace("- expected: 10m\n- stuck: 20m", "- expected: 50m\n- stuck: 100m\n- reason: cohesive work"))
+    write(root, "budget", confirmed().replace("- expected: 10m\n- stuck: 20m", "- expected: 50m\n- stuck: 100m\n- reason: cohesive work"))
     assert lint(root, "budget") == 1
     out = capsys.readouterr().out
     assert "stuck 100m exceeds drain.max_ticket_minutes (90m)" in out
     assert "lower `- stuck:`" in out and "split" in out
-    write(root, "budget", ticket().replace("- expected: 10m\n- stuck: 20m", "- expected: 45m\n- stuck: 90m\n- reason: cohesive work"))
+    write(root, "budget", confirmed().replace("- expected: 10m\n- stuck: 20m", "- expected: 45m\n- stuck: 90m\n- reason: cohesive work"))
     assert lint(root, "budget") == 0
     assert capsys.readouterr().out == "lint: 1/1 tickets valid\n"
 
 
 def test_lint_refuses_expected_over_limit(root, capsys):
-    write(root, "budget", ticket().replace("- expected: 10m\n- stuck: 20m", "- expected: 61m\n- stuck: 122m"))
+    write(root, "budget", confirmed().replace("- expected: 10m\n- stuck: 20m", "- expected: 61m\n- stuck: 122m"))
     assert lint(root, "budget") == 1
     assert "split into more tickets" in capsys.readouterr().out

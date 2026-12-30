@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: dfcc05e6
-hash: 2116a6dbd1dc4999ad95f10c3159f2e0b15a66fd7120cebc74b972120d1ad93d
+verified: bc1825a8
+hash: bec124c51d2555757a40296e4b7d7533295ba35fd7ccfb3105dd701f37ee85b5
 -->
 # How ClutchWork works
 
@@ -42,7 +42,7 @@ clutch develops itself: this repo is both the engine and its own first host.
 Journal appends take a short-held exclusive `journal.lock` for tail repair, segment roll, and the write.
 
 Exit codes are one contract for every verb: **0** success or quiescence, **1** a non-ok ticket
-outcome or a halted/killed run, **2** an engine refusal (bad config, lock held, invalid intake,
+outcome or a halted/killed run, **2** an engine refusal (bad config, lock held, invalid ticket,
 journal corruption, provider setup, missing executable). A refusal
 prints `clutch <verb>: <message> -- <what to do instead>`.
 
@@ -67,7 +67,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `view status` | no | Print the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows (section 10.3). |
 | `view stats [--window W] [--split ISO] [--json] [--tree]` | no | Prints a read-only health and efficiency projection over a time or ticket window (default `7d`); `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. It includes serve utilization, concurrency, check overlap figures and merge durations split into clean merges and merges that re-ran post-rebase gates. It is not an authority. It also breaks ticket outcomes, timing and AI share down by inserted-line size, and incomplete implements by diagnosis verdict and fast-quit versus timeout/cap cause. |
 | `view events` | no | Streams actionable engine changes after a silent baseline until Ctrl-C; `--once` returns JSON, `--cursor` resumes, and `--timeout` sets the wait in seconds. |
-| `ticket lint [stem ...]` | no | Validates ticket grammar, intake claims, committable bug evidence, the time budget limits (over 30m requires a reason when not split, over 60m always splits, and `stuck` is twice `expected`), and the `drain.max_ticket_minutes` stuck ceiling and graphics judge independence without running tickets or writing files, journal events, or git state. With no stems, checks every ticket except those settled or rejected in the journal; with no journal, checks all tickets. Prints each finding and its fix, then `lint: <valid>/<total> tickets valid`. Exits 0 when valid, 1 for findings, or 2 for a missing named ticket or unreadable tickets directory. |
+| `ticket lint [stem ...]` | no | Validates ticket grammar, committable bug evidence, the time budget limits (over 30m requires a reason when not split, over 60m always splits, and `stuck` is twice `expected`), and the `drain.max_ticket_minutes` stuck ceiling and graphics judge independence without running tickets or writing files, journal events, or git state. With no stems, checks every ticket except those settled or rejected in the journal; with no journal, checks all tickets. Prints each finding and its fix, then `lint: <valid>/<total> tickets valid`. Exits 0 when valid, 1 for findings, or 2 for a missing named ticket or unreadable tickets directory. |
 | `evidence show` | no | Print call envelopes and stored normalized event lines. |
 | `evidence schema` | no | Print the JSON Schema for start, end or event records. |
 | `evidence renormalize` | no | Rebuild current normalized views from stored raw stdout, preserving older normalizer ids; count skipped calls. |
@@ -88,10 +88,10 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `help [command ...]` | no | Prints command help and examples from each command parser in `clutch/__main__.py`; `--help` or `-h` before a command does the same. Exits 0, or 2 for an unknown command. |
 | `host docs` | no | Prints the installed host guide paths and their purposes. |
 | `config migrate` | no | Migrates a `schema_version: 0` config to the current schema. |
-| `ticket new <stem> --kind feature\|bug\|chore\|graphics` | no | Writes `tickets/<stem>/ticket.md` with section placeholders for the selected kind (default `feature`) and `state: draft`, and lints it; intake keeps authored `state: draft`, stamps `confirmed` only when the state line is absent, and drafts are confirmed with `clutch ticket confirm`. Bugs include `## Regression`, require `--evidence <file>...`, and copy those files into `tickets/<stem>/evidence/`. Refuses a bad, reserved, or existing stem, or unknown kind (exit 2); successful authorship exits 0. |
-| `ticket order <stem> [--priority P0\|P1\|P2\|P3] [--runs-before [stem ...]]` | no | Validates and edits priority and/or runs-before ordering in the working tree; a bare `--runs-before` removes the section. Refuses a running ticket while an engine is live, and settled, rejected, missing or invalid tickets. An interrupted run with no live engine is editable. Intake commits the edit. |
-| `ticket review <stem>` | no | Only the named ticket's pending changes are committed through intake first; other pending tickets are left untouched. Reviews the committed ticket against merged code and journals its verdict and ticket blob SHA. A ticket with an unmerged dependency gets a provisional review that is printed but not journaled, so the drain reviews it again before its first run. Refuses missing, intake-failed, settled, or rejected tickets without a model call. Prints findings and exits 0 on approve, 1 on snag or rma. |
-| `engine run <stem>` | yes | Reconciles orphans, intakes only the named ticket’s pending changes, then drives that ticket through every stage. Refuses a stem that failed intake, is missing, invalid, merged, not `confirmed`, or has unmerged dependencies. |
+| `ticket new <stem> --kind feature\|bug\|chore\|graphics` | no | Writes `tickets/<stem>/ticket.md` with section placeholders for the selected kind (default `feature`) and `state: draft`, and lints it. Confirm drafts with `clutch ticket confirm`. Bugs include `## Regression`, require `--evidence <file>...`, and copy those files into `tickets/<stem>/evidence/`. Refuses a bad, reserved, or existing stem, or unknown kind (exit 2); successful authorship exits 0. |
+| `ticket order <stem> [--priority P0\|P1\|P2\|P3] [--runs-before [stem ...]]` | no | Validates and edits priority and/or runs-before ordering in the working tree; a bare `--runs-before` removes the section. Refuses a running ticket while an engine is live, and settled, rejected, missing or invalid tickets. An interrupted run with no live engine is editable. |
+| `ticket review <stem>` | no | Reviews the named ticket committed on `main` against merged code and journals its verdict and ticket blob SHA. A ticket with an unmerged dependency gets a provisional review that is printed but not journaled, so the drain reviews it again before its first run. Refuses missing, invalid, settled, or rejected tickets without a model call. Prints findings and exits 0 on approve, 1 on snag or rma. |
+| `engine run <stem>` | yes | Reconciles orphans, validates the named ticket and drives it through every stage. Refuses a stem that is missing, invalid, merged, not `confirmed`, or has unmerged dependencies. |
 | `engine drain [--detach] [--parked STEM] [--deadline ISO]` | yes | Runs every eligible ticket to quiescence (section 7.1); `--detach` starts its own session and appends to `<state_dir>/drain.out`. The self-upgrade re-exec sets `--parked` and `--deadline`, not the operator. |
 | `engine serve [--detach]` | yes | Runs the continuous daemon until `engine kill`, `engine stop`, or a signal (section 7.2). `--detach` appends to `<state_dir>/serve.out` and checks startup briefly. |
 | `engine retro` | try | Runs a retro report only when invoked, now or queued on the running engine (section 9.5); refuses while a non-engine holder has the lock. |
@@ -119,8 +119,8 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `prompt plan-ticket-serve` | no | Print the unattended roadmap kickoff prompt for the continuous daemon with explicit Sonnet selection for Claude subagents, stopping for a handoff after 20 merged tickets, without writing state. |
 | `prompt plan-ticket-drain` | no | Print the kickoff prompt that runs the roadmap to completion unattended, authoring its rows as tickets and draining them, with explicit Sonnet selection for Claude subagents, stopping for a handoff after 20 merged tickets, without writing state. |
 | `engine pause` / `engine resume` / `engine kill` / `engine stop` | try | With a running engine, publish a control request to it (section 7.3). With a non-engine holder, refuses and asks the operator to wait. With none: `engine kill` and `engine stop` refuse (exit 2); `engine pause`/`engine resume` print "nothing running". |
-| `ticket confirm <stem> [--yes|--extension]` | try | A person at a terminal answers `y` to keep (or uses `--yes` to skip the prompt): promotes a draft to confirmed, keeps a Reject-queue item (section 6.6). Same-content repeat keeps are refused for command-line confirms; the extension uses `--extension` to allow them. Intakes only the named ticket’s pending changes; with drain or serve running, does so before publishing the verdict to the engine; refuses while a non-engine holder has the lock. |
-| `ticket reject <stem> [--yes|--extension] [--reason TEXT]` | try | A person at a terminal answers `y` to kill (or uses `--yes` or `--extension` to skip the prompt): stamps the ticket `rejected` (section 6.6). Refuses settled stems. Intakes only the named ticket’s pending changes; with drain or serve running, does so before publishing the verdict to the engine; refuses while a non-engine holder has the lock. |
+| `ticket confirm <stem> [--yes|--extension]` | try | A person at a terminal answers `y` to keep (or uses `--yes` to skip the prompt): promotes a draft to confirmed, keeps a Reject-queue item (section 6.6). Same-content repeat keeps are refused for command-line confirms; the extension uses `--extension` to allow them. Publishes the verdict to a running drain or serve process. Refuses while a non-engine holder has the lock. |
+| `ticket reject <stem> [--yes|--extension] [--reason TEXT]` | try | A person at a terminal answers `y` to kill (or uses `--yes` or `--extension` to skip the prompt): stamps the ticket `rejected` (section 6.6). Refuses settled stems. Publishes the verdict to a running drain or serve process. Refuses while a non-engine holder has the lock. |
 
 ### 2.2 `./dev.py`
 
@@ -169,7 +169,7 @@ says what goes in each section.
 
 Frontmatter fields that drive behavior:
 
-- `state`: `draft` (awaiting `clutch ticket confirm`; intake keeps an authored `state: draft` and stamps `confirmed` only when the state line is absent), `confirmed` (dispatchable), `rejected`, `merged`.
+- `state`: `draft` (awaiting `clutch ticket confirm`), `confirmed` (dispatchable), `rejected`, `merged`.
 - `source`: `human` (hand-written), `box:<class>` (written by the Author stage), `seed`
   (historical bootstrap tickets; nothing writes it now).
 - `kind`: `feature`, `chore`, `graphics`, or `bug` (a bug must carry `## Regression` and evidence,
@@ -179,33 +179,23 @@ Frontmatter fields that drive behavior:
   ticket (section 5.3).
 
 Non-settled tickets must carry a `## Boundary contract` section; tickets with state `merged` or
-`rejected` are exempt. Intake and `clutch ticket lint` check its presence and basic shape. The
+`rejected` are exempt. `clutch ticket lint` checks its presence and basic shape. The
 [authoring guide](../clutch/docs/host-authoring.md) owns its fields, dispositions and `none` reasons.
 
-### 3.2 Intake
+### 3.2 Ticket validation and dispatch
 
-`engine drain` and `engine serve` intake every pending ticket; `ticket review`, `engine run`, `ticket confirm`, and `ticket reject` intake only the named stem, including before verdict handoff to a running engine:
+`ticket lint` validates the supplied text directly. Hand-written tickets need explicit
+`source: human` and `state` fields. Commit the ticket and its [evidence](../clutch/docs/host-authoring.md#evidence)
+on `main` before review. Review reads that version even when the working tree has edits.
+Neither drain nor serve commits pending ticket files. Existing `ticket_intake` events
+remain readable for status and scheduling.
 
-- It reads status, checks for stray staged paths, and commits under `Git.main_write()`.
-- It finds new or modified `tickets/<stem>/ticket.md` files in the working tree (`git status`).
-- A new hand-written stem must be `draft` or `confirmed` and must not claim a machine `source`;
-  intake stamps it `source: human`, keeps an authored `state: draft`, and stamps `confirmed` only when the state line is absent; confirm a draft with `clutch ticket confirm`.
-- Bug evidence is checked as the authoring guide's [Evidence](../clutch/docs/host-authoring.md#evidence) section states.
-- Each ticket that lints clean is committed with its new or changed regular, non-symlink evidence
-  files as `clutch(<stem>): ticket` and journaled as
-  `ticket_intake`. A ticket that fails lint stays on disk uncommitted, and the refusal names the
-  fix.
-- If anything other than pending ticket files and their committable evidence files is staged,
-  intake refuses entirely; staged evidence deletions and symlinks must be unstaged first.
-- An existing stem is never restamped.
-
-So writing a ticket file is enough: the next `drain` commits it. After intake,
-dispatch pins the committed `ticket.md` blob on `main`. Before each stage and
+Dispatch pins the committed `ticket.md` blob on `main`. Before each stage and
 merge admission, both main's committed blob and its checkout bytes must still match. A committed
 or uncommitted edit during the run stops it with `ticket_changed` and holds it for an operator.
 Engine artifacts such as `run.md` and `checks.json` do not affect this identity.
 
-Intake, `ticket lint`, `ticket new`, and requisition review also check that the Regression command names
+`ticket lint`, `ticket new`, and requisition review also check that the Regression command names
 a carried path, every carried prefix is fenced, and a fenced file with a positive
 `test-gate.toml` file floor has a fenced path under `tests/unit/`. These authoring checks
 do not change scan or merge admission. Requisition returns a snag without a model call
@@ -229,7 +219,7 @@ skips symlinks without error, and refuses a file over 256 KB.
 | `diagnosis` | `diagnosis.json` |
 | `rework-proposal` | `rework.md` (the supervisor's refused or escalated edit) |
 
-Other engine commits on `main`: `ticket` (intake), `confirmed`, `rejected`, `rework`, `clutch(decisions): <id>` (a triage decision record), `clutch: retro NNNNNN`, `clutch(<stem>): undo refused rework`, and the squash merge itself. Check's `clutch(<stem>): autofix` and `clutch(<stem>): meta` commits land on the ticket branch, not on `main`.
+Other engine commits on `main`: `ticket` (Author), `confirmed`, `rejected`, `rework`, `clutch(decisions): <id>` (a triage decision record), `clutch: retro NNNNNN`, `clutch(<stem>): undo refused rework`, and the squash merge itself. Check's `clutch(<stem>): autofix` and `clutch(<stem>): meta` commits land on the ticket branch, not on `main`.
 
 ## 4. A ticket's run
 
@@ -523,8 +513,8 @@ A dispatch exception is journaled as an `infra_error` terminal, re-offered, and 
 
 ### 7.1 `drain`
 
-1. Takes the lock, reconciles, fires due timers, runs the provider preflight, runs intake once.
-2. Loops: reload config, honor pause/kill/stop, run intake and ingest host bug reports into the Suggestion Box between tickets, run an operator-requested retro, scan committed tickets (skipping stems settled or rejected in the journal), pick the
+1. Takes the lock, reconciles, fires due timers, runs the provider preflight.
+2. Loops: reload config, honor pause/kill/stop, ingest host bug reports into the Suggestion Box between tickets, run an operator-requested retro, scan committed tickets (skipping stems settled or rejected in the journal), pick the
    next ticket, review its committed content if it lacks an approval, run it, merge it inline. Serve applies the same review before Implement and holds a premise-parked ticket until its committed content changes.
 3. **Pick order:** confirmed, unsettled, not rejected, every dependency settled (through split
    successors); among eligible fresh tickets and re-offers, `## Runs before` orders named stems
@@ -552,14 +542,14 @@ Both verbs use `uv run --project <engine checkout> python -m clutch` followed by
 The continuous daemon. On start it takes the lock, reconciles and rebuilds timers,
 publishes `state_dir/control/active.json`, and runs five loops (every 0.1s):
 
-- **Watcher:** runs intake and re-reads tickets, debounced, skipping stems settled or rejected in the journal; a ticket that fails to parse keeps
+- **Watcher:** re-reads tickets, debounced, skipping stems settled or rejected in the journal; a ticket that fails to parse keeps
   its last good version.
 - **Dispatch:** the scheduler selects one ticket at a time. It waits while
   `scheduler.max_unmerged` (default 2) finished tickets are waiting to merge, while paused, or
   while a stem is held (Reject queue awaiting an operator, storm, drought, or a premise or diff-budget park at unchanged ticket content). After a failed terminal, serve puts the ticket back for the re-offer rule and draws `retry` on re-offer as drain does, subject to the exclusions in section 6.6. Each fresh dispatch reviews committed content without an existing approval before Implement. Among eligible tickets,
   `## Runs before` orders named stems after the ticket naming them; fixes linked from confirmed flake reports lead ahead of priority, chain length, and age; priority, authored age,
   and stem break ties. Edges to ineligible stems never block dispatch. With parallel enabled, `parallel_order` ranks by priority, then the longest unsettled chain within a priority; candidates overlapping an in-flight fence are skipped and logged as `dispatch_skip`, a ticket rerun after a conflict discard and a candidate overlapping one ignore `shared_paths`, and a candidate skipped `SKIP_LIMIT` times blocks later candidates whose fences overlap it.
-  Admission permits up to `scheduler.parallel.max_runs` slot-holding runs when enabled (one otherwise); the scheduler returns once a ticket occupies a slot and each run is its own task, with parallel off holding one in flight. Runs waiting for merge retain ownership but release their slot. A merge poll with work excludes the other exclusive sections, permits running implementations and new runs, and marks serve busy until it finishes; an idle poll takes no section. Box intake with work, retro, the idle supervise pass, maintenance, startup and sweeps still exclude slot-holding runs; intake and watch publication proceed beside running implementations. Idle checks include every owned run.
+  Admission permits up to `scheduler.parallel.max_runs` slot-holding runs when enabled (one otherwise); the scheduler returns once a ticket occupies a slot and each run is its own task, with parallel off holding one in flight. Runs waiting for merge retain ownership but release their slot. A merge poll with work excludes the other exclusive sections, permits running implementations and new runs, and marks serve busy until it finishes; an idle poll takes no section. Box intake with work, retro, the idle supervise pass, maintenance, startup and sweeps still exclude slot-holding runs. Watch publication proceeds beside running implementations. Idle checks include every owned run.
 - **Merge queue:** serial admission (section 7.2.1).
 - **Box intake:** ingests host bug reports into the Suggestion Box and never triages.
 - **Verdicts:** applies accepted confirm and reject requests independently of merge polling and active Check or model work, using the ticket writer transaction.
@@ -816,7 +806,7 @@ the recorded result instead of acting again. Model calls, ticket-plane commits, 
 and notifications are Effects, so a crash never repeats one.
 
 Within a Git instance, `main_write` serializes ticket edits and their exact-path
-commits, the whole intake pass, and squash merges. Edit callbacks must not invoke
+commits, ticket scans by serve, and squash merges. Edit callbacks must not invoke
 a model, run checks, or call a Git writer that takes `main_write`.
 
 ### 10.3 `view status`
@@ -824,7 +814,7 @@ a model, run checks, or call a Git writer that takes `main_write`.
 `view status` is a write-free projection of the journal, followed by an evidence size warning when over the threshold:
 
 1. The merged count, and stems in flight, interrupted (last `running` with no live engine), or blocked (last state neither `running`, settled, nor rejected).
-2. Intake and verdict refusals for stems not settled or rejected, and reopens for unresolved messages.
+2. Recorded ticket arrivals and verdict refusals for stems not settled or rejected, and reopens for unresolved messages.
 3. Total spend.
 4. The Reject queue.
 5. Pending Suggestion Box messages and the newest 20 resolved messages in arrival order; `--resolved-box-limit` changes that limit or accepts `all`.

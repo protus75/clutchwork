@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: dfcc05e6
-hash: 4cc786c72de293625f6f1827fd32ce395dee345b23ca83b8464424a56458ab6d
+verified: bc1825a8
+hash: 5cd2dbeb7fa096ba6ad37de3e98ce4981acf2c081efebbfcd951a194a1bd16f0
 -->
 # Running ClutchWork on a host
 
@@ -50,7 +50,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `engine resume` | Yes | Ask the running engine to release its current hold. |
 | `engine kill` | Yes | Ask the running engine to stop at a safe point. |
 | `engine stop` | Yes | Finish active work and exit. |
-| `ticket review` | Yes | Only the named ticket's pending edits are committed through intake before reviewing the committed ticket. |
+| `ticket review` | Yes | Review the named ticket on `main`, leaving pending edits untouched. |
 | `box suggest` | Yes | File an idea into the Suggestion Box. |
 | `box issue` | Yes | Print a prefilled GitHub new-issue link for a critical clutch bug or a process gap; submits nothing. |
 | `context suggest` | Yes | Suggest files and sections for a ticket from the index; `--require` exits 1 when none are suggested. |
@@ -77,9 +77,9 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `coverage gate` | Yes | Run a unit command and check its coverage report. |
 | `ticket new` | Yes | Create and lint a ticket skeleton. |
 | `ticket order` | Yes | Validate and edit a ticket's priority or runs-before ordering. |
-| `engine run` | No | Intake the named ticket and run it through the pipeline; other pending tickets are left untouched. |
-| `ticket confirm` | Yes | Intake the named ticket, then apply or publish a keep verdict after interactive confirmation; other pending tickets are left untouched. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
-| `ticket reject` | Yes | Intake the named ticket, then apply or publish a reject verdict with an optional `--reason` after interactive confirmation; other pending tickets are left untouched. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
+| `engine run` | No | Validate the named ticket and run it through the pipeline. |
+| `ticket confirm` | Yes | Apply or publish a keep verdict after interactive confirmation. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
+| `ticket reject` | Yes | Apply or publish a reject verdict with an optional `--reason` after interactive confirmation. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
 | `engine drain` | No | Run eligible tickets to quiescence. `--detach` runs in its own session, surviving terminal or editor closing, and appends output to `<state_dir>/drain.out`. |
 | `engine serve` | No | Run the continuous daemon. `--detach` runs in its own session, surviving terminal or editor closing, appends output to `<state_dir>/serve.out`, and briefly checks startup or reports an immediate refusal. |
 
@@ -99,7 +99,7 @@ Critical classes:
 - `secret-leak`: a configured secret reaches a log, journal, prompt, commit, or a process that should not have it.
 - `bad-merge`: clutch merges work that failed a hard gate or review, or changed files outside the fence.
 - `engine-stuck`: serve or drain cannot run any ticket on a setup `host doctor` passes, and no documented verb releases it.
-- `wrong-refusal`: clutch refuses valid config, ticket, or intake with a paved road that cannot be followed.
+- `wrong-refusal`: clutch refuses a valid config or ticket with a paved road that cannot be followed.
 
 - `process-gap`: a clutch prompt spec, gate, or process flaw that cost a real run an Implement attempt, a review cycle, or an escalation. The body names the clutch file at fault and the run evidence (attempt count and review findings showing the gap), leaving out the host-private material listed below. A bare idea with no run that paid for it is named to the user in chat and goes nowhere else.
 

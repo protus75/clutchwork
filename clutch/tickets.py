@@ -1,8 +1,4 @@
-"""Ticket contract and runner intake.
-
-At invocation, intake lints every pending hand-authored
-`tickets/<stem>/ticket.md` and ticket-plane-commits the clean ones, one commit per stem.
-"""
+"""Ticket contract, validation and authoring."""
 
 import ast
 import re
@@ -18,10 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, Validation
 from clutch.artifacts import Finding, NonBlank, is_repo_relative
 from clutch.covgate import GateInvalid, parse_gate
 from clutch.gates import ENGINE_GATE_CODES
-from clutch.git import Git, NothingToCommit
-from clutch.journal import EventType, Journal
+from clutch.journal import Journal
 from clutch.llm import AgentEffort, AgentTier
-from clutch.seams import ExecutableNotFound, FileSystem
+from clutch.seams import ExecutableNotFound
 
 TICKETS_DIR = "tickets"
 TICKET_FILE = "ticket.md"
@@ -143,14 +138,6 @@ class TicketInvalid(Exception):
     def __init__(self, findings: list[Finding]) -> None:
         super().__init__("; ".join(f.message for f in findings))
         self.findings = findings
-
-
-class IntakeRefused(Exception):
-    """Intake as a whole cannot commit safely; nothing was committed."""
-
-    def __init__(self, finding: Finding) -> None:
-        super().__init__(f"{finding.message} -- {finding.paved_road}")
-        self.finding = finding
 
 
 def ticket_path(stem: str) -> str:
@@ -726,7 +713,7 @@ def _graph(repo: Path, section: str = "Depends on") -> dict[str, list[str]]:
 
 
 def validate_ticket(stem: str, text: str, repo: Path, *, _settled: bool = False, graphs=None, known_stems: Collection[str] | None = None, project_slug: str | None = None) -> Ticket:
-    """The full intake lint: grammar and acyclicity."""
+    """The full ticket lint: grammar and acyclicity."""
     if known_stems is None and not _settled:
         ticket = parse_ticket(stem, text, repo)
     else:
@@ -746,7 +733,7 @@ def validate_ticket(stem: str, text: str, repo: Path, *, _settled: bool = False,
     return ticket
 
 
-# --- intake -------------------------------------------------------------------------------------
+# --- lint ---------------------------------------------------------------------------------------
 
 
 def _regular_evidence(path: Path, directory: Path) -> bool:
@@ -887,7 +874,7 @@ def lint_findings(ticket: Ticket, repo: Path) -> list[Finding]:
 
 
 def evidence_findings(ticket: Ticket, repo: Path, *, paths: Collection[str] | None = None) -> list[Finding]:
-    """Check durable bug evidence; intake supplies only paths it can commit."""
+    """Check durable bug evidence against the supplied paths."""
     if ticket.frontmatter.kind != "bug" or ticket.frontmatter.state in {"merged", "rejected"}:
         return []
     return missing_evidence_findings(ticket.stem, repo, paths=paths)
@@ -909,12 +896,6 @@ def missing_evidence_findings(stem: str, repo: Path, *, paths: Collection[str] |
     ]
 
 
-@dataclass(frozen=True)
-class IntakeResult:
-    committed: tuple[str, ...]
-    refused: Mapping[str, list[Finding]]
-
-
 def _porcelain(out: str) -> list[tuple[str, str]]:
     entries = []
     for line in out.splitlines():
@@ -925,29 +906,6 @@ def _porcelain(out: str) -> list[tuple[str, str]]:
             path = path.split(" -> ", 1)[1]
         entries.append((status, path.strip('"')))
     return entries
-
-
-def _pending(repo: Path, entries: list[tuple[str, str]]) -> dict[str, bool]:
-    """Pending ticket stem -> True when the stem is NEW (no committed predecessor)."""
-    pending: dict[str, bool] = {}
-    for status, path in entries:
-        if status[1] == "D" or status[0] == "D":
-            continue
-        new = status == "??" or status[0] == "A"
-        if path.endswith("/") and status == "??":
-            # An untracked dir collapses its contents into one porcelain line.
-            for ticket in (repo / path).glob(f"**/{TICKET_FILE}"):
-                rel = ticket.relative_to(repo).as_posix()
-                if _is_ticket_path(rel):
-                    pending[rel.split("/")[1]] = True
-        elif _is_ticket_path(path):
-            pending[path.split("/")[1]] = new
-    return pending
-
-
-def _is_ticket_path(path: str) -> bool:
-    parts = path.split("/")
-    return len(parts) == 3 and parts[0] == TICKETS_DIR and parts[2] == TICKET_FILE
 
 
 def stamp(text: str, key: str, value: str) -> str:
@@ -961,69 +919,6 @@ def stamp(text: str, key: str, value: str) -> str:
     else:
         lines.append(line)
     return "---\n" + "\n".join(lines) + "\n---\n" + body
-
-
-def _intake_claims(stem: str, text: str, new: bool) -> tuple[str, list[Finding]]:
-    """Stamp new human sources and confirm only when no state was authored; return the text to commit."""
-    path = ticket_path(stem)
-    split = split_frontmatter(text)
-    if split is None:
-        return text, []  # the grammar lint reports it
-    data, errs = _load_frontmatter(split[0], path)
-    if data is None:
-        return text, errs
-    if not new:
-        # An established stem keeps the source it was committed with; intake never restamps it.
-        return text, []
-    source = data.get("source", "human")
-    if source != "human":
-        return text, [
-            _f(
-                f"new stem claims `source: {source}`; only the machine writes `seed` or `box:<class>`",
-                "drop the `source:` line (intake stamps `source: human`) -- machine-originated work enters through the Suggestion Box",
-                path,
-            )
-        ]
-    state = data.get("state", "draft")
-    if state not in ("draft", "confirmed"):
-        return text, [_f(f"new stem is authored `state: {state}`", "author new work as `state: draft` or `confirmed`; confirm drafts after review", path)]
-    text = stamp(text, "source", "human")
-    return (stamp(text, "state", "confirmed") if "state" not in data else text), []
-
-
-def _intake_stray(repo: Path, entries: list[tuple[str, str]], evidence: Mapping[str, list[str]]) -> list[str]:
-    pending = _pending(repo, entries)
-    allowed = {ticket_path(s) for s in pending} | {p for paths in evidence.values() for p in paths}
-    return sorted(p for st, p in entries if st[0] not in " ?" and (p not in allowed or "D" in st))
-
-
-def _intake_plan_stem(repo: Path, stem: str, new: bool, paths: Collection[str], state: str | None, *, graphs=None) -> tuple[str, str, Ticket | list[Finding]]:
-    """Read and validate one pending stem without writing or invoking git."""
-    text = (repo / ticket_path(stem)).read_text()
-    stamped, findings = _intake_claims(stem, text, new)
-    try:
-        if findings:
-            raise TicketInvalid(findings)
-        settled = state in {"merged", "already_satisfied", "rejected"}
-        kwargs = {"graphs": graphs} if graphs is not None else {}
-        ticket = validate_ticket(stem, stamped, repo, _settled=True, **kwargs) if settled else validate_ticket(stem, stamped, repo, **kwargs)
-        if not settled and (findings := lint_findings(ticket, repo) + evidence_findings(ticket, repo, paths=paths)):
-            raise TicketInvalid(findings)
-    except TicketInvalid as exc:
-        return text, stamped, exc.findings
-    return text, stamped, ticket
-
-
-async def intake_pending(repo, git, entries):
-    """Read the committable evidence and stray paths for one porcelain listing."""
-    pending = _pending(repo, entries)
-    paths = (await git._run(repo, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", f"{TICKETS_DIR}/")).split("\0")
-    evidence = {}
-    for stem in pending:
-        directory = repo / TICKETS_DIR / stem / "evidence"
-        prefix = f"{TICKETS_DIR}/{stem}/evidence/"
-        evidence[stem] = sorted({p for p in paths if p.startswith(prefix) and _regular_evidence(repo / p, directory)})
-    return pending, evidence, _intake_stray(repo, entries, evidence)
 
 
 async def run_ticket_lint_checks(repo, rel_path, checks, *, exec_, env):
@@ -1048,51 +943,6 @@ def ticket_lint_kwargs(checkout):
     from clutch.providers import child_env
 
     return {"ticket_lint": checks, "exec_": checkout.exec_, "env": child_env(checkout.env, config)}
-
-
-async def intake(repo: Path, git: Git, journal: Journal, fs: FileSystem, *, stems: Collection[str] | None, ticket_lint=(), exec_=None, env=None, hygiene_fn=None) -> IntakeResult:
-    """Validate pending hand-authored ticket files and ticket-plane-commit each clean one.
-
-    Intake holds main_write throughout.
-    A refused ticket stays on disk, uncommitted, untouched.
-    """
-    async with git.main_write():
-        entries = _porcelain(await git.status_porcelain(repo))
-        pending, evidence, stray = await intake_pending(repo, git, entries)
-        if stray:
-            from clutch.status import intake_stray_admission
-
-            admission = intake_stray_admission(stray)
-            raise IntakeRefused(_f(admission.message, admission.paved_road))
-        from clutch.status import last_states
-
-        states = last_states(journal.read())
-        committed: list[str] = []
-        refused: dict[str, list[Finding]] = {}
-        selected = [stem for stem in sorted(pending) if stems is None or stem in stems]
-        for stem in selected:
-            rel = ticket_path(stem)
-            text, stamped, decision = _intake_plan_stem(repo, stem, pending[stem], evidence[stem], states.get(stem))
-            if not isinstance(decision, list) and states.get(stem) not in {"merged", "already_satisfied", "rejected"} and ticket_lint:
-                findings = await (hygiene_fn or run_ticket_lint_checks)(repo, rel, ticket_lint, exec_=exec_, env=env)
-                if findings:
-                    decision = findings
-            if isinstance(decision, list):
-                refused[stem] = decision
-            else:
-                fm = decision.frontmatter
-                if stamped != text:
-                    fs.write(repo / rel, stamped.encode())
-                paths = [rel, *evidence[stem]]
-                # Pathspec-limited: a refused ticket must never ride along in another stem's commit.
-                try:
-                    sha = await git._commit(repo, f"clutch({stem}): ticket", only=paths)
-                except NothingToCommit:
-                    pass
-                else:
-                    journal.append(EventType.SIGNAL, {"signal": INTAKE_SIGNAL, "source": fm.source, "state": fm.state, "new": pending[stem], "commit": sha}, ticket=stem)
-                    committed.append(stem)
-        return IntakeResult(committed=tuple(committed), refused=refused)
 
 
 # --- new ----------------------------------------------------------------------------------------
@@ -1275,9 +1125,6 @@ async def lint_tickets(
     *,
     admission_facts_fn=None,
     lint_admission_fn=None,
-    pending_fn=_pending,
-    porcelain_fn=_porcelain,
-    intake_claims_fn=_intake_claims,
     validate_fn=validate_ticket,
     lint_fn=lint_findings,
     evidence_fn=evidence_findings,
@@ -1309,7 +1156,6 @@ async def lint_tickets(
             journal = Journal(common_dir.parent / state_dir.relative_to(repo), checkout.clock)
         events = journal.read()
         facts = admission_facts_fn(events)
-        pending = pending_fn(checkout.repo, porcelain_fn(await checkout.git.status_porcelain(checkout.repo)))
         for stem in selected:
             rel = ticket_path(stem)
             path = checkout.repo / rel
@@ -1325,13 +1171,10 @@ async def lint_tickets(
             if admission.outcome == "noop":
                 continue
             total += 1
-            text, findings = intake_claims_fn(stem, path.read_text(), pending.get(stem, False))
             ceiling_finding = None
             judge_finding = None
             try:
-                if findings:
-                    raise TicketInvalid(findings)
-                ticket = validate_fn(stem, text, checkout.repo)
+                ticket = validate_fn(stem, path.read_text(), checkout.repo)
                 judge_finding = judge_fn(checkout.config) if ticket.frontmatter.kind == "graphics" else None
                 ceiling_finding = stuck_ceiling_fn(ticket.stuck_minutes, checkout.config.drain.max_ticket_minutes)
                 paths = await checkout.git._run(checkout.repo, "ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", f"tickets/{stem}/evidence/")

@@ -1,12 +1,12 @@
-"""Record the approval for the ticket content that intake will commit."""
+"""Record approval for the supplied ticket content."""
 # clutch:meta
 # schema: clutch.meta/1.0
 # kind: test
 # purpose: Record the approval for the ticket content that intake will commit.
 # relates: [clutch/config.py, clutch/journal.py, clutch/tickets.py]
 # owner: engine
-# verified: 2a074d51
-# hash: c113a9cbc97c63f5612136e70758122771294752d52f8e65ae7ce274593a900c
+# verified: bc1825a8
+# hash: 31ebd0f3485b093792136dd5994551c594923f06ae1808753b34f51356abc9b7
 
 import asyncio
 import hashlib
@@ -21,14 +21,11 @@ from clutch.journal import EventType, Journal
 from clutch.requisition import review_input_identity
 from clutch.runner import SPECS_DIR
 from clutch.seams import SubprocessExec
-from clutch.tickets import TicketInvalid, _intake_claims, validate_ticket
+from clutch.tickets import TicketInvalid, validate_ticket
 
 
 def approve(repo, stem, clock):
     text = (repo / "tickets" / stem / "ticket.md").read_text()
-    text, findings = _intake_claims(stem, text, True)
-    if findings:
-        return
     try:
         ticket = validate_ticket(stem, text, repo)
     except TicketInvalid:

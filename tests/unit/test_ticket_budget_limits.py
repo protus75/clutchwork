@@ -5,8 +5,8 @@
 # purpose: Budget admission rules at their boundaries.
 # relates: [clutch/tickets.py]
 # owner: clutch/tickets.py
-# verified: 9a610809
-# hash: 6441f29fd3781745e19a1f56ed1ff7210cbd93ec7e736418dc97b7a82354a4a9
+# verified: bc1825a8
+# hash: 7ba659e4c8795799e09b8f0fda08820c073b5a7b55f33b574f00711c88786216
 
 import pytest
 
@@ -78,14 +78,3 @@ def test_budget_boundaries(tmp_path, expected, stuck, reason, road):
     assert len(findings) == (1 if road else 0)
     if road:
         assert road in findings[0].paved_road
-
-
-@pytest.mark.parametrize("state,refused", [(None, True), ("merged", False), ("rejected", False)])
-def test_intake_exempts_settled(tmp_path, state, refused):
-    path = tmp_path / "tickets/example/ticket.md"
-    path.parent.mkdir(parents=True)
-    path.write_text(make(tmp_path, 90, 180))
-    _, _, result = tickets._intake_plan_stem(tmp_path, "example", False, [], state)
-    assert isinstance(result, list) == refused
-    if refused:
-        assert "split into more tickets" in result[0].paved_road

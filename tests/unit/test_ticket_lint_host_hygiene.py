@@ -4,8 +4,8 @@
 # purpose: Unit tests for host ticket-lint hygiene checks: review.ticket_lint config parsing and validation, check execution and failure findings, secret-stripped kwargs, and refusal of failing tickets in intake and lint_tickets.
 # relates: [clutch/config.py, clutch/tickets.py, tests/config_fixture.py, tests/unit/test_intake_plan.py]
 # owner: engine
-# verified: c045aed0
-# hash: 23dafea703eea7f84d0d45c1faf169a90327d66ee952fccdd1a7a09ea35eadd6
+# verified: bc1825a8
+# hash: 68d113cd3e61167e79cf336525ecc162e125539e8fa31a24d529b386df0f5e0b
 from types import SimpleNamespace as NS
 
 import pytest
@@ -14,7 +14,6 @@ from clutch import tickets
 from clutch.config import ConfigError, Review, TicketLintCheck, load_config
 from tests.config_fixture import build_config
 from tests.git_fake import GitFake
-from tests.unit.test_intake_plan import FS, Journal, make_git, setup_plan
 
 
 def test_config(tmp_path):
@@ -67,36 +66,14 @@ def test_kwargs():
 
 
 @pytest.mark.asyncio
-async def test_intake(tmp_path, monkeypatch):
-    entries, evidence, _, _ = setup_plan(tmp_path, monkeypatch)
-    git = make_git(entries, evidence)
-    check = TicketLintCheck(code="host", argv=["check"])
-    finding = tickets.Finding(code="host", path="tickets/good/ticket.md", message="bad", paved_road="fix")
-
-    async def hygiene(repo, rel, checks, *, exec_, env):
-        return [finding] if rel == "tickets/good/ticket.md" else []
-
-    result = await tickets.intake(tmp_path, git, Journal(), FS(), stems={"good"}, ticket_lint=[check], hygiene_fn=hygiene)
-    assert result.refused == {"good": [finding]}
-    assert git.commits == []
-
-    async def passing(*args, **kwargs):
-        return []
-
-    result = await tickets.intake(tmp_path, git, Journal(), FS(), stems={"good"}, ticket_lint=[check], hygiene_fn=passing)
-    assert result.committed == ("good",)
-    assert git.commits == [("clutch(good): ticket", ["tickets/good/ticket.md", "tickets/good/evidence/log"])]
-
-
-@pytest.mark.asyncio
 async def test_lint(tmp_path):
     path = tmp_path / "tickets/sample/ticket.md"
     path.parent.mkdir(parents=True)
-    path.write_text("content")
+    path.write_text("---\npriority: P2\n---\ncontent")
     check = TicketLintCheck(code="host", argv=["check"])
     config = NS(review=Review(ticket_lint=[check]), providers=[], release=NS(pypi_token="TOKEN"), state_dir=tmp_path / "state", drain=NS(max_ticket_minutes=90))
 
-    checkout = NS(repo=tmp_path, config=config, git=GitFake(), journal=Journal(), env={}, exec_=object())
+    checkout = NS(repo=tmp_path, config=config, git=GitFake(status_porcelain=AssertionError("lint must not inspect pending edits")), journal=NS(read=lambda: []), env={}, exec_=object())
     finding = tickets.Finding(code="host", path="tickets/sample/ticket.md", message="bad", paved_road="fix")
 
     async def hygiene(*args, **kwargs):
@@ -105,12 +82,15 @@ async def test_lint(tmp_path):
     async def passing(*args, **kwargs):
         return []
 
+    def validate(stem, text, repo):
+        # A pre-validation stamp would hide missing state and source fields.
+        assert text == "---\npriority: P2\n---\ncontent"
+        return NS(frontmatter=NS(kind="chore"), stuck_minutes=10)
+
     kwargs = dict(
         admission_facts_fn=lambda events: None,
         lint_admission_fn=lambda *args: NS(outcome="allow"),
-        pending_fn=lambda *args: {},
-        intake_claims_fn=lambda *args: ("content", []),
-        validate_fn=lambda *args: NS(frontmatter=NS(kind="chore"), stuck_minutes=10),
+        validate_fn=validate,
         lint_fn=lambda *args: [],
         evidence_fn=lambda *args, **kw: [],
         stuck_ceiling_fn=lambda *args: None,

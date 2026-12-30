@@ -4,8 +4,8 @@
 # purpose: Tests verdicts sent from the extension: the actor field, looping over several stems, forwarding the actor through settle and serve, repeat-keep handling, intake before publishing, and logging refusals.
 # relates: [clutch/__main__.py, clutch/control.py, clutch/drain.py, clutch/journal.py, clutch/lockfile.py, clutch/runner.py, clutch/serve.py, clutch/tickets.py]
 # owner: engine
-# verified: 2a074d51
-# hash: dea2f029f3365c8c79698bbd84f2ca8d1840d3516cfc675bb898f71546ba4904
+# verified: bc1825a8
+# hash: 9c1bab2aff9ef6f8d3127b9a3b0987273b1a92797cc766144d735e1de9cdba7f
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -91,7 +91,6 @@ def test_repeat_keep_without_ticket(monkeypatch, extension):
             return False
 
     checkout = SimpleNamespace(repo=MissingPath(), git=None, journal=journal, fs=None)
-    monkeypatch.setattr(runner, "intake", AsyncMock(return_value=SimpleNamespace(refused={})))
     if extension:
         assert asyncio.run(runner.verdict_locked("sample", checkout, kill=False, extension=True)) == 0
         assert journal.events[-1].body == {"signal": "reject_verdict", "verdict": "keep", "actor": "operator", "ticket_sha": None}
@@ -123,11 +122,9 @@ def test_serve_forwards_actor(monkeypatch, actor):
     verdict.assert_awaited_once_with("sample", checkout, kill=False, extension=actor == "extension")
 
 
-@pytest.mark.parametrize("refused", [True, False])
-def test_live_verdict_intakes_before_publication(monkeypatch, refused):
+def test_live_verdict_publishes_with_pending_changes(monkeypatch):
     from pathlib import Path
 
-    from clutch import tickets
     from clutch.lockfile import LockHeld
 
     class MissingPath:
@@ -140,22 +137,19 @@ def test_live_verdict_intakes_before_publication(monkeypatch, refused):
     async def held(*args, **kwargs):
         raise LockHeld(Path("clutch.lock"), {"verb": "drain"})
 
-    findings = {"sample": [SimpleNamespace(message="invalid edit")]} if refused else {}
-    intake = AsyncMock(return_value=SimpleNamespace(refused=findings))
     published = []
-    checkout = SimpleNamespace(repo=MissingPath(), git=GitFake(status_porcelain=" M tickets/sample/ticket.md"), journal=Journal([]), fs=None, config=SimpleNamespace(state_dir=Path("state")))
+    checkout = SimpleNamespace(
+        repo=MissingPath(),
+        git=GitFake(status_porcelain=AssertionError("publishing a verdict must not inspect pending edits")),
+        journal=Journal([]),
+        fs=None,
+        config=SimpleNamespace(state_dir=Path("state")),
+    )
     monkeypatch.setattr(runner, "verdict", held)
-    monkeypatch.setattr(tickets, "intake", intake)
     monkeypatch.setattr(control, "read_active", lambda *args: ("life", None))
     monkeypatch.setattr(control, "publish_request", lambda *args: published.append(args[1]))
-    if refused:
-        with pytest.raises(runner.Refusal, match="invalid edit"):
-            asyncio.run(entry._verdict(checkout, "sample", "confirm", None, True, False))
-        assert published == []
-    else:
-        assert asyncio.run(entry._verdict(checkout, "sample", "confirm", None, True, False)) == 0
-        assert len(published) == 1 and published[0].stem == "sample"
-    intake.assert_awaited_once_with(checkout.repo, checkout.git, checkout.journal, checkout.fs, stems={"sample"})
+    assert asyncio.run(entry._verdict(checkout, "sample", "confirm", None, True, False)) == 0
+    assert len(published) == 1 and published[0].stem == "sample"
 
 
 def test_shared_admission_refusal_and_replay(monkeypatch):

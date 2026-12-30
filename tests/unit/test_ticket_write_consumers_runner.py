@@ -4,8 +4,8 @@
 # purpose: Checks that runner verdict confirm, reject and admission repair write ticket.md only inside the Git.commit_edit callback, and that a draft refusal is raised before any commit.
 # relates: [clutch/journal.py, clutch/runner.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: 3f8fe6b0051e2197f5f2b0ee0a55d23d71848322106f069bb69a4001a17c5e27
+# verified: bc1825a8
+# hash: a05fab545c6620b8e90211e01b04996a3c63cf9e7124121fdb8ac815e8b69082
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
@@ -73,7 +73,6 @@ def test_ticket_edit_waits_for_commit_callback(monkeypatch, branch):
     checkout = SimpleNamespace(repo=root, fs=FS(), journal=journal, git=GitFake(commit_edit=commit_edit, rev_parse="base", _run=run))
     monkeypatch.setattr(Path, "is_file", lambda p: p in files)
     monkeypatch.setattr(Path, "read_text", lambda p, *a, **kw: files[p])
-    monkeypatch.setattr(runner, "intake", AsyncMock(return_value=SimpleNamespace(refused={})))
     monkeypatch.setattr(runner, "_dead_dependents", AsyncMock())
     if branch == "repair":
         monkeypatch.setattr(runner, "verdict_locked", AsyncMock())
@@ -99,7 +98,6 @@ def test_draft_refusal_precedes_commit(monkeypatch):
     checkout = SimpleNamespace(repo=Path("/fake"), journal=Journal(), git=GitFake(), fs=None)
     monkeypatch.setattr(Path, "is_file", lambda p: p == path)
     monkeypatch.setattr(Path, "read_text", lambda p, *a, **kw: "---\nstate: draft\n---\n")
-    monkeypatch.setattr(runner, "intake", AsyncMock(return_value=SimpleNamespace(refused={})))
     monkeypatch.setattr(runner, "verdict_refusal", lambda *a: ("refused first", "resolve it"))
     with pytest.raises(runner.Refusal, match="refused first"):
         asyncio.run(runner.verdict_locked("sample", checkout, kill=False))

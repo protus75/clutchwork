@@ -4,8 +4,8 @@
 # purpose: Integration tests for clutch CLI verbs: ticket new and order, view status, engine run and retro, host doctor, core and docs, config migrate, and box suggest
 # relates: [clutch/__init__.py, clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/gates.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py]
 # owner: clutch/__main__.py
-# verified: 2a074d51
-# hash: 558c80474b3e12293e01c7eb9fce51d3686f1ce3363cda7a4d2da5e2409f7803
+# verified: bc1825a8
+# hash: c4677c70b43be6277ff74a860f6c5ae97d05fedc4bc396e987a0af5291036459
 import asyncio
 import os
 import subprocess
@@ -22,6 +22,7 @@ from clutch.runner import Refusal
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import CONFIG, ENV, PLAN, TICKET, Clock, Stages, cli, git_fake, git_out, journal, root, ticket, with_retro_driver, write
 from tests.config_fixture import build_config
+from tests.drain_helpers import commit_ticket, confirmed
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -231,7 +232,7 @@ def test_status_escape_projection(tmp_path, monkeypatch, capsys):
 def test_run_logs_lifecycle_on_merge(root):
     import json
 
-    write(root, "add-thing", ticket())
+    commit_ticket(root, "add-thing", confirmed())
     assert cli(root, "engine", "run", "add-thing", stages=Stages()) == 0
     events = [json.loads(line) for line in (root / ".clutch/state/engine.log").read_text().splitlines()]
     assert [(e["event"], e["verb"], e["pid"], e.get("outcome")) for e in events if e["event"] in {"engine_start", "engine_stop"}] == [
@@ -241,13 +242,12 @@ def test_run_logs_lifecycle_on_merge(root):
 
 
 def test_run_dispatches_the_locked_validated_stem_to_the_stage_seam(root):
-    write(root, "add-thing", ticket())
+    commit_ticket(root, "add-thing", confirmed())
     stages = Stages()
     assert cli(root, "engine", "run", "add-thing", stages=stages) == 0
     assert stages.calls == ["add-thing"]
     assert stages.lock_held == [True]  # the one process holding the lock is the one dispatching
-    assert git_out(root, "status", "--porcelain") == ""  # intake committed the ticket before dispatch
-    assert "clutch(add-thing): ticket" in git_out(root, "log", "--format=%s")
+    assert [args[1] for name, args, _ in git_fake(root).calls if name == "commit"] == ["fixture ticket add-thing"]
     events = [(e.type, e.ticket, e.body.get("to")) for e in journal(root).read()]
     assert (EventType.STATE_TRANSITION, "add-thing", "running") in events
     assert events.index((EventType.STATE_TRANSITION, "add-thing", "running")) < events.index((EventType.STATE_TRANSITION, "add-thing", "merged"))
@@ -255,13 +255,13 @@ def test_run_dispatches_the_locked_validated_stem_to_the_stage_seam(root):
 
 
 def test_run_exits_1_on_a_non_ok_terminal(root):
-    write(root, "add-thing", ticket())
+    commit_ticket(root, "add-thing", confirmed())
     assert cli(root, "engine", "run", "add-thing", stages=Stages("gate_failed")) == 1
     assert (root / "tickets" / "add-thing" / "ticket.md").is_file()
 
 
 def test_run_refused_when_the_lockfile_is_already_held(root, capsys):
-    write(root, "add-thing", ticket())
+    write(root, "add-thing", confirmed())
     holder = Lockfile(root / ".clutch" / "state", verb="drain", instance_id="other", clock=Clock())
     holder.acquire()
     try:
@@ -271,12 +271,12 @@ def test_run_refused_when_the_lockfile_is_already_held(root, capsys):
         holder.release()
     assert stages.calls == []
     assert "other" in capsys.readouterr().err  # the holder identity names who to wait for
-    assert git_out(root, "status", "--porcelain").startswith("??")  # intake never ran: nothing committed
+    assert git_out(root, "status", "--porcelain").startswith("??")
     assert journal(root).read() == []
 
 
 def test_run_refuses_an_invalid_ticket(root, capsys):
-    write(root, "add-thing", ticket().replace("## Verification", "## Verify"))
+    write(root, "add-thing", confirmed().replace("## Verification", "## Verify"))
     stages = Stages()
     assert cli(root, "engine", "run", "add-thing", stages=stages) == 2
     assert stages.calls == []
@@ -292,8 +292,8 @@ def test_run_refuses_a_missing_stem(root, capsys):
 
 
 def test_run_refuses_an_unmerged_dependency(root, capsys):
-    write(root, "first", ticket())
-    write(root, "second", ticket(depends="- first"))
+    commit_ticket(root, "first", confirmed())
+    commit_ticket(root, "second", confirmed(depends="- first"))
     stages = Stages()
     assert cli(root, "engine", "run", "second", stages=stages) == 2
     assert stages.calls == []
@@ -304,7 +304,7 @@ def test_run_refuses_an_unmerged_dependency(root, capsys):
 
 
 def test_run_refuses_a_merged_ticket(root, capsys):
-    write(root, "add-thing", ticket())
+    commit_ticket(root, "add-thing", confirmed())
     stages = Stages()
     assert cli(root, "engine", "run", "add-thing", stages=stages) == 0
     assert cli(root, "engine", "run", "add-thing", stages=stages) == 2
@@ -316,7 +316,7 @@ def test_run_refused_before_the_lock_when_the_pipeline_refuses(root, capsys):
     def unbuilt(checkout):
         raise Refusal("pipeline missing", "build it")
 
-    write(root, "add-thing", ticket())
+    commit_ticket(root, "add-thing", confirmed())
     assert main(["engine", "run", "add-thing"], cwd=root, env=ENV, clock=Clock(), pipeline=unbuilt) == 2
     assert "pipeline missing -- build it" in capsys.readouterr().err
     assert journal(root).read() == []

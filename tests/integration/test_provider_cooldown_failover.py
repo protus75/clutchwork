@@ -5,8 +5,8 @@
 # purpose: Tests provider quota cooldown, ordered failover, drought parking and recovery, auth exclusion, and wait budgets through the production composition
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/drain.py]
 # owner: clutch/providers.py
-# verified: 58c46bba
-# hash: b1e15152a1d3cfbf2395c87ccfa8c335e40a58bbb5fd0b7811f95bb883920876
+# verified: bc1825a8
+# hash: 5d088cf3221ad2aed4d9527800cd847705d36115dde36d227d6ea35ecd666864
 
 import asyncio
 import json
@@ -30,7 +30,6 @@ from clutch.llmeffect import llm_call
 from clutch.providers import ADAPTERS, CodexAdapter, ProviderLLM, ProviderSession, candidates
 from clutch.redact import Redactor
 from clutch.seams import SubprocessExec
-from clutch.tickets import intake
 from clutch.timers import Timers
 from tests.cli_helpers import root, write
 from tests.config_helpers import CONFIG
@@ -104,7 +103,7 @@ async def test_quota_failure_arms_cooldown_without_infra_draw(root, monkeypatch)
     from tests.approval import approve
 
     approve(root, "quota", rig.time)
-    await intake(root, rig.checkout.git, rig.journal, rig.fs, stems=None)
+    await rig.checkout.git.commit(root, "fixture ticket", only=[f"tickets/{ticket.stem}/ticket.md"])
     writer = await prepared(rig)
     fail_process(rig, monkeypatch, "usage limit reached")
     lock = held(rig)
@@ -225,7 +224,7 @@ async def test_mid_run_drought_is_harvested_without_spine_draws(root, monkeypatc
     from tests.approval import approve
 
     approve(root, "midrun", rig.time)
-    await intake(root, rig.checkout.git, rig.journal, rig.fs, stems=None)
+    await rig.checkout.git.commit(root, "fixture ticket", only=[f"tickets/{ticket.stem}/ticket.md"])
     writer = await prepared(rig)
     session = writer.ctx.driver.llm.session
     rig.exec.reply = '{"text":"earlier evidence"}'
@@ -652,7 +651,7 @@ async def test_executed_failures_preserve_classification_and_infra_accounting(ro
     from tests.approval import approve
 
     approve(root, "failure", rig.time)
-    await intake(root, rig.checkout.git, rig.journal, rig.fs, stems=None)
+    await rig.checkout.git.commit(root, "fixture ticket", only=[f"tickets/{ticket.stem}/ticket.md"])
     writer = await prepared(rig)
     fail_process(rig, monkeypatch, message)
     rig.transition(ticket.stem, "running")

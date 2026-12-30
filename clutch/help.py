@@ -108,7 +108,7 @@ _add(
     "status",
     {
         "invalid": "The ticket cannot be parsed or validated.",
-        "new": "The ticket awaits intake.",
+        "new": "The ticket has not been committed.",
         "draft": "The draft awaits confirmation.",
         "held_change": "The ticket is held until its content changes.",
         "held_operator": "The ticket awaits an operator verdict.",
@@ -193,7 +193,7 @@ _add(
     "stat",
     {
         "window": "Describes the selected statistics window.",
-        "throughput": "Summarizes intake and settled tickets.",
+        "throughput": "Summarizes historical ticket arrivals and settled tickets.",
         "durations": "Summarizes stage and attempt durations.",
         "merge_split": "Splits merge stage durations into clean merges and merges that re-ran the post-rebase gates.",
         "verification": "Summarizes verification command durations.",

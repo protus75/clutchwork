@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to writing ticket content: the authoring workflow, what each section holds, how to keep tickets apart, unit vs integration test I/O rules, path matching, and how graphics and bug tickets prove their results
 relates: [clutch/docs/host-running.md]
 owner: clutch/docs/host-running.md
-verified: 6e56404d
-hash: 75ddfd5eb30cf40e02dec012f9f9dbcccca7d12070e305b24b1ccbc39ed9a09a
+verified: bc1825a8
+hash: 25ed0a8529cc54f5f22759715947a8606462f4a849b663e8251dc3cef1ec97bb
 -->
 # Host ticket authoring
 
@@ -25,17 +25,17 @@ what content its tickets carry, never the format. See the [host run guide](host-
    clean. Omit stems to check all tickets that are
    not settled or rejected in the journal (all tickets when there is no journal). In a linked
    worktree, lint with no stems uses the main checkout's journal. Lint applies
-   intake's claims, evidence and time budget checks and the `drain.max_ticket_minutes` stuck ceiling without taking the lock or writing anything; it prints
-   findings with fixes and a valid/total summary. Lint and intake also run host-configured
+   grammar, evidence and time budget checks and the `drain.max_ticket_minutes` stuck ceiling without taking the lock or writing anything; it prints
+   findings with fixes and a valid/total summary. Lint also runs host-configured
    `review.ticket_lint` checks against `tickets/<stem>/ticket.md`. Exit 0 means all valid, 1 means findings, and
    2 means a named ticket is missing or the tickets directory is unreadable.
 3. Before review, check that no criterion contradicts merged behavior or an existing test outside
    the fence, and that all criteria can hold together. Check that every invariant the ticket states
    or cites has a criterion whose test fails when the invariant is dropped.
-   Run `clutch ticket review <stem>`, repair every finding,
+   Commit the ticket and its evidence on `main`. Run `clutch ticket review <stem>`, commit repairs,
    and repeat until it prints `approve`. Reviews with unmerged dependencies are provisional and not
    journaled; repair their findings, and the drain reviews again after the dependencies merge.
-4. Intake commits a new ticket authored `state: draft` (as `clutch ticket new` writes it) and its evidence together, leaving it draft. For roadmap rows and their splits, run `clutch ticket confirm --yes <stem>` immediately when review prints `approve`. For other human drafts the author runs `clutch ticket confirm <stem>` after approval and any audit or names it for the owner. Assess Suggestion Box drafts through `clutch prompt drafts` after `clutch box triage` before confirmation.
+4. The skeleton specifies `source: human` and `state: draft`. For roadmap rows and their splits, run `clutch ticket confirm --yes <stem>` immediately when review prints `approve`. For other human drafts the author runs `clutch ticket confirm <stem>` after approval and any audit or names it for the owner. Assess Suggestion Box drafts through `clutch prompt drafts` after `clutch box triage` before confirmation.
 
 ## What each section is for
 
@@ -80,7 +80,7 @@ what content its tickets carry, never the format. See the [host run guide](host-
   ### Ticket parser
   - disposition: extend
   - owner: clutch/tickets.py
-  - consumers: intake and lint
+  - consumers: ticket lint
   - observable change: accept the optional section
   - compatibility: existing tickets remain valid
   - acceptance: malformed declarations are refused
@@ -189,10 +189,10 @@ A `kind: bug` ticket must prove the defect existed and is fixed. Three things ca
 `ticket new` copies the supplied files into `tickets/<stem>/evidence/`. At least one file there must be
 committed with the ticket before it runs:
 the observed wrong output, a log excerpt, or the failing command's captured output. The file
-must be a regular, non-symlink file. Every ticket read (intake, lint, confirm, drain, serve, run,
-and Author) refuses a bug without evidence. Intake and lint also require evidence that is not
-gitignored; intake commits new or changed evidence with the ticket. Settled and rejected tickets
-are exempt, including at intake when the journal records settlement. Supply real evidence, never a placeholder.
+must be a regular, non-symlink file. Every ticket read (lint, confirm, drain, serve, run,
+and Author) refuses a bug without evidence. Lint also requires evidence that is not
+gitignored. Settled and rejected tickets
+are exempt. Supply real evidence, never a placeholder.
 Save the evidence before any change that destroys it, such as deleting a file, reloading data, or a manual fix.
 
 `## Regression` appears only in a `kind: bug` ticket.

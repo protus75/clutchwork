@@ -4,8 +4,8 @@
 # purpose: An operator reject reason flows through the CLI parser, the control inbox, drain/serve admission, and runner verdict paths into the reject signal
 # relates: [clutch/__main__.py, clutch/control.py, clutch/drain.py, clutch/journal.py, clutch/lockfile.py, clutch/runner.py, clutch/serve.py]
 # owner: engine
-# verified: 2a074d51
-# hash: b836eeabf3c381226c7ee015239e09baa220b80d282f73dabd902978087180d0
+# verified: bc1825a8
+# hash: 9e6f022c5c348074cc232a6813007d5600519c6f96186d84d2eb3fcb7d29e1da
 import asyncio
 import json
 from pathlib import PurePath
@@ -75,7 +75,6 @@ def test_locked_forward(monkeypatch, reason):
 
     history = [SimpleNamespace(ticket="sample", type=EventType.STATE_TRANSITION, body={"to": "gate_failed", "routed": "reject_queue"})]
     checkout = SimpleNamespace(repo=Missing(), git=None, journal=Journal(history), fs=None)
-    monkeypatch.setattr(runner, "intake", AsyncMock(return_value=SimpleNamespace(refused={})))
     target = AsyncMock(return_value=True)
     monkeypatch.setattr(runner, "reject_ticket", target)
     asyncio.run(runner.verdict_locked("sample", checkout, kill=True, reason=reason))

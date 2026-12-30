@@ -4,8 +4,8 @@
 # purpose: Reproduce needless intake invalidation by main commits without pending tickets.
 # relates: [clutch/serve.py, tests/fakes.py]
 # owner: engine
-# verified: fc08bb14
-# hash: 33497fc09626fef56381d84159f08912fbf70ecf5f85004654ace7ba41ba96c6
+# verified: bc1825a8
+# hash: fba64d13fbc5900f73f33b7f2183b61ae63f85fa7f149a438c02c6d89d372093
 import asyncio
 import json
 import sys
@@ -22,12 +22,13 @@ from tests.fakes import FakeFileSystem, FakeJournal  # noqa: E402
 
 async def reproduce():
     owner = Serve.__new__(Serve)
+    owner.stopping = False
     owner.read, owner.stems = lambda stem: None, lambda: []
-    git = SimpleNamespace(status_porcelain=AsyncMock(return_value=""), rev_parse=AsyncMock(return_value="a"))
+    git = SimpleNamespace(main_write=asyncio.Lock, status_porcelain=AsyncMock(return_value=""), rev_parse=AsyncMock(return_value="a"))
     owner.checkout = SimpleNamespace(repo=Path("/unused"), fs=FakeFileSystem(), journal=FakeJournal(), git=git)
-    before = await owner.intake_snapshot()
+    before = await owner.scan()
     git.rev_parse.return_value = "b"
-    return before == await owner.intake_snapshot()
+    return before == await owner.scan()
 
 
 if __name__ == "__main__":

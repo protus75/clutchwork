@@ -4,8 +4,8 @@
 # purpose: Checks that admission decisions built from precomputed AdmissionFacts match the old history-based rules, without recomputing history, and that the ticket menu shares one facts object
 # relates: [clutch/journal.py, clutch/observe.py, clutch/reconcile.py, clutch/rework.py, clutch/status.py, clutch/tickets.py]
 # owner: engine
-# verified: bc0baafb
-# hash: b19f4c3366daaa54098df87839c855a9ce564e05bdc996bed20a713cd4d13740
+# verified: bc1825a8
+# hash: debcb53e1fdbad59c9c67e918b1386e6b74ccf107db6117024537692eeb6d63e
 from collections.abc import Iterable
 from itertools import product
 from pathlib import Path
@@ -21,17 +21,14 @@ from tests.git_fake import GitFake
 
 
 # Reference rules copied from status.py before admission facts.
-def old_run_admission(stem, events, file_exists, ticket, intake_decision=None, stray=()):
+def old_run_admission(stem, events, file_exists, ticket):
     """Dispatch admission; ticket is the full disk validation, including evidence."""
     from clutch.rework import settled_dependencies
     from clutch.tickets import ticket_path
 
-    if stray:
-        return old_intake_stray_admission(stray)
     road = f"fix the ticket, then `engine run {stem}` again"
-    for label, decision in (("failed intake", intake_decision), ("is invalid", ticket)):
-        if isinstance(decision, list) and decision:
-            return Admission("refuse", f"{ticket_path(stem)} {label}: " + "; ".join(f"[{f.code}] {f.message} ({f.paved_road})" for f in decision), road)
+    if isinstance(ticket, list) and ticket:
+        return Admission("refuse", f"{ticket_path(stem)} is invalid: " + "; ".join(f"[{f.code}] {f.message} ({f.paved_road})" for f in ticket), road)
     if not file_exists:
         return Admission("refuse", f"{ticket_path(stem)} does not exist", f"author it with `clutch ticket new {stem}`, fill it, then `clutch engine run {stem}`")
     events = tuple(events)
@@ -44,25 +41,13 @@ def old_run_admission(stem, events, file_exists, ticket, intake_decision=None, s
     return Admission("admit")
 
 
-def old_intake_stray_admission(stray):
-    return Admission(
-        "refuse",
-        f"staged changes outside pending ticket files: {', '.join(stray)}",
-        "unstage them; a ticket-plane commit carries only `tickets/<stem>/ticket.md` and regular, non-symlink evidence files for that pending stem",
-    )
-
-
-def old_review_admission(stem, events, file_exists, ticket, intake_decision=None, stray=(), pending=False):
-    """Review admission; ticket is validated main text, or claimed pending text."""
+def old_review_admission(stem, events, file_exists, ticket):
+    """Review admission; ticket is validated main text."""
     from clutch.tickets import stem_findings, ticket_path
 
     if findings := stem_findings(stem):
         return Admission("refuse", findings[0].message, findings[0].paved_road)
-    if pending and stray:
-        return old_intake_stray_admission(stray)
     road = f"fix the ticket and retry `ticket review {stem}`"
-    if pending and isinstance(intake_decision, list) and intake_decision:
-        return Admission("refuse", f"{ticket_path(stem)} failed intake: " + "; ".join(f.message for f in intake_decision), road)
     if not file_exists:
         return Admission("refuse", f"{ticket_path(stem)} does not exist", f"author the ticket before `ticket review {stem}`")
     if last_states(events).get(stem) in CLOSED:

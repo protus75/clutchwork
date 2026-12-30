@@ -1,6 +1,6 @@
 """The `drain` scaffold verb (CLUTCH_PLAN.md sections 9, 11.2, 18, 19.P1) against a temp checkout.
 
-The stage-dispatch seam is scripted per stem; everything else -- lockfile, reconcile, intake, the tickets-dir
+The stage-dispatch seam is scripted per stem; everything else -- lockfile, reconcile, the tickets-dir
 re-scan, the journal cap fold, the ceilings -- is the production path.
 """
 # clutch:meta
@@ -9,8 +9,8 @@ re-scan, the journal cap fold, the ceilings -- is the production path.
 # purpose: End-to-end tests of the drain verb: ordering, parking and re-offers, the retry budget, mid-drain re-scan and intake, ceilings, pause and stop control, retros, rework, and Reject-queue holds
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/drain.py]
 # owner: engine
-# verified: 2a074d51
-# hash: 29fb70a0da0151d99e68e761c48f4ccba36a3a62083a53027673c36af0f2fd77
+# verified: bc1825a8
+# hash: 22d809e506d41e878bf7afa520a9d4aa67f32ba7cb5a161d27265b1e8fcdf635
 
 import asyncio
 import json
@@ -28,7 +28,6 @@ from clutch.git import Git
 from clutch.journal import EventType, Journal
 from clutch.lockfile import Lockfile, LockHeld
 from clutch.seams import LocalFileSystem, SubprocessExec
-from clutch.tickets import intake
 from tests.cli_helpers import CONFIG, ENV, PLAN, git_out, ticket, with_retro_driver, write
 from tests.config_helpers import repo as admission_repo
 from tests.drain_helpers import START, Clock, Script, commit_ticket, confirmed, drain, journal, make_root, mechanical_first, offer_events, pause_checkout, retry_draws, root, tos
@@ -44,12 +43,9 @@ def test_bootstrap_never_supervised_holds(admission_repo, monkeypatch):
 
 
 def intake_at(root: Path, stem: str, at: datetime) -> None:
-    """Hand-author and intake one stem with the journal clock at `at` (its authoring-commit event)."""
-    write(root, stem, ticket())
-    clock = Clock(START)
-    clock.now = at
-    g = Git(SubprocessExec(), env=ENV, timeout=30.0)
-    asyncio.run(intake(root, g, Journal(root / ".clutch" / "state", clock), LocalFileSystem(), stems=None))
+    """Seed the historical authoring event used to order tickets."""
+    commit_ticket(root, stem, confirmed())
+    Journal(root / ".clutch" / "state", lambda: at).append(EventType.SIGNAL, {"signal": "ticket_intake", "source": "human", "state": "confirmed", "new": True, "commit": "abc"}, ticket=stem)
 
 
 def test_already_satisfied_settles_without_diagnosis(rework_repo):
@@ -113,8 +109,8 @@ def test_requisition_park_reports_full_reason_under_park_line(root, capsys):
 
 
 def test_a_depends_edge_runs_parent_first(root, capsys):
-    write(root, "aaa-child", ticket(depends="- zzz-parent"))
-    write(root, "zzz-parent", ticket())
+    commit_ticket(root, "aaa-child", confirmed(depends="- zzz-parent"))
+    commit_ticket(root, "zzz-parent", confirmed())
     script = Script()
     assert drain(root, script) == 0
     assert script.calls == ["zzz-parent", "aaa-child"]
@@ -167,8 +163,8 @@ def test_reoffer_and_fresh_share_priority_age_order(root, red_priority, expected
 
 def test_a_red_independent_ticket_parks_and_the_next_still_runs(tmp_path, capsys):
     root = make_root(tmp_path, "caps: {retry: 1}\n")
-    write(root, "aaa-red", ticket())
-    write(root, "bbb-green", ticket())
+    commit_ticket(root, "aaa-red", confirmed())
+    commit_ticket(root, "bbb-green", confirmed())
 
     def findings(checkout):
         (checkout.repo / "tickets" / "aaa-red" / "review.md").write_text("reject: thing() is wrong\n")
@@ -185,9 +181,9 @@ def test_a_red_independent_ticket_parks_and_the_next_still_runs(tmp_path, capsys
 
 
 def test_red_then_green_on_its_reoffer_merges_and_unblocks_its_dependent_in_one_invocation(root):
-    write(root, "flaky", ticket())
-    write(root, "dependent", ticket(depends="- flaky"))
-    write(root, "bystander", ticket())
+    commit_ticket(root, "flaky", confirmed())
+    commit_ticket(root, "dependent", confirmed(depends="- flaky"))
+    commit_ticket(root, "bystander", confirmed())
     script = Script({"flaky": ["gate_failed", "merged"]})
     assert drain(root, script) == 0
     assert script.calls == ["bystander", "flaky", "flaky", "dependent"]
@@ -216,7 +212,7 @@ def test_a_spent_retry_cap_stays_parked_and_is_never_reoffered(root, capsys):
 
 def test_a_retry_unit_drawn_in_one_invocation_stays_spent_in_the_next(tmp_path, capsys):
     root = make_root(tmp_path, "caps: {retry: 2}\n")
-    write(root, "red", ticket())
+    commit_ticket(root, "red", confirmed())
     script = Script({"red": ["gate_failed"] * 3})
     assert drain(root, script) == 0
     assert script.calls == ["red"] * 3  # the first attempt plus both retry units
@@ -249,7 +245,7 @@ def test_the_budget_fold_counts_only_retry_named_draws(tmp_path):
 
 
 def test_a_ticket_committed_during_the_invocation_runs_in_the_same_invocation(root):
-    write(root, "seeder", ticket())
+    commit_ticket(root, "seeder", confirmed())
 
     def seed(checkout):
         commit_ticket(checkout.repo, "seeded", confirmed())
@@ -276,7 +272,7 @@ def test_drain_ingests_reports_without_triaging(root):
 def test_drain_merges_without_scanning_the_box(root, monkeypatch):
     box = Box(root / ".clutch" / "state" / "box", LocalFileSystem())
     id, _ = box.enqueue(message_class="suggestion", origin="test", summary="pending observation")
-    write(root, "work", ticket())
+    commit_ticket(root, "work", confirmed())
     requests = []
     monkeypatch.setattr("clutch.triage.triage_pass", lambda *args: requests.append(args))
     from clutch.daemon import storm_producer
@@ -296,7 +292,7 @@ def test_drain_merges_without_scanning_the_box(root, monkeypatch):
 
 
 def test_an_uncommitted_ticket_file_is_not_eligible(root):
-    write(root, "seeder", ticket())
+    commit_ticket(root, "seeder", confirmed())
 
     def author_only(checkout):
         write(checkout.repo, "loose", "invalid ticket")  # lint refuses this file
@@ -307,39 +303,6 @@ def test_an_uncommitted_ticket_file_is_not_eligible(root):
     assert "?? tickets/loose/" in git_out(root, "status", "--porcelain")
 
 
-def test_drain_intakes_ticket_written_mid_drain(root):
-    write(root, "seeder", ticket())
-
-    def author(checkout):
-        write(checkout.repo, "new-ticket", confirmed())
-        assert "?? tickets/new-ticket/" in git_out(root, "status", "--porcelain")  # intake must not run inside dispatch
-
-    script = Script(hooks={"seeder": author})
-    assert drain(root, script) == 0
-    assert script.calls == ["seeder", "new-ticket"]  # a startup-only intake misses the new ticket
-    assert "clutch(new-ticket): ticket" in git_out(root, "log", "--format=%s")
-    events = journal(root).read()
-    terminal = next(i for i, e in enumerate(events) if e.ticket == "seeder" and e.body.get("to") == "merged")
-    intake_event = next(i for i, e in enumerate(events) if e.ticket == "new-ticket" and e.body.get("signal") == "ticket_intake")
-    assert terminal < intake_event  # intake during dispatch would precede the terminal
-
-
-def test_drain_mid_drain_intake_refusal_exits_2(root):
-    write(root, "aaa-first", ticket())
-    write(root, "bbb-second", ticket())
-
-    def stage_stray(checkout):
-        (checkout.repo / "clutch/stray.py").write_text("stray\n")
-        git_out(checkout.repo, "add", "clutch/stray.py")
-
-    script = Script(hooks={"aaa-first": stage_stray})
-    assert drain(root, script) == 2  # ignoring intake refusal would continue
-    assert script.calls == ["aaa-first"]  # the second ticket must not run
-    lock = Lockfile(root / ".clutch/state", verb="drain", instance_id="probe", clock=Clock(START))
-    lock.acquire()  # refusal must release the lock
-    lock.release()
-
-
 def test_drain_honors_priority_edit_mid_drain(root):
     commit_ticket(root, "aaa-first", confirmed(priority="P0"))
     commit_ticket(root, "bbb-second", confirmed(priority="P1"))
@@ -347,7 +310,7 @@ def test_drain_honors_priority_edit_mid_drain(root):
 
     def promote(checkout):
         path = checkout.repo / "tickets/ccc-third/ticket.md"
-        path.write_text(path.read_text().replace("priority: P2", "priority: P0"))
+        commit_ticket(checkout.repo, "ccc-third", path.read_text().replace("priority: P2", "priority: P0"))
 
     script = Script(hooks={"aaa-first": promote})
     assert drain(root, script) == 0
@@ -358,8 +321,8 @@ def test_drain_honors_priority_edit_mid_drain(root):
 
 
 def test_the_runtime_ceiling_stops_the_next_dispatch_and_exits_1(root, capsys):
-    write(root, "aaa-first", ticket())
-    write(root, "bbb-second", ticket())
+    commit_ticket(root, "aaa-first", confirmed())
+    commit_ticket(root, "bbb-second", confirmed())
     clock = Clock(START)
 
     def overrun(checkout):
@@ -379,8 +342,8 @@ def test_the_runtime_ceiling_stops_the_next_dispatch_and_exits_1(root, capsys):
 
 
 def test_a_stuck_budget_over_the_per_ticket_ceiling_parks_at_dispatch(root, capsys):
-    write(root, "too-long", ticket().replace("- expected: 10m\n- stuck: 20m", "- expected: 50m\n- stuck: 100m\n- reason: cohesive work"))
-    write(root, "fits", ticket())
+    commit_ticket(root, "too-long", confirmed().replace("- expected: 10m\n- stuck: 20m", "- expected: 50m\n- stuck: 100m\n- reason: cohesive work"))
+    commit_ticket(root, "fits", confirmed())
     script = Script()
     assert drain(root, script) == 0
     assert script.calls == ["fits"]
@@ -460,7 +423,7 @@ def test_drain_scan_skips_finished_tickets(root, capsys, monkeypatch):
 
 
 def test_lock_contention_stops_the_drain_with_exit_2(root):
-    write(root, "add-thing", ticket())
+    commit_ticket(root, "add-thing", confirmed())
     holder = Lockfile(root / ".clutch" / "state", verb="drain", instance_id="other", clock=Clock(START))
     holder.acquire()
     try:
@@ -472,7 +435,7 @@ def test_lock_contention_stops_the_drain_with_exit_2(root):
 
 
 def test_drain_reconciles_on_entry(root):
-    write(root, "add-thing", ticket())
+    commit_ticket(root, "add-thing", confirmed())
     journal(root).append(EventType.STATE_TRANSITION, {"to": "running"}, ticket="dead-run")
     assert drain(root, Script()) == 0
     assert tos(root, "dead-run") == ["running", "abandoned"]
@@ -1260,7 +1223,7 @@ def _mid_run_hold(repo, monkeypatch, *, committed, failed=False):
     assert finding["code"] == "ticket_changed" and STEM in finding["message"]
     assert finding["paved_road"] == (f"review the change to tickets/{STEM}/ticket.md, then keep (`clutch ticket confirm {STEM}`) or kill (`clutch ticket reject {STEM}`)")
     assert not (repo / f"tickets/{STEM}/checks.json").exists()
-    # Even a subsequent intake/daemon lifetime must wait for an explicit keep.
+    # Even a subsequent daemon lifetime must wait for an explicit keep.
     assert main(["engine", "drain"], cwd=repo, env=ENV, clock=clock, pipeline=lambda c: runner.bind(c, llm)) == 0
     assert len(llm.requests) == 1
     monkeypatch.setattr(stages, "implement", original)

@@ -5,8 +5,8 @@
 # purpose: Integration tests for control verbs through the real CLI: pause, resume, stop, retro, confirm and reject route by the writer lock and publish requests bound to the running engine's identity, with live verdict recovery and refusals
 # relates: [clutch/__main__.py, clutch/control.py, clutch/journal.py, clutch/lockfile.py, clutch/runner.py, clutch/seams.py, clutch/status.py]
 # owner: engine
-# verified: 2a074d51
-# hash: d786409337fa503288f18d8dfc14b83bd14cfbaddd83f8176f2f220cc436c200
+# verified: bc1825a8
+# hash: 1fca94a5683fa23e3d5c724b9e3b3f80827d398d16e18c5a3461f2ace85ab78d
 
 import json
 from dataclasses import asdict
@@ -560,8 +560,8 @@ def test_non_engine_holder_refuses_stop_and_confirm(root, capsys):
 
 
 @pytest.mark.parametrize("kind", ["valid", "invalid"])
-def test_live_confirm_intakes_before_submission(root, capsys, kind):
-    from tests.cli_helpers import git_out
+def test_live_confirm_submits_without_committing_edits(root, capsys, kind):
+    from tests.cli_helpers import git_fake
     from tests.drain_helpers import Clock as AdvancingClock
     from tests.drain_helpers import commit_ticket, confirmed
 
@@ -574,13 +574,9 @@ def test_live_confirm_intakes_before_submission(root, capsys, kind):
     try:
         result = entry.main(["ticket", "confirm", "candidate", "--yes"], cwd=root, env=ENV, clock=clock)
         output = capsys.readouterr()
-        if kind == "valid":
-            assert result == 0 and "confirm submitted:" in output.out
-            assert "Changed." in git_out(root, "show", "main:tickets/candidate/ticket.md")
-            assert len(requests(root)) == 1
-        else:
-            assert result == 2 and "failed intake" in output.err
-            assert requests(root) == []
+        assert result == 0 and "confirm submitted:" in output.out
+        assert [args[1] for name, args, _ in git_fake(root).calls if name == "commit"] == ["fixture ticket candidate"]
+        assert len(requests(root)) == 1
     finally:
         lock.release()
 

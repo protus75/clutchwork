@@ -5,8 +5,8 @@
 # purpose: Shared test scaffolding for the scheduler, triage, restart and serve tests: a fake clock, ticket text builder, scheduler and watcher Rig, import-closure walker, triage escape rigs, repository, orphan and held fixtures, and serve graph, admission, notify and upgrade helpers
 # relates: [clutch/config.py, clutch/journal.py, clutch/scheduler.py, clutch/seams.py, clutch/tickets.py, clutch/watcher.py, tests/cli_helpers.py]
 # owner: engine
-# verified: 58c46bba
-# hash: b226427d49583c9eafabe741b72de429701eab24419f342d1db0b444b37b6a66
+# verified: bc1825a8
+# hash: a4a7d23004122ab763478f85a32ff09954d622d9f9bdfafa35b75534652ebbd9
 
 import ast
 import asyncio
@@ -31,7 +31,7 @@ from clutch.watcher import Watcher
 from tests.cli_helpers import ENV, TICKET, git_fake
 from tests.config_fixture import amend_config
 from tests.dispatch_settle import dispatch_settled
-from tests.drain_helpers import Clock, confirmed, make_root
+from tests.drain_helpers import Clock, commit_ticket, confirmed, make_root
 from tests.fakes import FakeExec, turn
 from tests.stage_replies import requisition_reply
 from tests.stages_helpers import STEM as TERMINAL_STEM
@@ -320,7 +320,7 @@ async def escape_rig(tmp_path):
     ticket_path = root / "tickets/candidate/ticket.md"
     c.fs.write(ticket_path, text.encode())
     await c.git.add(root, ["tickets/candidate/ticket.md"])
-    await c.git.commit(root, "clutch(candidate): ticket", only=["tickets/candidate/ticket.md"])
+    await c.git.commit(root, "fixture ticket candidate", only=["tickets/candidate/ticket.md"])
     ticket = validate_ticket("candidate", text, root)
     slip = (await stages.implement(writer.ctx, ticket, attempt=0)).artifact
     wt = writer.ctx.worktree(ticket.stem)
@@ -403,12 +403,10 @@ def repo(tmp_path: Path) -> Path:
 
 
 def author(repo: Path, stem: str = TERMINAL_STEM, depends: str = "none") -> None:
-    """Hand-author the ticket file only: `run` intake commits it."""
+    """Commit the fixture ticket before dispatch."""
     from tests.stages_helpers import TICKET as STAGE_TICKET
 
-    path = repo / "tickets" / stem / "ticket.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(STAGE_TICKET.format(bypass="").replace("## Depends on\nnone", f"## Depends on\n{depends}"))
+    commit_ticket(repo, stem, STAGE_TICKET.format(bypass="").replace("## Depends on\nnone", f"## Depends on\n{depends}"))
 
 
 def diagnosis_reply(*lessons: str) -> str:

@@ -4,24 +4,20 @@
 # purpose: Tests ticket validation grammar, intake commits and source stamping, bug evidence rules, per-kind templates, and the `ticket new` skeleton and evidence copying.
 # relates: [clutch/__init__.py, clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/runner.py, clutch/seams.py, clutch/stages.py, clutch/tickets.py]
 # owner: clutch/tickets.py
-# verified: 2a074d51
-# hash: 3ba67d774203a7b481bdd5698a371b1d0b697ca80787c7f802db4cba8d20d6ab
+# verified: bc1825a8
+# hash: a8e52e16cb5fa70c6d60b627a04136d4bbebca09ac98f7ff7f8aa89b39f624fd
 import asyncio
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
 
 from clutch.git import Git
-from clutch.journal import EventType, Journal
-from clutch.seams import LocalFileSystem, SubprocessExec
+from clutch.journal import Journal
+from clutch.seams import SubprocessExec
 from clutch.tickets import (
-    INTAKE_SIGNAL,
-    IntakeRefused,
     TicketInvalid,
     depends_cycle,
-    intake,
     template,
     validate_ticket,
 )
@@ -111,12 +107,8 @@ def write(root: Path, stem: str, text: str) -> Path:
     return path
 
 
-def do_intake(root, g, journal):
-    return run(intake(root, g, journal, LocalFileSystem(), stems=None))
-
-
 def complete(text: str) -> str:
-    """The frontmatter intake would stamp onto a new human stem."""
+    """Complete the human ticket fixture."""
     return text if "source:" in text else text.replace("---\npriority", "---\nstate: confirmed\nsource: human\npriority")
 
 
@@ -132,29 +124,27 @@ def messages(findings) -> str:
     return "\n".join(f"{f.message} || {f.paved_road}" for f in findings)
 
 
-# --- the four named behaviors ----------------------------------------------------------------
+def bug_text():
+    return (
+        VALID.replace("- tests/test_thing.py", "- tests/")
+        .replace("kind: feature", "kind: bug")
+        .replace("## Time budget", "## Regression\n```\nuv run python tests/test_thing.py\n```\n- carries: tests/\n\n## Time budget")
+    )
 
 
-def test_valid_ticket_validates_and_commits(repo):
+def evidence_file(root, stem="t-bug", name="failure.txt"):
+    path = root / "tickets" / stem / "evidence" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("observed failure\n")
+    return path
+
+
+def test_valid_ticket_validates(repo):
     root, g, journal = repo
-    path = write(root, "t-one", VALID)
     ticket = validate_ticket("t-one", VALID.replace("---\npriority", "---\nstate: draft\nsource: human\npriority"), root)
     assert ticket.verification == (("uv", "run", "pytest", "tests/test_thing.py"),)
     assert (ticket.expected_minutes, ticket.stuck_minutes) == (20, 40)
     assert ticket.frontmatter.agent_tier == ticket.frontmatter.agent_effort == "medium"
-
-    result = do_intake(root, g, journal)
-
-    assert result.committed == ("t-one",) and not result.refused
-    assert run(g.status_porcelain(root)) == ""
-    text = path.read_text()
-    assert "source: human" in text and "state: confirmed" in text and text.endswith(BODY)
-    subject = run(g._run(root, "log", "-1", "--format=%s%n%b")).strip()
-    assert subject == "clutch(t-one): ticket"
-    sha = run(g.rev_parse(root, "HEAD"))
-    [event] = [e for e in journal.read() if e.type == EventType.SIGNAL]
-    assert event.ticket == "t-one"
-    assert event.body == {"signal": INTAKE_SIGNAL, "source": "human", "state": "confirmed", "new": True, "commit": sha}
 
 
 def test_bad_schema_ticket_is_refused_with_paved_road(repo):
@@ -162,10 +152,7 @@ def test_bad_schema_ticket_is_refused_with_paved_road(repo):
     bad = VALID.replace("priority: P2", "priority: urgent\ntags: [ui]")
     path = write(root, "t-bad", bad)
 
-    result = do_intake(root, g, journal)
-
-    assert result.committed == ()
-    findings = result.refused["t-bad"]
+    findings = refusal(root, bad, "t-bad")
     assert {f.code for f in findings} == {"ticket_schema"}
     text = messages(findings)
     assert "priority" in text and "tags" in text
@@ -295,226 +282,12 @@ def test_reserved_and_malformed_stems_are_refused(repo):
 def test_dependency_cycle_is_refused(repo):
     root, g, journal = repo
     write(root, "t-a", VALID)
-    assert do_intake(root, g, journal).committed == ("t-a",)
     # t-b depends on t-a, then t-a is edited to depend on t-b: the edit closes a cycle.
     write(root, "t-b", VALID.replace("## Depends on\nnone", "## Depends on\n- t-a"))
-    assert do_intake(root, g, journal).committed == ("t-b",)
     a = (root / "tickets" / "t-a" / "ticket.md").read_text().replace("## Depends on\nnone", "## Depends on\n- t-b")
     write(root, "t-a", a)
-    result = do_intake(root, g, journal)
-    assert "cycle: t-a -> t-b -> t-a" in messages(result.refused["t-a"])
+    assert "cycle: t-a -> t-b -> t-a" in messages(refusal(root, a, "t-a"))
     assert depends_cycle("x", {"x": ["y"], "y": ["z"]}) is None
-
-
-# --- intake source stamp ---------------------------------------------------------------------
-
-
-def test_new_stem_claiming_a_machine_source_is_refused(repo):
-    root, g, journal = repo
-    for source in ("seed", "box:bug_report"):
-        write(root, "t-one", VALID.replace("---\npriority", f"---\nsource: {source}\npriority"))
-        [f] = do_intake(root, g, journal).refused["t-one"]
-        assert "only the machine writes" in f.message and "intake stamps `source: human`" in f.paved_road
-
-
-def test_new_stem_authored_rejected_is_refused(repo):
-    root, g, journal = repo
-    write(root, "t-one", VALID.replace("---\npriority", "---\nstate: rejected\npriority"))
-    assert "state: rejected" in messages(do_intake(root, g, journal).refused["t-one"])
-
-
-def test_established_seed_keeps_its_source_across_an_edit(repo):
-    root, g, journal = repo
-    seed = VALID.replace("---\npriority", "---\nstate: confirmed\nsource: seed\npriority")
-    write(root, "t-seed", seed)
-    run(g.add(root, ["tickets/t-seed/ticket.md"]))
-    run(g.commit(root, "conductor seed"))
-    edited = seed.replace("Out: everything else.", "Out: everything else, still.")
-    path = write(root, "t-seed", edited)
-
-    result = do_intake(root, g, journal)
-
-    assert result.committed == ("t-seed",)
-    assert path.read_text() == edited  # never restamped human
-    [event] = journal.read()
-    assert event.body["source"] == "seed" and event.body["new"] is False
-
-
-def test_staged_change_outside_ticket_files_refuses_intake(repo):
-    root, g, journal = repo
-    (root / "clutch" / "thing.py").write_text("x = 1\n")
-    run(g.add(root, ["clutch/thing.py"]))
-    write(root, "t-one", VALID)
-    with pytest.raises(IntakeRefused) as e:
-        do_intake(root, g, journal)
-    assert "clutch/thing.py" in e.value.finding.message and e.value.finding.paved_road
-    assert journal.read() == []
-
-
-def test_staged_refused_ticket_is_in_no_intake_commit(repo):
-    root, g, journal = repo
-    write(root, "a-bad", VALID.replace("priority: P2", "priority: urgent"))
-    run(g.add(root, ["tickets/a-bad/ticket.md"]))
-    write(root, "b-good", VALID)
-
-    result = do_intake(root, g, journal)
-
-    assert "a-bad" in result.refused and result.committed == ("b-good",)
-    show = run(g._run(root, "show", "--name-only", "--format=", "HEAD"))
-    assert show.split() == ["tickets/b-good/ticket.md"]
-
-
-def test_nothing_pending_is_a_no_op(repo):
-    root, g, journal = repo
-    result = do_intake(root, g, journal)
-    assert result.committed == () and not result.refused
-
-
-# --- bug evidence at intake ------------------------------------------------------------------
-
-
-def bug_text():
-    return (
-        VALID.replace("- tests/test_thing.py", "- tests/")
-        .replace("kind: feature", "kind: bug")
-        .replace("## Time budget", "## Regression\n```\nuv run python tests/test_thing.py\n```\n- carries: tests/\n\n## Time budget")
-    )
-
-
-def evidence_file(root, stem="t-bug", name="failure.txt"):
-    path = root / "tickets" / stem / "evidence" / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("observed failure\n")
-    return path
-
-
-@pytest.mark.parametrize("changed", [False, True])
-def test_bug_without_evidence_refused_at_intake(repo, changed):
-    root, g, journal = repo
-    path = write(root, "t-bug", complete(bug_text()) if changed else bug_text())
-    if changed:
-        run(g.add(root, ["tickets/t-bug/ticket.md"]))
-        run(g.commit(root, "existing bug"))
-        path.write_text(path.read_text().replace("Operators need it.", "Operators still need it."))
-    original = path.read_bytes()
-    head = run(g.rev_parse(root, "HEAD"))
-    result = do_intake(root, g, journal)
-    assert result.committed == ()
-    [finding] = result.refused["t-bug"]
-    assert "add the observed failure" in finding.paved_road
-    assert "tickets/t-bug/evidence" in finding.paved_road
-    assert run(g.rev_parse(root, "HEAD")) == head
-    assert path.read_bytes() == original
-    assert journal.read() == []
-
-
-@pytest.mark.parametrize("changed", [False, True])
-def test_bug_evidence_committed_with_ticket(repo, changed):
-    root, g, journal = repo
-    path = write(root, "t-bug", bug_text())
-    evidence = evidence_file(root, name="nested/failure.txt")
-    if changed:
-        assert do_intake(root, g, journal).committed == ("t-bug",)
-        path.write_text(path.read_text().replace("Operators need it.", "Operators still need it."))
-        evidence.write_text("another observed failure\n")
-    head = run(g.rev_parse(root, "HEAD"))
-    run(g.add(root, [str(evidence.relative_to(root))]))
-    result = do_intake(root, g, journal)
-    assert result.committed == ("t-bug",) and not result.refused
-    assert run(g._run(root, "rev-list", "--count", f"{head}..HEAD")).strip() == "1"
-    assert set(run(g._run(root, "show", "--name-only", "--format=", "HEAD")).splitlines()) == {"tickets/t-bug/ticket.md", "tickets/t-bug/evidence/nested/failure.txt"}
-    assert run(g.status_porcelain(root)) == ""
-
-
-def test_feature_needs_no_evidence(repo):
-    root, g, journal = repo
-    write(root, "t-feature", VALID)
-    result = do_intake(root, g, journal)
-    assert result.committed == ("t-feature",) and not result.refused
-
-
-@pytest.mark.parametrize("directory_link", [False, True])
-def test_symlink_is_not_evidence(repo, directory_link):
-    from clutch.tickets import evidence_findings
-
-    root, g, journal = repo
-    write(root, "t-bug", bug_text())
-    temporary = evidence_file(root)
-    ticket = validate_ticket("t-bug", complete(bug_text()), root)
-    temporary.unlink()
-    temporary.parent.rmdir()
-    target = root / "observed.txt"
-    target.write_text("observed failure\n")
-    directory = root / "tickets/t-bug/evidence"
-    if directory_link:
-        directory.symlink_to(root, target_is_directory=True)
-    else:
-        directory.mkdir()
-        (directory / "failure.txt").symlink_to(target)
-    assert len(evidence_findings(ticket, root)) == 1
-    assert "t-bug" in do_intake(root, g, journal).refused
-    assert journal.read() == []
-
-
-def test_gitignored_only_evidence_is_refused_untouched(repo):
-    root, g, journal = repo
-    (root / ".gitignore").write_text("*.log\n")
-    run(g.add(root, [".gitignore"]))
-    run(g.commit(root, "ignore logs"))
-    path = write(root, "t-bug", bug_text())
-    evidence = evidence_file(root, name="failure.log")
-    original = path.read_bytes(), evidence.read_bytes()
-    head = run(g.rev_parse(root, "HEAD"))
-    result = do_intake(root, g, journal)
-    assert result.committed == ()
-    assert "must not be gitignored" in messages(result.refused["t-bug"])
-    assert (path.read_bytes(), evidence.read_bytes()) == original
-    assert run(g.rev_parse(root, "HEAD")) == head
-    assert journal.read() == []
-
-
-@pytest.mark.parametrize(
-    ("front_state", "journal_state"),
-    [
-        ("merged", None),
-        ("rejected", None),
-        ("confirmed", "merged"),
-        ("confirmed", "already_satisfied"),
-        ("confirmed", "rejected"),
-    ],
-)
-def test_settled_bug_is_not_rejudged_for_evidence(repo, front_state, journal_state):
-    root, g, journal = repo
-    text = complete(bug_text()).replace("state: confirmed", f"state: {front_state}")
-    path = write(root, "t-bug", text)
-    run(g.add(root, ["tickets/t-bug/ticket.md"]))
-    run(g.commit(root, "historical bug without evidence"))
-    if journal_state:
-        journal.append(EventType.STATE_TRANSITION, {"to": journal_state}, ticket="t-bug")
-    path.write_text(text.replace("Operators need it.", "Operators still need it."))
-    result = do_intake(root, g, journal)
-    assert result.committed == ("t-bug",) and not result.refused
-
-
-@pytest.mark.parametrize("staged_kind", ["deletion", "symlink"])
-def test_staged_uncommittable_evidence_refuses_before_any_commit(repo, staged_kind):
-    root, g, journal = repo
-    evidence = evidence_file(root)
-    if staged_kind == "deletion":
-        run(g.add(root, [str(evidence.relative_to(root))]))
-        run(g.commit(root, "old evidence"))
-        evidence.unlink()
-    else:
-        evidence.unlink()
-        evidence.symlink_to(root / "clutch/thing.py")
-    run(g.add(root, [str(evidence.relative_to(root))]))
-    write(root, "t-bug", bug_text())
-    write(root, "a-good", VALID)
-    head = run(g.rev_parse(root, "HEAD"))
-    with pytest.raises(IntakeRefused):
-        do_intake(root, g, journal)
-    assert run(g.rev_parse(root, "HEAD")) == head
-    assert journal.read() == []
 
 
 @pytest.mark.parametrize("kind", ["feature", "bug", "chore"])
@@ -572,10 +345,7 @@ def test_new_skeleton_is_draft_until_intake(repo):
         "larger deadline in integer minutes": "20",
     }
     path.write_text(re.sub(r"<([^<>]+)>", lambda match: samples[match[1]], text))
-    do_intake(root, g, journal)
-    committed = subprocess.run(["git", "show", "HEAD:tickets/aaa-wip/ticket.md"], cwd=root, env=ENV, capture_output=True, text=True, check=True).stdout
-    assert "state: draft\n" in committed.split("---", 2)[1]
-    assert "state: confirmed\n" not in committed.split("---", 2)[1]
+    assert validate_ticket("aaa-wip", path.read_text(), root).frontmatter.state == "draft"
 
 
 def test_new_bug_copies_evidence(repo, capsys):
@@ -697,32 +467,3 @@ def test_new_names_installed_authoring_guide(repo, capsys):
     with pytest.raises(Refusal) as error:
         cli._new(root, "new-guide")
     assert f"read {guide}, then edit it in place, or pick a new stem" in str(error.value)
-
-
-def test_intake_skips_ticket_committed_after_status(repo, monkeypatch):
-    root, git, journal = repo
-    write(root, "t-race", complete(VALID))
-    other = Git(SubprocessExec(), env=ENV, timeout=30.0)
-    original = git.status_porcelain
-
-    async def status_then_commit(path):
-        status = await original(path)
-        await other.commit(path, "concurrent ticket", only=["tickets/t-race/ticket.md"])
-        return status
-
-    monkeypatch.setattr(git, "status_porcelain", status_then_commit)
-    result = do_intake(root, git, journal)
-    assert result.committed == () and result.refused == {}
-    assert not [event for event in journal.read() if event.body.get("signal") == INTAKE_SIGNAL]
-    assert run(git._run(root, "log", "-1", "--format=%s")).strip() == "concurrent ticket"
-
-
-def test_intake_none_sweeps_both_pending_tickets(repo):
-    root, git, journal = repo
-    write(root, "alpha", VALID)
-    write(root, "beta", VALID)
-    result = run(intake(root, git, journal, LocalFileSystem(), stems=None))
-    assert result.committed == ("alpha", "beta")
-    assert not result.refused
-    subjects = run(git._run(root, "log", "--format=%s")).splitlines()
-    assert "clutch(alpha): ticket" in subjects and "clutch(beta): ticket" in subjects

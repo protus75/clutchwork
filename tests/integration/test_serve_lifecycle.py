@@ -5,8 +5,8 @@
 # purpose: Tests the serve lifecycle: quiescence, report intake, CLI composition, lock holding through cleanup, startup recovery, control ordering, recurring maintenance, the watcher, stop logging and verdict consumer failure
 # relates: [clutch/__main__.py, clutch/driver.py, clutch/journal.py, clutch/lockfile.py, clutch/runner.py, clutch/serve.py, clutch/stages.py]
 # owner: clutch/serve.py
-# verified: 5214eb3e
-# hash: ba698150c9184c9e270048b2b055dad52447467a2605ab7ace906d002b404e3d
+# verified: bc1825a8
+# hash: 5e9322d08f1fae7012afa711028b2eba58c9fcf737bafec1267e8597a097344f
 
 import asyncio
 import json
@@ -36,9 +36,11 @@ async def test_serve_waits_at_quiescence_and_discovers_work(root, monkeypatch):
         await until(rig, lambda: rig.owner.ready.is_set())
         assert not run.done() and calls == []
         write(root, "initial", text())
+        await rig.checkout.git.commit(root, "fixture ticket initial", only=["tickets/initial/ticket.md"])
         await until(rig, lambda: len(terminals(rig, "initial")) == 1)
         assert not run.done()
         write(root, "later", text(depends="- initial"))
+        await rig.checkout.git.commit(root, "fixture ticket later", only=["tickets/later/ticket.md"])
         await until(rig, lambda: len(terminals(rig, "later")) == 1)
         assert [(stem, stage) for stem, stage, _ in calls] == [("initial", "implement"), ("initial", "check"), ("later", "implement"), ("later", "check")]
     finally:
@@ -166,6 +168,7 @@ async def test_serve_startup_precedes_all_work(root, monkeypatch):
     rig.owner.core.restart.timers.arm("overdue", rig.time() - timedelta(seconds=1), ticket=None)
     calls, _, _ = script(monkeypatch)
     write(root, "work", text())
+    await rig.checkout.git.commit(root, "fixture ticket work", only=["tickets/work/ticket.md"])
     original = runner.harvest_orphan
     harvested, release = asyncio.Event(), asyncio.Event()
 
@@ -187,8 +190,8 @@ async def test_serve_startup_precedes_all_work(root, monkeypatch):
         history = rig.journal.read()
         abandoned = next(i for i, e in enumerate(history) if e.body.get("to") == "abandoned")
         fired = next(i for i, e in enumerate(history) if e.type == EventType.TIMER_FIRED)
-        intake = next(i for i, e in enumerate(history) if e.body.get("signal") == "ticket_intake")
-        assert abandoned < fired < intake
+        started = next(i for i, e in enumerate(history) if e.ticket == "work" and e.body.get("to") == "running")
+        assert abandoned < fired < started
         assert any(e.ticket == "dead" and e.type == EventType.EFFECT_COMPLETION for e in history)
     finally:
         await finish(rig, run)
@@ -199,6 +202,7 @@ async def test_serve_recovery_refusal_starts_no_work(root, monkeypatch):
     rig = await graph(root, monkeypatch)
     rig.journal.append(EventType.TIMER_FIRED, {"timer_id": "unpaired", "deadline": rig.time().isoformat()})
     write(root, "work", text())
+    await rig.checkout.git.commit(root, "fixture ticket work", only=["tickets/work/ticket.md"])
     with pytest.raises(runner.Refusal, match="startup recovery refused"):
         await rig.owner.run()
     assert rig.owner.workers == () and not rig.owner.core.restart.ready
@@ -213,6 +217,7 @@ async def test_serve_control_precedes_offer_accounting(root, monkeypatch):
     request(rig, "kill", "old", lifecycle="retired")
     request(rig, "resume", "wrong", hold="other")
     write(root, "work", text())
+    await rig.checkout.git.commit(root, "fixture ticket work", only=["tickets/work/ticket.md"])
     run = asyncio.create_task(rig.owner.run())
     try:
         await until(rig, lambda: rig.owner.control.projection.pause_id == "pause" and "work" in rig.owner.core.scheduler.pending)
@@ -298,6 +303,7 @@ async def test_serve_consumers_use_existing_writers(root, monkeypatch):
     monkeypatch.setattr(rig.exec, "run", execution)
     rig.owner.box.enqueue(message_class="suggestion", origin="operator", stage=None, outcome=None, summary="a policy decision", occurrence_id="fixture-arrival")
     write(root, "source", text())
+    await rig.checkout.git.commit(root, "fixture ticket source", only=["tickets/source/ticket.md"])
     run = asyncio.create_task(rig.owner.run())
     try:
         await until(rig, lambda: len([e for e in terminals(rig) if e.body.get("to") == "merged"]) == 5 and pushes)
@@ -306,6 +312,7 @@ async def test_serve_consumers_use_existing_writers(root, monkeypatch):
         assert [m.summary for m in rig.owner.box.pending()] == ["a policy decision"]
         assert triaged == []
         write(root, "dependent", text(depends="- candidate-4"))
+        await rig.checkout.git.commit(root, "fixture ticket dependent", only=["tickets/dependent/ticket.md"])
         await until(rig, lambda: terminals(rig, "dependent"))
         assert [stem for stem, stage, _ in calls if stage == "implement"] == ["source", "dependent"]
         assert any(e.type == EventType.EFFECT_COMPLETION and e.body == {"result": {"merged": 5}} for e in rig.journal.read())
@@ -318,6 +325,7 @@ async def test_serve_watcher_edits_deletions_and_last_good(root, monkeypatch):
     rig = await graph(root, monkeypatch)
     request(rig, "pause", "pause")
     write(root, "work", text())
+    await rig.checkout.git.commit(root, "fixture ticket work", only=["tickets/work/ticket.md"])
     run = asyncio.create_task(rig.owner.run())
     try:
         await until(rig, lambda: "work" in rig.owner.core.watcher.cache)

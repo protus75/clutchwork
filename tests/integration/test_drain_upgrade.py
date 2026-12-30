@@ -9,8 +9,8 @@ seam is faked to run the child drain in-process, so the whole chain shares one j
 # purpose: Tests the drain self-upgrade re-exec: handoff order, carrying the parked set, deadline and retry budget across the handoff, and the premise_failed park.
 # relates: [clutch/__main__.py, clutch/drain.py, clutch/journal.py, clutch/lockfile.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: engine
-# verified: 7ad3c1c2
-# hash: f7ae47d83a90d297c57dc89bff16f1809379139b97febf642b1dc4dea9305b24
+# verified: bc1825a8
+# hash: 8c880e4dc794d9e350a974885461a78f4cc8287a5148f859b09fd64472079a59
 
 import asyncio
 import os
@@ -276,10 +276,9 @@ def test_a_premise_park_holds_across_invocations_until_a_ticket_edit_lands(root,
     assert drain(root, script, order)[0] == 0
     assert script.calls == [("parent", "false-premise")]
 
-    # The operator answers the premise in the working tree; the next drain's intake commits it.
     path = root / "tickets" / "false-premise" / "ticket.md"
     before = git_out(root, "rev-parse", "HEAD:tickets/false-premise/ticket.md")
-    path.write_text(path.read_text().replace("`thing()` returns ok.", "`thing()` returns ok, per the plan."))
+    commit_ticket(root, "false-premise", path.read_text().replace("`thing()` returns ok.", "`thing()` returns ok, per the plan."))
     assert drain(root, script, order)[0] == 0
     assert git_out(root, "rev-parse", "HEAD:tickets/false-premise/ticket.md") != before
     assert script.calls == [("parent", "false-premise"), ("parent", "false-premise")]

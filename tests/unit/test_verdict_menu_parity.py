@@ -4,8 +4,8 @@
 # purpose: Checks that the snapshot's confirm/reject menu states match whether a runner verdict is allowed in each ticket state, and that a reject commits and journals.
 # relates: [clutch/box.py, clutch/journal.py, clutch/observe.py, clutch/reconcile.py, clutch/runner.py, tests/unit/test_menu_admission.py]
 # owner: engine
-# verified: 290c435a
-# hash: 8db2de368ae58e7d8ac121a7d71427508ea21498d5c32bc1f8ff8b8ba2f908a9
+# verified: bc1825a8
+# hash: 141ba12d17805eed79c8eda98d7c01670acb0126c3c736e20b0320e271f7f99f
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
@@ -52,7 +52,6 @@ def world(monkeypatch):
     monkeypatch.setattr(Path, "exists", lambda p: p in files)
     monkeypatch.setattr(Path, "read_text", lambda p, *a, **kw: build_config() if p == ctx.config else files[p])
     monkeypatch.setattr(observe, "help_payload", lambda: ({key: {"what": key, "text": key} for key in __import__("clutch.help", fromlist=["TOPICS"]).TOPICS}, []))
-    monkeypatch.setattr(runner, "intake", AsyncMock(return_value=SimpleNamespace(refused={})))
     monkeypatch.setattr(runner, "_dead_dependents", AsyncMock())
 
     class Lock:

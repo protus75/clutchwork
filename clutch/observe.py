@@ -51,11 +51,9 @@ from clutch.tickets import (
     Frontmatter,
     TicketInvalid,
     _graph,
-    _intake_plan_stem,
     _porcelain,
     artifact_path,
     in_fence,
-    intake_pending,
     order,
     parse_ticket,
     read_tolerant,
@@ -590,14 +588,12 @@ def simulate(candidates: dict, done: set[str], authored: dict, *, strict: bool) 
 
 def uncommitted_tickets(ctx) -> tuple[set[str], set[str]]:
     """(stems whose ticket.md differs from HEAD or is untracked, stems never committed): not yet on the ticket plane."""
-    out = asyncio.run(ctx.git.status_porcelain(ctx.root, "--", "tickets"))
+    out = asyncio.run(ctx.git.status_porcelain(ctx.root, "--untracked-files=all", "--", "tickets"))
     dirty, new = set(), set()
-    for line in out.splitlines():
-        code, path = line[:2], line[3:]
-        # `tickets/<stem>/ticket.md` changed, or the whole `tickets/<stem>/` dir is untracked.
-        if path.endswith("/ticket.md") or (path.endswith("/") and len(Path(path).parts) == 2):
+    for code, path in _porcelain(out):
+        if len(Path(path).parts) == 3 and path.endswith("/ticket.md"):
             dirty.add(Path(path).parts[1])
-            if code == "??":
+            if code == "??" or code[0] == "A":
                 new.add(Path(path).parts[1])
     return dirty, new
 
@@ -638,9 +634,9 @@ class MenuEntry:
 
 # Every emitted key lives here. Ask rules are extension-only; every other rule is a verb admission.
 MENU = {
-    "clutchReview": MenuEntry("ticket", review_admission, ("stem", "facts", "file_exists", "ticket", "intake_decision", "stray", "pending"), command="clutch.ticket.review"),
+    "clutchReview": MenuEntry("ticket", review_admission, ("stem", "facts", "file_exists", "ticket"), command="clutch.ticket.review"),
     "clutchLint": MenuEntry("ticket", lint_admission, ("stem", "facts", "file_exists"), command="clutch.ticket.lint"),
-    "clutchRun": MenuEntry("ticket", run_admission, ("stem", "facts", "file_exists", "ticket", "intake_decision", "stray"), needs_lock=True, command="clutch.ticket.run"),
+    "clutchRun": MenuEntry("ticket", run_admission, ("stem", "facts", "file_exists", "ticket"), needs_lock=True, command="clutch.ticket.run"),
     "clutchConfirm": MenuEntry("ticket", confirm_admission, ("facts", "stem", "draft", "interrupted"), command="clutch.ticket.confirm"),
     "clutchReject": MenuEntry("ticket", reject_admission, ("facts", "stem", "draft", "interrupted"), command="clutch.ticket.reject"),
     "clutchCopySession": MenuEntry("ticket", lambda session: Admission("admit" if session else "noop"), ("session",), extension_only=True, command="clutch.ticket.copySession"),
@@ -668,8 +664,7 @@ def row_menu(kind, inputs, alive):
 
 def ticket_menu_inputs(ctx, facts, stems, holder, interrupted):
     """Read porcelain once and share graph reads across all row validations."""
-    entries = _porcelain(asyncio.run(ctx.git.status_porcelain(ctx.root, "--untracked-files=all")))
-    pending, evidence, stray = asyncio.run(intake_pending(ctx.root, ctx.git, entries))
+    dirty, new = uncommitted_tickets(ctx)
     states = facts.states
     graphs = (_graph(ctx.root), _graph(ctx.root, "Runs before"))
     result = {}
@@ -684,23 +679,15 @@ def ticket_menu_inputs(ctx, facts, stems, holder, interrupted):
         path = ctx.root / ticket_path(stem)
         exists = path.is_file()
         text = path.read_text() if exists else ""
-        plan = _intake_plan_stem(ctx.root, stem, pending[stem], evidence[stem], states.get(stem), graphs=graphs) if stem in pending else None
-        decision = plan[2] if plan else None
-        claimed = plan[1] if plan else text
         # Merged run and settled review/order outcomes do not depend on validation.
-        disk = validated(stem, claimed) if exists and states.get(stem) != "merged" else None
+        disk = validated(stem, text) if exists and states.get(stem) != "merged" else None
         review_ticket = None
-        ticket_pending = any(p.startswith(f"tickets/{stem}/") for _, p in entries)
-        if exists and states.get(stem) not in CLOSED and not (ticket_pending and stray) and not isinstance(decision, list):
-            main_text = claimed if plan else git_output(ctx, "show", f"main:{ticket_path(stem)}")
-            review_ticket = disk if main_text == claimed else validated(stem, main_text)
+        if exists and states.get(stem) not in CLOSED and stem not in new:
+            main_text = git_output(ctx, "show", f"main:{ticket_path(stem)}")
+            review_ticket = disk if main_text == text else validated(stem, main_text)
         common = dict(
             stem=stem,
             facts=facts,
-            file_exists=exists,
-            intake_decision=decision,
-            stray=stray,
-            pending=ticket_pending,
             draft=False,
             row_draft=False,
             interrupted=interrupted,
@@ -708,14 +695,15 @@ def ticket_menu_inputs(ctx, facts, stems, holder, interrupted):
             session=False,
             lock_holder=holder,
         )
-        order_ticket = validated(stem, text) if exists and text != claimed and states.get(stem) not in CLOSED else disk
-        runs_before_ticket = validated(stem, order(text, priority=None, runs_before=[])) if exists and states.get(stem) not in CLOSED else order_ticket
+        runs_before_ticket = validated(stem, order(text, priority=None, runs_before=[])) if exists and states.get(stem) not in CLOSED else disk
         result[stem] = {
-            key: dict(common, ticket=review_ticket if key == "clutchReview" else order_ticket if key == "clutchPriority" else runs_before_ticket if key == "clutchRunsBefore" else disk)
+            key: dict(
+                common, file_exists=exists and (key != "clutchReview" or stem not in new), ticket=review_ticket if key == "clutchReview" else runs_before_ticket if key == "clutchRunsBefore" else disk
+            )
             for key, entry in MENU.items()
             if entry.kind == "ticket"
         }
-    return result, set(pending), {s for s, new in pending.items() if new}
+    return result, dirty, new
 
 
 def extension_fields(root: Path) -> dict:
@@ -813,7 +801,6 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
     blocked = simulate({s: t for s, t in open_.items() if s not in queued_stems}, settled | set(running) | queued_stems, authored, strict=False)
     blocked_stems = {t.stem for t in blocked}
 
-    # The menu and displayed pending/new flags share intake's porcelain interpretation.
     menu_inputs, dirty, new = ticket_menu_inputs(ctx, facts, set(tickets) | set(invalid) | set(merged) | set(running), object() if alive else None, interrupted)
     verdicts: dict[str, dict[str, str]] = {}  # stem -> ticket_sha -> last verdict for that content
     for e in events:
@@ -836,7 +823,7 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
 
     def why_blocked(t) -> tuple[str, str]:
         if t.stem in new:
-            return "new: draft stays draft until clutch ticket confirm; no state is confirmed by next intake", "new"
+            return "new: commit the ticket before review", "new"
         if t.frontmatter.state != "confirmed":
             return t.frontmatter.state, "draft"
         if t.stem in held_stems and t.stem not in reject_stems:
@@ -879,7 +866,6 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
             "held": stem in held_stems,
             # Only a committed draft appears in the drafts prompt.
             "draft": bool(t) and t.frontmatter.state == "draft" and stem not in new,
-            # Pending ticket changes go through intake before a verdict is submitted.
             "committed": stem not in dirty,
             "review": review(stem) if section != "merged" else "",
         }
