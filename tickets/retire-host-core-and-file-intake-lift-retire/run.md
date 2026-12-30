@@ -1,18 +1,18 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-Final sequential verification passed with 271 tests passed and 790 skipped by the integration disk-I/O policy. The prior commits already contain the diagnosis fixture fix and expanded harness coverage. No additional changes were committed.
+All four sequential verification commands passed with 284 tests passed and 790 skipped under the existing disk_io_skip policy. Ruff lint and formatting passed. Prior-attempt recovery remains outside scope under box-001222.
 
 ## Dead ends
 
-Checked the remaining artifact readers against base commit 61e19e482 and confirmed that training export and snapshot links depend on the removed lifts.
+The initial date-filter fixture assigned both diagnosis calls the same date, so I corrected it to use distinct dates and confirmed the regression test detects an ignored filter.
 
 ## Second problems filed
 
-- box-001233-cc1857a6: docs/training-data-plan.md:41 still describes worktree outbox artifacts as committed records on main.
+- box-001234-21111cb3: docs/training-data-plan.md line 41 still describes outbox artifacts as committed on main, already tracked by box-001233-cc1857a6.
 
 ## Resolved engine/model
 
@@ -22,5 +22,5 @@ Checked the remaining artifact readers against base commit 61e19e482 and confirm
 
 ## Predicted vs actual
 
-The ticket budget was 30 minutes. The existing committed implementation allowed a shorter verification and scope review.
+Completed within the expected 30-minute budget.
 
