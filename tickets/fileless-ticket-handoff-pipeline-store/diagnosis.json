@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "24fed7544a5ea9555f7cebc2bbdf6cf822b11345",
+  "stem": "fileless-ticket-handoff-pipeline-store",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "retry",
+  "lessons": [
+    "tests/unit/test_menu_admission.py::test_snapshot_reads_one_porcelain_and_shared_graphs (out of fence) monkeypatches tickets.parse_ticket with a 3-arg fake `parse(stem, text, repo)`. Your validate_ticket change broke it, most likely by passing known_stems to parse_ticket.",
+    "In clutch/tickets.py::validate_ticket keep the v1 call `parse_ticket(stem, text, repo)` exactly when known_stems is None. Only when known_stems is not None, call `_parse_ticket(stem, text, repo, evidence=..., known_stems=known_stems)` directly.",
+    "Keep validate_ticket's existing `graphs is not None else _graph(repo)` / `_graph(repo, \"Runs before\")` behavior for known_stems=None. That test makes tickets._graph raise on any per-row call and expects only the two observe._graph scans.",
+    "Before handing off, run `./dev.py test tests/unit/test_menu_admission.py` and the whole unit suite, not just the Verification files. Check reruns all of tests/unit, and a broken out-of-fence caller fails the gate."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
