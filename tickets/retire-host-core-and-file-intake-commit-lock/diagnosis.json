@@ -1,23 +1,20 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "10443026b16c915ebddd08131923aaab7cb03993",
+  "produced_at_sha": "4721a9bee794d8c8f36235b84237a759c65a0130",
   "stem": "retire-host-core-and-file-intake-commit-lock",
-  "attempt": 0,
+  "attempt": 1,
   "terminal": "premise_failed",
   "stage": "implement",
-  "verdict": "reject",
+  "verdict": "retry",
   "lessons": [
-    "The fence misses 10 live consumers of the retired API. The ticket bans out-of-fence edits and requires zero CommitLock/commit_lock references, so it cannot pass as written. Add the files below to the Scope fence and Scope in, then rerun from the failed branch, where the in-fence work is already",
-    "Fence eval/diagnose.py, eval/harness.py, eval/visual_harness.py and hosts/fixture/bin/claude. Each imports CommitLock and passes commit_lock= to Git: diagnose.py:236, harness.py:448 and 534, visual_harness.py:166, claude:67. Remove the import and the argument.",
-    "Fence tests/integration/test_unified_serve_e2e.py and drop its CommitLock import (line 17) and commit_lock= (line 38). Fence tests/unit/test_git_fake.py and drop the GitFake._commit_lock assertion at line 65 but keep its main_write coverage.",
-    "Fence tests/unit/test_intake_plan.py:42, tests/unit/test_menu_admission.py:266 and tests/regress_merge_config_local.py:18, and remove each _commit_lock assignment or attribute plus any lock fixture or import that becomes unused.",
-    "Fence tests/unit/test_main_help.py:107 and change the meta refresh lock expectation from 'Commit lock only.' to match the new help text. Also fence clutch/docs/host-running.md:58, which still says meta refresh takes the commit lock (filed as box-001212)."
+    "Fence gap, not an implementation defect. Before the retry, add tests/integration/test_multi_project_parallel_e2e.py to Scope in and Scope fence. It came in with the merge of multi-project-parallel-dispatch-merge and imports the retired CommitLock, so collection fails with ImportError.",
+    "In tests/integration/test_multi_project_parallel_e2e.py, delete `from clutch.lockfile import CommitLock` (line 18) and `from datetime import UTC, datetime` (line 11). Change line 51 to `Git(executor, env=env, timeout=30)`. Keep `import asyncio`: lines 36 and 106 still use it.",
+    "Add `tests/integration/test_multi_project_parallel_e2e.py` to the second `./dev.py test` line in ## Verification. Then run both Verification commands and confirm they pass.",
+    "Keep commit 4721a9bee and the earlier removals; the ticket's verification already passed on that branch. Before finishing, grep clutch/, eval/, hosts/ and tests/ for CommitLock, commit_lock and commit.lock. A match outside the fence means another fence repair, not a compatibility shim."
   ],
   "mechanical": null,
-  "trimmed_lessons": [
-    0
-  ],
+  "trimmed_lessons": [],
   "spec_version": "1.11",
   "provider": "claude",
   "model": "claude-opus-5-5"
