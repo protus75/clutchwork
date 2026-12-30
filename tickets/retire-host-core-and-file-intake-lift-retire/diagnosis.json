@@ -1,18 +1,18 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "3ec85a56e5e090c4a6d92e4bd56eae138d2f5ed0",
+  "produced_at_sha": "28680f7226609795225e51d0da15af0c584d3e5a",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "attempt": 2,
-  "terminal": "premise_failed",
-  "stage": "implement",
+  "attempt": 3,
+  "terminal": "gate_failed",
+  "stage": "review",
   "verdict": "reject",
   "lessons": [
-    "The fence leaves out files that must change once the lift is gone. Add tests/integration/test_daemon_composition.py (lines 1179, 1192 read main-checkout harvest.json after runner.drive cleanup) and switch both reads to the captured_outbox fixture.",
-    "Add tests/integration/test_provider_cooldown_failover.py to the fence. Lines 125, 127, 267 and 663 expect harvest.json or run.md on the main checkout after worktree cleanup. Read captured worktree writes instead and assert that no harvest lift happens.",
-    "Add tests/harness/shakeout/bench.py to the fence. Capture worktree outbox writes through its LocalFileSystem seam (line 52), following tests/harness/daemon_soak.py::OutboxCapture, so members still see harvested evidence after cleanup.",
-    "Add the shakeout members that read bench.repo after drain to the fence: stages.py (107,123,143,164,212), driver.py:79, recovery.py:51, providers.py:136, drain.py:89. Switch them to the bench capture or journaled Check/Review evidence.",
-    "The in-fence work is already committed, and Verification passed with 616 integration tests skipped by disk_io_skip. Keep that work and only widen the fence. test_daemon_composition.py is a hot file, so name it in the fence explicitly, because the ticket forces an edit there."
+    "Ticket premise is false: lift_outbox has consumers outside the fence. clutch/training.py:301 reads main-checkout tickets/<stem>/diagnosis.json, so `clutch training export --kinds diagnosis` silently yields zero records once write_diagnosis stops lifting.",
+    "clutch/observe.py:1022-1023 maps implement/check/review/diagnose step paths to main-checkout run.md, checks.json, review.md, diagnosis.json via artifact_path; without lifts the snapshot step links fall back to ticket.md or None.",
+    "Re-author: add clutch/training.py and its training export test, re-sourcing diagnosis records from journaled diagnose evidence, as a depends-before ticket like the journal-evidence ticket did for triage, retro and stats.",
+    "Re-author: add clutch/observe.py, its snapshot test, clutch/help.py and the step-path docs to a fence. Repoint step paths at journaled evidence or drop the per-surface artifact mapping, before or with the lift removal.",
+    "Keep the committed engine and test work from attempt 3 (Verification passed, 271 passed). Before re-authoring, grep clutch/ for every other main-checkout artifact_path read of run.md/checks.json/review.md/diagnosis.json/harvest.json."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
