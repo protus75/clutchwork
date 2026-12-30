@@ -4,13 +4,12 @@
 # purpose: Tests that read_invoice ignores unknown future fields at every nesting level but still rejects corrupt data, that direct Invoice and GateReport construction stays strict, and that the retro, stats, triage and re-entry readers keep known fields.
 # relates: [clutch/gates.py, clutch/journal.py, clutch/retro.py, clutch/stages.py, clutch/stats.py, clutch/tickets.py, clutch/triage.py]
 # owner: engine
-# verified: f73cea35
-# hash: c16ee492c2c6424c609e853c622fad92d9f0711693fd242825057d69366a9387
+# verified: d7b6b045
+# hash: dfbf73506fead017ee0b0c5f03e00c5cba85c0e3be50d2934f94aa1fdbd9ae41
 import asyncio
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import ValidationError
@@ -20,6 +19,7 @@ from clutch.gates import GateReport
 from clutch.journal import EventType
 from clutch.stages import Invoice, _prior_findings, read_invoice
 from clutch.tickets import CHECKS_FILE, artifact_path
+from tests.git_fake import GitFake
 
 
 @pytest.fixture
@@ -92,7 +92,7 @@ def test_readers(tmp_path, future, invoice):
     check = SimpleNamespace(ticket="demo", type=EventType.EFFECT_COMPLETION, key="ticket-plane/demo/1/checks", ts=now.isoformat(), body={"result": {"commit": commit}})
     checkout = SimpleNamespace(
         repo=tmp_path,
-        git=SimpleNamespace(_run=AsyncMock(return_value=future), merge_base=AsyncMock(return_value=commit)),
+        git=GitFake(_run=future, merge_base=commit),
         config=SimpleNamespace(state_dir=tmp_path, retro=SimpleNamespace(test_timing=False, coverage=False)),
         fs=SimpleNamespace(read_bytes=lambda path: b""),
     )

@@ -4,10 +4,11 @@
 # purpose: Checks that box policy defaults keep every Suggestion Box row as a draft except roadmap rows, that config overrides apply to only the named row, and that GO alone never confirms a report.
 # relates: [clutch/config.py, clutch/policy.py]
 # owner: engine
-# verified: a6bd6060
-# hash: ddb3991928f14ea24b4069b91aa2a0c19cb93df1b125cdcfd08380460f7c9c99
+# verified: d7b6b045
+# hash: a52db3212713132a9c672f6b204d044161f7c1435fea3fd338e561fb188f1ee2
 from clutch.config import BOX_POLICY_DEFAULTS, load_config
 from clutch.policy import start_state
+from tests.config_fixture import build_config
 
 
 def test_box_policy_defaults_and_override(tmp_path):
@@ -15,20 +16,11 @@ def test_box_policy_defaults_and_override(tmp_path):
     assert BOX_POLICY_DEFAULTS == {row: "confirmed" if row == "roadmap_row" else "draft" for row in BOX_POLICY_DEFAULTS}
 
     path = tmp_path / "config.yaml"
-    text = """schema_version: 1
-state_dir: state
-providers:
-  - name: claude
-    kind: cli
-    package: test-cli
-    models_by_tier: {low: low, medium: medium, high: high, max: max}
-    limits: {concurrency: 1}
-routing:
-  - {tier: medium, surface: review, candidates: [{provider: claude}]}
-review: {}
-merge: {}
-engine_plane_safety_inventory: [engine/]
-"""
+    text = build_config(
+        state_dir="state",
+        routing=[{"tier": "medium", "surface": "review", "candidates": [{"provider": "claude"}]}],
+        inventory=("engine/",),
+    )
     path.write_text(text)
     cfg = load_config(None, cwd=tmp_path)
     # Catch loader defaults diverging from the shipped table.

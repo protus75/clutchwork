@@ -4,18 +4,18 @@
 # purpose: Regression repro script showing whether retro.production_evidence rejects a stored invoice that has unknown future fields at the top level and inside its reports.
 # relates: [clutch/journal.py, clutch/retro.py, clutch/stages.py]
 # owner: engine
-# verified: f73cea35
-# hash: db5aa97ee171ba5a1e042728c225c55164cbcb83479b5ad80bff24a9f9fa01cc
+# verified: d7b6b045
+# hash: 99f9822f7ca596f2be05068731944d656cb0596d665592e44c2f4941ead0f69f
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 from pydantic import ValidationError
 
 from clutch.journal import EventType
 from clutch.retro import production_evidence
 from clutch.stages import Invoice
+from tests.git_fake import GitFake
 
 
 def main():
@@ -40,7 +40,7 @@ def main():
     window = SimpleNamespace(events=[event], completed_checks={}, check_durations={}, evidence={})
     checkout = SimpleNamespace(
         repo="repo",
-        git=SimpleNamespace(_run=AsyncMock(return_value=json.dumps(invoice))),
+        git=GitFake(_run=json.dumps(invoice)),
         config=SimpleNamespace(retro=SimpleNamespace(test_timing=False, coverage=False)),
     )
     try:
