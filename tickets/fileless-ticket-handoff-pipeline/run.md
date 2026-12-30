@@ -1,14 +1,14 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-Verified that lint_memory returns no Ticket for malformed Markdown, while StateDB.upsert_ticket requires kind and priority even when no source row exists.
+Workspace CheckProfile defines gate_argv as a single argument list, so the pipeline preserves that format while accepting multiple gate commands from direct registrations. Evidence references are inspected through service RPCs and their blobs through EvidenceStore.
 
 ## Dead ends
 
-The existing AuthorReply and ticket storage APIs supply neither the new callback signatures nor a canonical revision JSON layout. Inventing those contracts would violate the implementation instructions.
+Reusing the legacy stages would require target-repository ticket files, so the new pipeline uses the existing storage and execution seams directly.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Stopped during contract validation, before the 20-minute implementation estimate.
+Expected 20 minutes and completed within budget.
 
