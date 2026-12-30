@@ -1,0 +1,205 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "0d199e1178c50c5e6a42b058532b4264caeb745e",
+  "stem": "dashboard-workspace-impromptu-views",
+  "passed": true,
+  "changed_files": [
+    "clutch/help.py",
+    "clutch/mcp.py",
+    "clutch/observe.py",
+    "clutch/ui/app.js",
+    "clutch/ui/dashboard.css",
+    "tests/integration/conftest.py",
+    "tests/integration/test_dashboard_workspace_views.py",
+    "tests/mcp_app_dashboard_workspace.js",
+    "tests/unit/test_dashboard_workspace_views.py"
+  ],
+  "inserted_lines": 593,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.058116
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.01597
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000014837132766842842
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.026813596487045e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000011772150173783302
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.8971040844917297e-6
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.318054273724556e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.7120037227869034e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.3869721442461014e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 26.29114,
+        "passed": 2728,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.196293110959232,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.4456105099525303,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.3632436539046466,
+          "tests/unit/test_evidence_store.py::test_prune_protects_newer_and_inflight_references": 1.3034023246727884,
+          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.2605881511699408,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2271553841419518,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.168899343116209,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.139550416963175
+        }
+      },
+      "coverage": {
+        "percent": 81.62368112543963,
+        "files": {
+          "clutch/help.py": 100.0,
+          "clutch/mcp.py": 96.13778705636743,
+          "clutch/observe.py": 76.02552415679125
+        }
+      },
+      "duration_s": 26.324869
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 9.815439,
+        "passed": 336,
+        "failed": 0,
+        "skipped": 2834,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.1336624189279974,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3799406131729484,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3591371427755803,
+          "tests/integration/test_multi_project_parallel_e2e.py::test_parallel_projects": 1.2337596679572016,
+          "tests/integration/test_fileless_pipeline_e2e.py::test_fileless_retry": 1.1567034740000963,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0595419404562563,
+          "tests/integration/test_service_socket.py::test_restart": 1.0387768920045346,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0045675081200898
+        }
+      },
+      "duration_s": 9.847524
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.253018
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.484005
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_dashboard_workspace_views.py",
+        "tests/unit/test_help.py",
+        "tests/unit/test_dev_ui_bundle.py",
+        "tests/unit/test_mcp_app_dashboard.py",
+        "tests/unit/test_mcp_app_dedup_payload.py",
+        "tests/unit/test_mcp_atomic_state_writes.py",
+        "tests/unit/test_mcp_auto_project.py",
+        "tests/unit/test_mcp_cli_service_client.py",
+        "tests/unit/test_mcp_control_and_tickets.py",
+        "tests/unit/test_mcp_index_query.py",
+        "tests/unit/test_mcp_protocol.py",
+        "tests/unit/test_mcp_recent_repos.py",
+        "tests/unit/test_mcp_repo_resolution.py",
+        "tests/unit/test_mcp_snapshot_single_flight.py",
+        "tests/unit/test_mcp_surface_contract.py",
+        "tests/unit/test_mcp_tools.py",
+        "tests/unit/test_mcp_triage_retro_detached.py",
+        "tests/unit/test_mcp_ui_state_and_config.py",
+        "tests/unit/test_mcp_ui_state_history_limits.py",
+        "--cov=clutch.mcp",
+        "--cov=clutch.help",
+        "--cov-branch",
+        "--cov-fail-under=90"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_dashboard_workspace_views.py tests/unit/test_help.py tests/unit/test_dev_ui_bundle.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_app_dedup_payload.py tests/unit/test_mcp_atomic_state_writes.py tests/unit/test_mcp_auto_project.py tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_control_and_tickets.py tests/unit/test_mcp_index_query.py tests/unit/test_mcp_protocol.py tests/unit/test_mcp_recent_repos.py tests/unit/test_mcp_repo_resolution.py tests/unit/test_mcp_snapshot_single_flight.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_triage_retro_detached.py tests/unit/test_mcp_ui_state_and_config.py tests/unit/test_mcp_ui_state_history_limits.py --cov=clutch.mcp --cov=clutch.help --cov-branch --cov-fail-under=90\nbringing up nodes...\nbringing up nodes...\n\n........................................................................ [ 57%]\n......................................................                   [100%]\n================================ tests coverage ================================\n_______________ coverage: platform linux, python 3.14.6-final-0 ________________\n\nName             Stmts   Miss Branch BrPart  Cover\n--------------------------------------------------\nclutch/help.py      69      0     22      0   100%\nclutch/mcp.py      708     35    250     15    94%\n--------------------------------------------------\nTOTAL              777     35    272     15    95%\nRequired test coverage of 90% reached. Total coverage: 94.85%\n126 passed in 4.06s\n",
+      "base_red": false,
+      "seconds": 7.620699
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_dashboard_workspace_views.py",
+        "tests/integration/test_mcp_app_dashboard.py",
+        "tests/integration/test_mcp_app_dashboard_history.py",
+        "tests/integration/test_help.py",
+        "tests/integration/test_disk_io_skip_list.py",
+        "tests/integration/test_engine_text_verbs.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_dashboard_workspace_views.py tests/integration/test_mcp_app_dashboard.py tests/integration/test_mcp_app_dashboard_history.py tests/integration/test_help.py tests/integration/test_disk_io_skip_list.py tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n.........                                                                [100%]\n9 passed in 1.76s\n",
+      "base_red": false,
+      "seconds": 6.639176
+    }
+  ]
+}
