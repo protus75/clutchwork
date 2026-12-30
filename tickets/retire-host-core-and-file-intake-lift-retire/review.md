@@ -1,11 +1,11 @@
-# Review: rma
+# Review: snag
 
-Removing the diagnosis lift breaks the training export's diagnosis records in clutch/training.py, and the dashboard's artifact links in clutch/observe.py stop resolving; both files are outside the scope fence, so the ticket must widen to cover them.
+The lift retirement is mostly correct and stays inside the fence, but merge admission now reads `review.md` and `run.md` from the worktree after `MergeQueue` runs `git restore --source <stem> -- tickets`, so a rerun of a ticket whose old artifacts are still tracked on main gets the stale committed copies back.
 
 ## Findings
 
-- [ticket] clutch/training.py:- The diff deletes `await lift_outbox(ctx, ticket.stem, "diagnosis", attempt=attempt, only=DIAGNOSIS_FILE)` from `stages.write_diagnosis`, so `diagnosis.json` now exists only in the worktree, which is removed after the run. `clutch/training.py:301` still reads `repo / artifact_path(stem, DIAGNOSIS_FILE)` from the main checkout. On FileNotFoundError it only counts the record as skipped, so `clutch training export --kinds diagnosis` now silently produces zero diagnosis records from real runs. That breaks the roadmap row 203 ship gate, which needs at least one record of every kind. The ticket's Out list re-sources triage, retro and stats, but not training. (do instead: Add clutch/training.py, plus a training export test, to the scope fence. Re-source diagnosis records from the journaled diagnose evidence (the latest `llm/<stem>/.../diagnose` completion result or the `diagnosis` signal) instead of the main checkout's `tickets/<stem>/diagnosis.json`.)
-- [ticket] clutch/observe.py:- Removing the run-record, checks, review and diagnosis lifts (stages.implement, _check, review, write_diagnosis) means `run.md`, `checks.json`, `review.md` and `diagnosis.json` never land under `ctx.root/tickets/<stem>/`. `clutch/observe.py:1022-1025` still sets each implement, check, review and diagnose step's `path` from those main-checkout files, so every such step link now falls back to `ticket.md` or None. The snapshot that the extension and dashboard render therefore loses its artifact links. The file is outside the fence. (do instead: Add clutch/observe.py and its snapshot test to the scope fence. Either point these step paths at the journaled evidence or drop the per-surface artifact mapping, and update clutch/help.py and the docs for the step path.)
+- [logic] clutch/merge.py:199 `read_candidate` now reads `review.md` from the ticket worktree. `MergeQueue` admission calls `ctx.git.restore(worktree, [TICKETS_DIR], source=stem)` (clutch/mergequeue.py:392) before `read_candidate`. For any stem whose earlier lifts left `tickets/<stem>/review.md` committed on main (historical lifted files stay, per Scope out), the fresh worktree tracks that file. Review overwrites it, and the restore puts the old committed approval back. CorrectnessReviewGate then judges a stale review with the wrong `reviewed_sha`, so a valid approval is refused. The diff deleted `test_a_rerun_worktree_with_lifted_tracked_copies_is_restored_and_merges` instead of rewriting it for the worktree outbox, so nothing covers this rerun case. (do instead: In clutch/mergequeue.py, keep the restore from touching this stem's outbox files: restore only tracked paths outside `tickets/<stem>/`, or read the outbox artifacts before the restore and carry them through. Rewrite the deleted rerun test in tests/integration/test_merge.py so a ticket with tracked prior `run.md`/`checks.json`/`review.md` on main still merges using the fresh worktree approval.)
+- [logic] clutch/stages.py:1064 `gather_safety_evidence` now reads `run.md` from the worktree, and MergeQueue admission calls it after the same `restore(worktree, [TICKETS_DIR], source=stem)`. When main still tracks a historical `tickets/<stem>/run.md`, the restore replaces this run's record with the old one, so the merge-time `run_record` gate judges stale content. The same restore also puts back a purged, main-tracked registered report, which the empty-diff `write_squash` path could then admit as this run's report. (do instead: Use the same fix as the merge.py finding: exclude `tickets/<stem>/` from the pre-rebase restore in clutch/mergequeue.py, or capture the worktree outbox before it. Add a regression test that runs merge admission on a stem with tracked historical outbox files on main.)
 
 ## Record
 
@@ -13,26 +13,26 @@ Removing the diagnosis lift breaks the training export's diagnosis records in cl
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "28680f7226609795225e51d0da15af0c584d3e5a",
+  "produced_at_sha": "a404d890f95e94a9f8d9972ceee9b5bf37384ad9",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "reviewed_sha": "28680f7226609795225e51d0da15af0c584d3e5a",
-  "summary": "Removing the diagnosis lift breaks the training export's diagnosis records in clutch/training.py, and the dashboard's artifact links in clutch/observe.py stop resolving; both files are outside the scope fence, so the ticket must widen to cover them.",
+  "reviewed_sha": "a404d890f95e94a9f8d9972ceee9b5bf37384ad9",
+  "summary": "The lift retirement is mostly correct and stays inside the fence, but merge admission now reads `review.md` and `run.md` from the worktree after `MergeQueue` runs `git restore --source <stem> -- tickets`, so a rerun of a ticket whose old artifacts are still tracked on main gets the stale committed copies back.",
   "findings": [
     {
-      "code": "ticket",
-      "path": "clutch/training.py",
-      "line": null,
-      "message": "The diff deletes `await lift_outbox(ctx, ticket.stem, \"diagnosis\", attempt=attempt, only=DIAGNOSIS_FILE)` from `stages.write_diagnosis`, so `diagnosis.json` now exists only in the worktree, which is removed after the run. `clutch/training.py:301` still reads `repo / artifact_path(stem, DIAGNOSIS_FILE)` from the main checkout. On FileNotFoundError it only counts the record as skipped, so `clutch training export --kinds diagnosis` now silently produces zero diagnosis records from real runs. That breaks the roadmap row 203 ship gate, which needs at least one record of every kind. The ticket's Out list re-sources triage, retro and stats, but not training.",
-      "paved_road": "Add clutch/training.py, plus a training export test, to the scope fence. Re-source diagnosis records from the journaled diagnose evidence (the latest `llm/<stem>/.../diagnose` completion result or the `diagnosis` signal) instead of the main checkout's `tickets/<stem>/diagnosis.json`.",
+      "code": "logic",
+      "path": "clutch/merge.py",
+      "line": 199,
+      "message": "`read_candidate` now reads `review.md` from the ticket worktree. `MergeQueue` admission calls `ctx.git.restore(worktree, [TICKETS_DIR], source=stem)` (clutch/mergequeue.py:392) before `read_candidate`. For any stem whose earlier lifts left `tickets/<stem>/review.md` committed on main (historical lifted files stay, per Scope out), the fresh worktree tracks that file. Review overwrites it, and the restore puts the old committed approval back. CorrectnessReviewGate then judges a stale review with the wrong `reviewed_sha`, so a valid approval is refused. The diff deleted `test_a_rerun_worktree_with_lifted_tracked_copies_is_restored_and_merges` instead of rewriting it for the worktree outbox, so nothing covers this rerun case.",
+      "paved_road": "In clutch/mergequeue.py, keep the restore from touching this stem's outbox files: restore only tracked paths outside `tickets/<stem>/`, or read the outbox artifacts before the restore and carry them through. Rewrite the deleted rerun test in tests/integration/test_merge.py so a ticket with tracked prior `run.md`/`checks.json`/`review.md` on main still merges using the fresh worktree approval.",
       "kind": null,
       "unit": null
     },
     {
-      "code": "ticket",
-      "path": "clutch/observe.py",
-      "line": null,
-      "message": "Removing the run-record, checks, review and diagnosis lifts (stages.implement, _check, review, write_diagnosis) means `run.md`, `checks.json`, `review.md` and `diagnosis.json` never land under `ctx.root/tickets/<stem>/`. `clutch/observe.py:1022-1025` still sets each implement, check, review and diagnose step's `path` from those main-checkout files, so every such step link now falls back to `ticket.md` or None. The snapshot that the extension and dashboard render therefore loses its artifact links. The file is outside the fence.",
-      "paved_road": "Add clutch/observe.py and its snapshot test to the scope fence. Either point these step paths at the journaled evidence or drop the per-surface artifact mapping, and update clutch/help.py and the docs for the step path.",
+      "code": "logic",
+      "path": "clutch/stages.py",
+      "line": 1064,
+      "message": "`gather_safety_evidence` now reads `run.md` from the worktree, and MergeQueue admission calls it after the same `restore(worktree, [TICKETS_DIR], source=stem)`. When main still tracks a historical `tickets/<stem>/run.md`, the restore replaces this run's record with the old one, so the merge-time `run_record` gate judges stale content. The same restore also puts back a purged, main-tracked registered report, which the empty-diff `write_squash` path could then admit as this run's report.",
+      "paved_road": "Use the same fix as the merge.py finding: exclude `tickets/<stem>/` from the pre-rebase restore in clutch/mergequeue.py, or capture the worktree outbox before it. Add a regression test that runs merge admission on a stem with tracked historical outbox files on main.",
       "kind": null,
       "unit": null
     }
@@ -40,6 +40,6 @@ Removing the diagnosis lift breaks the training export's diagnosis records in cl
   "spec_version": "1.9",
   "provider": "claude",
   "model": "claude-opus-5-5",
-  "verdict": "rma"
+  "verdict": "snag"
 }
 ```
