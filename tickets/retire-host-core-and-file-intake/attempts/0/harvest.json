@@ -1,0 +1,153 @@
+{
+  "attempt": 0,
+  "stage": "implement",
+  "terminal": "premise_failed",
+  "findings": [
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_mergequeue_retained_ticket.py",
+      "line": 95,
+      "message": "Two tests fail because their fixture supplies review.md only through Git show and expects the ticket to be read from a lift commit.",
+      "paved_road": "Add this file to the fence, write the approval into the fixture worktree, and test main ticket reads and worktree review integrity.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/unit/test_daemon_helpers.py",
+      "line": 155,
+      "message": "test_approve fails because it reads review.md from main and explicitly requires a review commit.",
+      "paved_road": "Add this file to the fence and assert that approve writes the worktree review without committing it.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_merge_model_resolve.py",
+      "line": 43,
+      "message": "The admission test reads the original approval from main and expects it absent from the worktree.",
+      "paved_road": "Add this file to the fence and verify review integrity using the worktree outbox.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_second_problems.py",
+      "line": 56,
+      "message": "The filed-problem assertions read the lifted run record from main.",
+      "paved_road": "Add this file to the fence and inspect the worktree run record before cleanup or through the captured outbox.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_bug_gate.py",
+      "line": 293,
+      "message": "The Check tests read checks.json from main after Check writes it exclusively to the worktree.",
+      "paved_road": "Add this file to the fence and read the generated invoice from the worktree outbox.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_inbox.py",
+      "line": 241,
+      "message": "The inbox test expects the Check invoice in the host checkout.",
+      "paved_road": "Add this file to the fence and inspect the worktree invoice or its captured contents.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_image_candidates_select.py",
+      "line": 79,
+      "message": "The fixture creates run.md in the main checkout after creating the worktree, leaving Check without its required worktree record.",
+      "paved_road": "Add this file to the fence and create the run record in the ticket worktree.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_kill_cli_activation.py",
+      "line": 788,
+      "message": "The kill test requires a committed harvest and a harvest lift completion before abandonment.",
+      "paved_road": "Add this file to the fence and verify worktree harvest creation before abandonment without a lift completion.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_kill_failure_suppression.py",
+      "line": 258,
+      "message": "Failure and orphan recovery assertions read harvest artifacts from main.",
+      "paved_road": "Add this file to the fence and capture the worktree harvest before cleanup for both scenarios.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_ladder.py",
+      "line": 254,
+      "message": "The rework test derives its expected findings from a lifted harvest on main.",
+      "paved_road": "Add this file to the fence and inspect the captured worktree harvest.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_restart_timers.py",
+      "line": 160,
+      "message": "The restart recovery test requires an orphan harvest in the main checkout and committed history.",
+      "paved_road": "Add this file to the fence and verify the harvest in the worktree before removal.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_serve_admission.py",
+      "line": 440,
+      "message": "The admission test requires harvest.json in the main checkout.",
+      "paved_road": "Add this file to the fence and inspect the worktree harvest before cleanup or through the captured outbox.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_storm_notification_activation.py",
+      "line": 500,
+      "message": "The notification test requires the second attempt's harvest in the main checkout.",
+      "paved_road": "Add this file to the fence and verify the captured worktree harvest for attempt two.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_watchdog_activation.py",
+      "line": 437,
+      "message": "The watchdog test requires harvest.json on main and compares it with the committed HEAD copy.",
+      "paved_road": "Add this file to the fence and verify the worktree harvest while asserting that no harvest commit was created.",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "fence_gap",
+      "path": "tests/integration/test_reliability_battery.py",
+      "line": 218,
+      "message": "The negative evidence checks iterate over main-checkout harvest and run files, so the retired lifts leave the mutation loop empty.",
+      "paved_road": "Add this file to the fence and mutate the harness's captured outbox artifacts to exercise missing and tampered evidence.",
+      "kind": null,
+      "unit": null
+    }
+  ],
+  "reason": null,
+  "diff_stat": " clutch/__main__.py                                 |  42 ++--\n clutch/daemon.py                                   |   5 +-\n clutch/docs/host-authoring.md                      |  18 +-\n clutch/docs/host-contract.md                       |   5 +-\n clutch/docs/host-running.md                        |  10 +-\n clutch/drain.py                                    |   5 +-\n clutch/help.py                                     |   4 +-\n clutch/mcp.py                                      |   1 -\n clutch/merge.py                                    |  56 ++----\n clutch/mergequeue.py                               |  10 +-\n clutch/observe.py                                  |  37 ++--\n clutch/runner.py                                   |  41 ++--\n clutch/serve.py                                    |  42 +---\n clutch/stages.py                                   | 159 ++-------------\n clutch/status.py                                   |  25 +--\n clutch/tickets.py                                  | 170 +---------------\n docs/how-clutch-works.md                           |  99 ++++------\n tests/approval.py                                  |   7 +-\n tests/daemon_helpers.py                            |  11 +-\n tests/drain_helpers.py                             |   4 +-\n tests/harness/daemon_soak.py                       |  43 ++--\n tests/harness/host_loop.py                         |  32 ++-\n tests/harness/reliability_battery.py               |  29 +--\n tests/integration/test_check_meta_fill_stage.py    |   1 -\n tests/integration/test_cli.py                      |  24 +--\n tests/integration/test_conflict_rerun_swap.py      |   7 +-\n tests/integration/test_control_cli.py              |  26 ---\n tests/integration/test_daemon_composition.py       |  15 +-\n tests/integration/test_daemon_soak_runner.py       |  22 +--\n tests/integration/test_diagnose.py                 |  44 +++--\n tests/integration/test_drain.py                    | 113 ++++-------\n tests/integration/test_drain_upgrade.py            |   3 +-\n tests/integration/test_harvest.py                  |  34 ++--\n tests/integration/test_harvest_cost_source.py      |  10 +-\n tests/integration/test_harvest_orphans.py          |  20 +-\n tests/integration/test_host_loop.py                |   6 +-\n tests/integration/test_intake_keeps_draft.py       |  67 -------\n tests/integration/test_intake_scope.py             |  54 ------\n tests/integration/test_lint_verb.py                |  39 ++--\n tests/integration/test_menu_verb_parity.py         |  26 +--\n tests/integration/test_merge.py                    |  92 ++-------\n tests/integration/test_merge_admission_owner.py    |  11 +-\n tests/integration/test_mergequeue.py               |  17 +-\n .../integration/test_provider_cooldown_failover.py |  28 +--\n tests/integration/test_review_command.py           |  18 +-\n tests/integration/test_scan_owners.py              |   2 +-\n tests/integration/test_serve_lifecycle.py          |   7 +-\n tests/integration/test_serve_scan_head.py          |  30 +--\n tests/integration/test_serve_scan_watch_overlap.py |   7 +-\n tests/integration/test_stages.py                   | 160 ++++-----------\n tests/integration/test_supervisor_rework.py        |   9 +-\n .../integration/test_ticket_write_serialization.py |  18 +-\n tests/integration/test_tickets.py                  | 216 ++-------------------\n tests/integration/test_watch.py                    |   6 +-\n tests/loop_helpers.py                              |  26 ++-\n tests/regress_review_intakes_own_stem.py           | 119 ------------\n tests/regress_serve_parallel_admission.py          |  32 ++-\n tests/regress_serve_scan_head.py                   |   8 +-\n tests/regress_serve_scan_watch_off_exclusive.py    |  18 +-\n tests/unit/test_admission_facts.py                 |  23 +--\n tests/unit/test_artifacts_harvest_cost_source.py   |   1 -\n tests/unit/test_boundary_contract_shape.py         |  20 +-\n tests/unit/test_conflict_rerun_swap.py             |  22 +--\n tests/unit/test_diagnosis_panel_use.py             |   1 -\n tests/unit/test_drain_no_roadmap.py                |   1 -\n tests/unit/test_drain_report_intake.py             |  10 +-\n tests/unit/test_gate_report_duration.py            |   1 -\n tests/unit/test_git_commit.py                      |  58 ------\n tests/unit/test_harvest_redaction.py               |   3 -\n tests/unit/test_images_gate.py                     |   4 -\n tests/unit/test_intake_and_lift_retired.py         | 117 +++++++++++\n tests/unit/test_intake_plan.py                     | 120 ------------\n tests/unit/test_intake_scope.py                    |  17 --\n tests/unit/test_key_scope.py                       |  19 --\n tests/unit/test_lift_decision.py                   |  33 ----\n tests/unit/test_mcp_control_and_tickets.py         |   2 -\n tests/unit/test_menu_admission.py                  |  65 +------\n tests/unit/test_meta_drift_check.py                |   1 -\n tests/unit/test_reject_reason_paths.py             |   1 -\n tests/unit/test_review_panel_use.py                |   5 +-\n tests/unit/test_runner_attempt_manifest.py         |   4 -\n tests/unit/test_runner_verdict_intake_refused.py   |  62 ------\n tests/unit/test_runner_verdict_reread.py           |   4 -\n tests/unit/test_serve_idle_poll.py                 |  24 +--\n tests/unit/test_serve_scan_head.py                 |  38 +---\n tests/unit/test_serve_scan_intake_refused.py       |  36 ----\n tests/unit/test_serve_scan_watch_locks.py          |   9 +-\n tests/unit/test_spool_store_switch.py              |   1 -\n tests/unit/test_stages_conflict_rerun_inputs.py    |  19 +-\n tests/unit/test_stages_render_check.py             |   4 -\n tests/unit/test_supervise_idle_hooks.py            |   1 -\n tests/unit/test_supervise_idle_point.py            |   4 -\n tests/unit/test_supervisor_trigger.py              |  25 +--\n tests/unit/test_ticket_budget_limits.py            |  11 --\n tests/unit/test_ticket_lint_host_hygiene.py        |  27 +--\n tests/unit/test_ticket_write_consumers_runner.py   |   2 -\n tests/unit/test_verdict_extension.py               |  36 ----\n tests/unit/test_verdict_menu_parity.py             |   1 -\n 98 files changed, 749 insertions(+), 2273 deletions(-)\n",
+  "stage_log_tail": "d from main and explicitly requires a review commit.\",\"paved_road\":\"Add this file to the fence and assert that approve writes the worktree review without committing it.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_merge_model_resolve.py\",\"line\":43,\"message\":\"The admission test reads the original approval from main and expects it absent from the worktree.\",\"paved_road\":\"Add this file to the fence and verify review integrity using the worktree outbox.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_second_problems.py\",\"line\":56,\"message\":\"The filed-problem assertions read the lifted run record from main.\",\"paved_road\":\"Add this file to the fence and inspect the worktree run record before cleanup or through the captured outbox.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_bug_gate.py\",\"line\":293,\"message\":\"The Check tests read checks.json from main after Check writes it exclusively to the worktree.\",\"paved_road\":\"Add this file to the fence and read the generated invoice from the worktree outbox.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_inbox.py\",\"line\":241,\"message\":\"The inbox test expects the Check invoice in the host checkout.\",\"paved_road\":\"Add this file to the fence and inspect the worktree invoice or its captured contents.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_image_candidates_select.py\",\"line\":79,\"message\":\"The fixture creates run.md in the main checkout after creating the worktree, leaving Check without its required worktree record.\",\"paved_road\":\"Add this file to the fence and create the run record in the ticket worktree.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_kill_cli_activation.py\",\"line\":788,\"message\":\"The kill test requires a committed harvest and a harvest lift completion before abandonment.\",\"paved_road\":\"Add this file to the fence and verify worktree harvest creation before abandonment without a lift completion.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_kill_failure_suppression.py\",\"line\":258,\"message\":\"Failure and orphan recovery assertions read harvest artifacts from main.\",\"paved_road\":\"Add this file to the fence and capture the worktree harvest before cleanup for both scenarios.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_ladder.py\",\"line\":254,\"message\":\"The rework test derives its expected findings from a lifted harvest on main.\",\"paved_road\":\"Add this file to the fence and inspect the captured worktree harvest.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_restart_timers.py\",\"line\":160,\"message\":\"The restart recovery test requires an orphan harvest in the main checkout and committed history.\",\"paved_road\":\"Add this file to the fence and verify the harvest in the worktree before removal.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_serve_admission.py\",\"line\":440,\"message\":\"The admission test requires harvest.json in the main checkout.\",\"paved_road\":\"Add this file to the fence and inspect the worktree harvest before cleanup or through the captured outbox.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_storm_notification_activation.py\",\"line\":500,\"message\":\"The notification test requires the second attempt's harvest in the main checkout.\",\"paved_road\":\"Add this file to the fence and verify the captured worktree harvest for attempt two.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_watchdog_activation.py\",\"line\":437,\"message\":\"The watchdog test requires harvest.json on main and compares it with the committed HEAD copy.\",\"paved_road\":\"Add this file to the fence and verify the worktree harvest while asserting that no harvest commit was created.\"},{\"code\":\"fence_gap\",\"path\":\"tests/integration/test_reliability_battery.py\",\"line\":218,\"message\":\"The negative evidence checks iterate over main-checkout harvest and run files, so the retired lifts leave the mutation loop empty.\",\"paved_road\":\"Add this file to the fence and mutate the harness's captured outbox artifacts to exercise missing and tampered evidence.\"}]}",
+  "events_tail": " review integrity using the worktree outbox.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_second_problems.py\\\",\\\"line\\\":56,\\\"message\\\":\\\"The filed-problem assertions read the lifted run record from main.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and inspect the worktree run record before cleanup or through the captured outbox.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_bug_gate.py\\\",\\\"line\\\":293,\\\"message\\\":\\\"The Check tests read checks.json from main after Check writes it exclusively to the worktree.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and read the generated invoice from the worktree outbox.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_inbox.py\\\",\\\"line\\\":241,\\\"message\\\":\\\"The inbox test expects the Check invoice in the host checkout.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and inspect the worktree invoice or its captured contents.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_image_candidates_select.py\\\",\\\"line\\\":79,\\\"message\\\":\\\"The fixture creates run.md in the main checkout after creating the worktree, leaving Check without its required worktree record.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and create the run record in the ticket worktree.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_kill_cli_activation.py\\\",\\\"line\\\":788,\\\"message\\\":\\\"The kill test requires a committed harvest and a harvest lift completion before abandonment.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and verify worktree harvest creation before abandonment without a lift completion.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_kill_failure_suppression.py\\\",\\\"line\\\":258,\\\"message\\\":\\\"Failure and orphan recovery assertions read harvest artifacts from main.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and capture the worktree harvest before cleanup for both scenarios.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_ladder.py\\\",\\\"line\\\":254,\\\"message\\\":\\\"The rework test derives its expected findings from a lifted harvest on main.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and inspect the captured worktree harvest.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_restart_timers.py\\\",\\\"line\\\":160,\\\"message\\\":\\\"The restart recovery test requires an orphan harvest in the main checkout and committed history.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and verify the harvest in the worktree before removal.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_serve_admission.py\\\",\\\"line\\\":440,\\\"message\\\":\\\"The admission test requires harvest.json in the main checkout.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and inspect the worktree harvest before cleanup or through the captured outbox.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_storm_notification_activation.py\\\",\\\"line\\\":500,\\\"message\\\":\\\"The notification test requires the second attempt's harvest in the main checkout.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and verify the captured worktree harvest for attempt two.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_watchdog_activation.py\\\",\\\"line\\\":437,\\\"message\\\":\\\"The watchdog test requires harvest.json on main and compares it with the committed HEAD copy.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and verify the worktree harvest while asserting that no harvest commit was created.\\\"},{\\\"code\\\":\\\"fence_gap\\\",\\\"path\\\":\\\"tests/integration/test_reliability_battery.py\\\",\\\"line\\\":218,\\\"message\\\":\\\"The negative evidence checks iterate over main-checkout harvest and run files, so the retired lifts leave the mutation loop empty.\\\",\\\"paved_road\\\":\\\"Add this file to the fence and mutate the harness's captured outbox artifacts to exercise missing and tampered evidence.\\\"}]}\",\"phase\":\"final_answer\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":15361371,\"cached_input_tokens\":15115894,\"cache_write_input_tokens\":0,\"output_tokens\":35483,\"reasoning_output_tokens\":3407}}\n",
+  "wall_seconds": 1030.763744,
+  "usd": 1.0,
+  "run_record": "tickets/retire-host-core-and-file-intake/run.md",
+  "provider": "codex",
+  "model": "gpt-6.3-astra",
+  "usd_estimated": true,
+  "budget_capable": false
+}
