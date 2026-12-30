@@ -19,13 +19,17 @@ kind: chore
 - clutch/stages.py::lift_prior_diff
 - clutch/merge.py::lifted_report_paths
 - clutch/merge.py::write_squash
+- clutch/status.py::run_admission
+- clutch/status.py::review_admission
+- clutch/pipeline.py::run_fileless_ticket
+
+## On-demand
 - clutch/drain.py
 - clutch/serve.py
 - clutch/runner.py
 - clutch/daemon.py
 - clutch/observe.py
-- clutch/status.py
-- clutch/pipeline.py
+- clutch/__main__.py
 
 ## Goal / Why
 Deliver part 3 of 3 for `docs/roadmap.md` row 239 (`retire-host-core-and-file-intake`, Phase 3 of `docs/workspace-mcp-plan.md`, building on `retire-host-core-and-file-intake-hostfiles` and `retire-host-core-and-file-intake-commit-lock`): delete `tickets.intake` and cross-branch `lift` commits (`lift_outbox`, `lift_prior_diff`, `lifted_report_paths`, `_lift_files`, `_lift_decision`) from the engine, remove all file-intake and lift-commit callers across `drain`, `serve`, `runner`, `daemon`, `stages`, `merge`, `observe`, `status`, `__main__`, and `mcp`, and verify that target repositories with zero Clutch files or conduct-file markers pass all Check and Merge gates cleanly.
