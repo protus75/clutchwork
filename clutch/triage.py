@@ -26,6 +26,8 @@ from clutch.status import dismiss_admission, last_states, triage_admission
 from clutch.tickets import ticket_path
 
 TRIAGE_STUCK_S = 600.0
+MERGED_PROMPT_BUDGET_CHARS = 40_000
+DECISIONS_PROMPT_BUDGET_CHARS = 120_000
 ESCAPE_ATTRIBUTION = "escape-attribution"
 
 
@@ -212,9 +214,30 @@ async def attribute_escape(checkout, driver, message):
     return await driver.effects.run(collect, key=f"{ESCAPE_ATTRIBUTION}/{message.id}", ticket=stem)
 
 
+def _bound_prompt_lines(lines: list[str], budget_chars: int, label: str) -> str:
+    """Keep the longest recent suffix, charging each retained line its leading newline."""
+    size = sum(len(line) + 1 for line in lines)
+    if size - 1 <= budget_chars:
+        return "\n".join(lines)
+    for omitted, line in enumerate(lines, 1):
+        size -= len(line) + 1
+        marker = f"... ({omitted} older {label} omitted)"
+        if len(marker) + size <= budget_chars:
+            return "\n".join([marker, *lines[omitted:]])
+    return marker[:budget_chars]
+
+
+def _decision_recency(item: tuple[DecisionRecord, str]) -> tuple[int, int, str]:
+    record, _ = item
+    match = re.search(r"-box-(\d+)", record.id)
+    return (1, int(match[1]), record.id) if match else (0, 0, record.id)
+
+
 async def _settle_pass(checkout, driver, box, spec, history, pass_no, ids):
     states = last_states(history)
-    merged = sorted(stem for stem, state in states.items() if state == "merged")
+    merged = {stem for stem, state in states.items() if state == "merged"}
+    latest = {event.ticket: i for i, event in enumerate(history) if event.type == EventType.STATE_TRANSITION}
+    merged_prompt = _bound_prompt_lines(sorted(merged, key=lambda stem: (latest[stem], stem)), MERGED_PROMPT_BUDGET_CHARS, "merged stems")
     lines: list[tuple[str, str]] = []
     for message in box.pending():
         if ids and message.id not in ids:
@@ -262,6 +285,7 @@ async def _settle_pass(checkout, driver, box, spec, history, pass_no, ids):
 
         open_tickets = await list_open_tickets(checkout)
         neighbors = await neighbors_block(checkout, message.summary, message.id)
+        decisions = [f"{r.id}: {r.kind}, link={r.link}, {body.splitlines()[0] if body else ''}" for r, body in sorted(registry, key=_decision_recency)]
         inputs = {
             "message": json.dumps(
                 {
@@ -282,8 +306,8 @@ async def _settle_pass(checkout, driver, box, spec, history, pass_no, ids):
                 }
             ),
             "open_tickets": open_tickets,
-            "merged": "\n".join(merged),
-            "decisions": "\n".join(f"{r.id}: {r.kind}, link={r.link}, {body.splitlines()[0] if body else ''}" for r, body in registry),
+            "merged": merged_prompt,
+            "decisions": _bound_prompt_lines(decisions, DECISIONS_PROMPT_BUDGET_CHARS, "decisions"),
             "neighbors": neighbors,
         }
 
