@@ -1,0 +1,154 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "025aaf6067ec9a57b0502613f975e18695624822",
+  "stem": "config-implement-codex-astra",
+  "passed": true,
+  "changed_files": [
+    "config.yaml"
+  ],
+  "inserted_lines": 5,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00001432793214917183
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0000331138726323843
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000013819895684719086
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.443091943860054e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0004027029499411583
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 8.45314934849739e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.5979243218898773e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.9220169633626938e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 16.661669,
+        "passed": 2625,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.831742272945121,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3430641209706664,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.285328788915649,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.02301562204957
+        }
+      },
+      "coverage": {
+        "percent": 80.11178021805014,
+        "files": {}
+      },
+      "duration_s": 16.6926
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 18.304565,
+        "passed": 334,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.647189011098817,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.2571203000843525,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.2163817069958895,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.004832202102989
+        }
+      },
+      "duration_s": 18.325682
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.10826
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.828964
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_repository_config_valid.py",
+        "tests/integration/test_repo_config_parallel.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_repository_config_valid.py tests/integration/test_repo_config_parallel.py\nbringing up nodes...\nbringing up nodes...\n\n.........                                                                [100%]\n9 passed in 1.04s\nwarning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored\n  hint: Use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 6.194338
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "python",
+        "-c",
+        "from pathlib import Path; from clutch.config import load_config; from clutch.providers import resolve; text = Path('config.yaml').read_text(); assert 'IMPLEMENT pins codex astra' in text.splitlines()[1] and 'IMPLEMENT pins codex sol' not in text; cfg = load_config(Path('config.yaml'), cwd=Path('.')); assert all((s.provider.name, s.model) == ('codex', 'gpt-6.3-astra') for t in ('low', 'medium', 'high', 'max') for s in (resolve(cfg, t, 'implement'),))"
+      ],
+      "rc": 0,
+      "tail": "warning: `VIRTUAL_ENV=/home/djp/source/clutch/.venv` does not match the project environment path `.venv` and will be ignored\n  hint: Use `--active` to target the active environment instead\n",
+      "base_red": false,
+      "seconds": 9.421966
+    }
+  ]
+}
