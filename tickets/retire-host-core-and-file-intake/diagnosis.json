@@ -1,0 +1,24 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "f0b1333fe765d3ab5708a9b9e425a19f92093c61",
+  "stem": "retire-host-core-and-file-intake",
+  "attempt": 0,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "reject",
+  "lessons": [
+    "The fence is incomplete: retiring the lifts breaks tests outside it, and editing them would hit 'Any file outside the scope fence is modified'. Amend the ticket fence before rerunning; the next attempt resumes from the failed branch rebased onto main.",
+    "Add the unit tests to the fence: tests/unit/test_mergequeue_retained_ticket.py (write the approval into the fixture worktree; read the ticket from main) and tests/unit/test_daemon_helpers.py (test_approve asserts a worktree review.md and no review commit).",
+    "Add to the fence the integration tests that read lifted artifacts from main: test_merge_model_resolve.py, test_second_problems.py, test_bug_gate.py, test_inbox.py (read run.md, checks.json and review.md from the worktree outbox), and test_image_candidates_select.py (create run.md in the worktree).",
+    "Add the harvest readers to the fence: test_kill_cli_activation.py, test_kill_failure_suppression.py, test_ladder.py, test_restart_timers.py, test_serve_admission.py, test_storm_notification_activation.py, test_watchdog_activation.py. Read the worktree harvest before cleanup and assert no harvest",
+    "Add tests/integration/test_reliability_battery.py to the fence and mutate the outbox artifacts the harness captures, since nothing is lifted to main anymore. Box-001222 (prior findings lost when the worktree is removed) stays filed; don't fold it in."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    3
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
