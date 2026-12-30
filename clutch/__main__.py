@@ -73,6 +73,7 @@ from clutch.tickets import (
     validate_ticket,
 )
 from clutch.timers import Timers
+from clutch.workspace import ProjectEntry, WorkspaceError, default_workspace_dir, detect_check_profile, upsert_workspace_project
 
 GIT_TIMEOUT_S = 30.0
 
@@ -87,7 +88,7 @@ def _observe_context(repo, config, config_path, exec_, git, env):
     return observe.Context(repo.resolve(), config.state_dir.resolve(), (config_path or repo / "config.yaml").resolve(), exec_, git, child_env(env, config))
 
 
-async def _service_command(client, args, subverb):
+async def _service_command(client, args, subverb, env):
     if subverb == "ping":
         return await client.ping(ensure_started=args.start)
     if subverb == "stop":
@@ -98,7 +99,16 @@ async def _service_command(client, args, subverb):
         return await service_status(client, args.project, args.active_only)
     if subverb == "add":
         root = args.root_path.resolve()
-        return await client.call("project.register", {"slug": args.slug or root.name, "root_path": str(root), "default_branch": args.branch, "active": True})
+        directory = args.workspace or default_workspace_dir(env)
+        if directory and directory.resolve().is_relative_to(root):
+            raise WorkspaceError("Choose a workspace outside the project")
+        params = {"slug": args.slug or root.name, "root_path": str(root), "default_branch": args.branch, "active": True}
+        if profile := detect_check_profile(root):
+            params["check_profile"] = profile
+        result = await client.call("project.register", params)
+        if directory:
+            upsert_workspace_project(directory, ProjectEntry(**params))
+        return result
     return await client.call("project.list", {"active_only": args.active_only})
 
 
@@ -372,13 +382,13 @@ def _parser() -> argparse.ArgumentParser:
     add = _command(
         project_sub,
         "add",
-        summary="register a root path with optional --slug and --branch",
-        does="Register a root path with optional --slug and --branch. Defaults are the directory name and main.",
+        summary="register a project and auto-detect its check profile for --workspace",
+        does="Register a project and auto-detect its check profile. Use --workspace DIR or CLUTCH_WORKSPACE to save workspace.yaml. Override the slug and branch with --slug and --branch. Defaults are the directory name and main.",
         reads="Per-user service socket and root path.",
-        writes="JSON to stdout. Service files on startup and project registration.",
+        writes="JSON to stdout. Service files on startup and project registration. With --workspace or CLUTCH_WORKSPACE, workspace.yaml outside the project.",
         lock="No checkout lock.",
         exits="0 on success; 2 on service error.",
-        examples=["clutch project add ./demo"],
+        examples=["clutch project add ./demo --workspace ./workspace"],
     )
     project_list = _command(
         project_sub,
@@ -395,6 +405,7 @@ def _parser() -> argparse.ArgumentParser:
     status.add_argument("--project", metavar="SLUG")
     status.add_argument("--active-only", action="store_true")
     add.add_argument("root_path", type=Path)
+    add.add_argument("--workspace", type=Path, metavar="DIR", help="workspace directory (defaults to CLUTCH_WORKSPACE)")
     add.add_argument("--slug")
     add.add_argument("--branch", default="main")
     project_list.add_argument("--active-only", action="store_true")
@@ -1422,12 +1433,12 @@ def main(
         if service_client is None:
             service_client = ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)
         try:
-            print(json.dumps(asyncio.run(_service_command(service_client, args, subverb))))
+            print(json.dumps(asyncio.run(_service_command(service_client, args, subverb, env))))
         except ServiceUnavailable as exc:
             if subverb != "stop":
                 return _fail(f"{args.verb} {subverb}", str(exc))
             print("service not running")
-        except ServiceError as exc:
+        except (ServiceError, WorkspaceError, OSError) as exc:
             return _fail(f"{args.verb} {subverb}", str(exc))
         return 0
 

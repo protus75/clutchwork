@@ -11,6 +11,7 @@ from uuid import uuid4
 import duckdb
 
 from clutch.journal import render_ts
+from clutch.tickets import KINDS, PRIORITIES
 
 SCHEMA_VERSION = 1
 _SCHEMA = {
@@ -56,6 +57,20 @@ class DuplicateProjectError(StateDBError):
 
 class UnknownProjectError(StateDBError):
     pass
+
+
+class DuplicateRowError(StateDBError):
+    pass
+
+
+class UnknownRowError(StateDBError):
+    pass
+
+
+def _table(queue):
+    if queue not in ("impromptu", "roadmap"):
+        raise ValueError("Expected impromptu or roadmap")
+    return queue + "_rows"
 
 
 class RevisionConflictError(StateDBError):
@@ -173,6 +188,173 @@ class StateDB:
         root = str(Path(root_path).resolve()) if root_path is not None else None
         rows = self._rows("SELECT * FROM projects WHERE id=? OR slug=? OR root_path=?", [project_id, slug, root])
         return rows[0] if rows else None
+
+    def _queue_rows(self, queue):
+        rows = self._rows(f"SELECT r.*,p.slug AS project_slug FROM {_table(queue)} r JOIN projects p ON r.project_id=p.id ORDER BY row_id")
+        by_id = {}
+        for row in rows:
+            row.update(depends_on=[], runs_before=[])
+            by_id[row["row_id"]] = row
+        for edge in self._rows("SELECT d.*,p.slug FROM row_dependencies d JOIN projects p ON p.id=d.target_project_id WHERE source_queue=? ORDER BY p.slug,target_stem", [queue]):
+            row = by_id[edge["source_row_id"]]
+            prefix = "" if row["project_id"] == edge["target_project_id"] else edge["slug"] + ":"
+            row[edge["edge_kind"]].append(prefix + edge["target_stem"])
+        return rows
+
+    def list_impromptu_rows(self, *, project=None, include_merged=True):
+        with self.transaction():
+            return [r for r in self._queue_rows("impromptu") if (project is None or r["project_slug"] == project) and (include_merged or r["state"] != "merged")]
+
+    def list_roadmap_rows(self, *, project=None, milestone=None, include_merged=True):
+        with self.transaction():
+            return [
+                r
+                for r in self._queue_rows("roadmap")
+                if (project is None or r["project_slug"] == project) and (milestone is None or r["milestone"] == milestone) and (include_merged or r["state"] != "merged")
+            ]
+
+    def add_impromptu_row(self, *, project, stem, kind="feature", priority="P1", content, depends_on=(), runs_before=(), state="confirmed", merged_sha=None, request_id=None):
+        with self._mutation("impromptu.add", request_id) as (now, response):
+            if now:
+                row = dict(project_slug=project, stem=stem, kind=kind, priority=priority, content=content, depends_on=depends_on, runs_before=runs_before, state=state, merged_sha=merged_sha)
+                response.update(self._save_rows("impromptu", [row], now, add=True))
+            return response
+
+    def upsert_roadmap_row(
+        self, *, milestone, project, stem, owner="roadmap", kind="feature", priority="P1", content, depends_on=(), runs_before=(), state="confirmed", merged_sha=None, row_id=None, request_id=None
+    ):
+        with self._mutation("roadmap.upsert", request_id) as (now, response):
+            if now:
+                row = dict(
+                    project_slug=project,
+                    stem=stem,
+                    kind=kind,
+                    priority=priority,
+                    content=content,
+                    depends_on=depends_on,
+                    runs_before=runs_before,
+                    state=state,
+                    merged_sha=merged_sha,
+                    milestone=milestone,
+                    owner=owner,
+                    row_id=row_id,
+                )
+                response.update(self._save_rows("roadmap", [row], now))
+            return response
+
+    def order_row(self, *, queue, project=None, stem=None, row_id=None, priority=None, depends_on=None, runs_before=None, request_id=None):
+        with self._mutation("row.order", request_id) as (now, response):
+            if now:
+                for row in self._queue_rows(queue):
+                    matches = row["row_id"] == row_id if row_id is not None else (row["project_slug"], row["stem"]) == (project, stem)
+                    if matches:
+                        for field, value in (("priority", priority), ("depends_on", depends_on), ("runs_before", runs_before)):
+                            if value is not None:
+                                row[field] = value
+                        response.update(self._save_rows(queue, [row], now))
+                        break
+                else:
+                    raise UnknownRowError(row_id or stem)
+            return response
+
+    def has_import_request(self, request_id):
+        return bool(self._rows("SELECT 1 FROM idempotency_keys WHERE method='workspace.import' AND request_id=?", [request_id]))
+
+    def import_queue_rows(self, *, queue, parsed_rows, request_id=None):
+        with self._mutation("workspace.import", request_id) as (now, response):
+            if now:
+                response.update(self._save_rows(queue, parsed_rows, now, importing=True))
+            return response
+
+    def _save_rows(self, queue, changes, now, *, add=False, importing=False):
+        table = _table(queue)
+        projects = {p["slug"]: p["id"] for p in self.list_projects()}
+        current = self._queue_rows(queue)
+        by_key = {(r["project_slug"], r["stem"]): r for r in current}
+        by_id = {r["row_id"]: r for r in current}
+        next_id = max(by_id, default=0) + 1
+        counts = dict(inserted=0, updated=0, unchanged=0)
+        fields = ["project_id", "stem", "kind", "priority", "content", "state", "merged_sha"]
+        if queue == "roadmap":
+            fields.extend(["milestone", "owner"])
+        # In a manually edited file, an appended number can already be taken in the DB.
+        references = by_id.copy()
+        if importing:
+            references.update({r["row_id"]: r for r in changes})
+        for change in changes:
+            row = change.copy()
+            slug, stem = row["project_slug"], row["stem"]
+            if slug not in projects:
+                raise UnknownProjectError(slug)
+            row["project_id"] = projects[slug]
+            old = by_key.get((slug, stem))
+            if not importing and row.get("row_id") is not None:
+                selected = by_id.get(row["row_id"])
+                if not selected:
+                    raise UnknownRowError(row["row_id"])
+                if old and old != selected:
+                    raise DuplicateRowError(stem)
+                old = selected
+            if old and add:
+                raise DuplicateRowError(stem)
+            if old and old["state"] == "merged":
+                if importing:
+                    counts["unchanged"] += 1
+                    continue
+                row.update(state="merged", merged_sha=old["merged_sha"])
+            if row["kind"] not in KINDS or row["priority"] not in PRIORITIES or not stem.strip() or not row["content"].strip():
+                raise ValueError("Supply a kind, priority, stem and content")
+            if queue == "roadmap" and (not row["milestone"].strip() or "\n" in row["milestone"]):
+                raise ValueError("Supply a single-line milestone")
+            number = old["row_id"] if old else next_id
+            edges = []
+            for field in ("depends_on", "runs_before"):
+                targets = set()
+                if not isinstance(row[field], (tuple, list)):
+                    raise ValueError("Expected a list of references")
+                for token in row[field]:
+                    if not isinstance(token, str) or not token or any(c.isspace() for c in token) or "," in token:
+                        raise ValueError("Invalid reference")
+                    if token.startswith("#"):
+                        if not token[1:].isdecimal():
+                            raise ValueError("Invalid row number")
+                        target = references.get(int(token[1:]))
+                        if not target:
+                            raise UnknownRowError(token)
+                        project, name = target["project_slug"], target["stem"]
+                    else:
+                        project, _, name = token.rpartition(":")
+                        if not name or token.startswith(":") or ":" in project:
+                            raise ValueError("Invalid reference")
+                        project = project or slug
+                    if project not in projects:
+                        raise UnknownProjectError(project)
+                    targets.add((project, name))
+                row[field] = []
+                for project, name in sorted(targets):
+                    row[field].append(name if project == slug else project + ":" + name)
+                    edges.append([queue, number, field, queue, projects[project], name])
+            values = [row[f] for f in fields]
+            if old:
+                if all(row[f] == old[f] for f in [*fields, "depends_on", "runs_before"]):
+                    counts["unchanged"] += 1
+                    continue
+                assignments = ",".join(f + "=?" for f in fields)
+                self._conn.execute(f"UPDATE {table} SET {assignments},updated_at=? WHERE row_id=?", [*values, now, number])
+                self._conn.execute("DELETE FROM row_dependencies WHERE source_queue=? AND source_row_id=?", [queue, number])
+                counts["updated"] += 1
+            else:
+                names = ",".join(fields)
+                marks = ",".join("?" for f in fields)
+                self._conn.execute(f"INSERT INTO {table} (row_id,{names},created_at,updated_at) VALUES (?,{marks},?,?)", [number, *values, now, now])
+                counts["inserted"] += 1
+                next_id += 1
+            if edges:
+                self._conn.executemany("INSERT INTO row_dependencies VALUES (?,?,?,?,?,?)", edges)
+        rows = self._queue_rows(queue)
+        if importing:
+            return dict(queue=queue, rows=rows, **counts)
+        return next(r for r in rows if r["row_id"] == number)
 
     def upsert_ticket(
         self, *, project_id, stem, source_kind, kind, priority, state="draft", source_row_id=None, base_sha, spec, fence, boundary, review_status="pending", expected_rev=None, request_id=None

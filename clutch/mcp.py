@@ -13,7 +13,7 @@ from contextlib import redirect_stdout
 from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import unquote, urlparse
 
 import duckdb
@@ -89,6 +89,40 @@ class ProjectRegister(BaseModel):
     root_path: str
     default_branch: str = "main"
     active: bool = True
+    check_profile: dict[str, Any] | None = None
+
+
+class ImpromptuAdd(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    workspace: str | None = None
+    project: str
+    stem: str
+    kind: str = "feature"
+    priority: str = "P1"
+    content: str
+    depends_on: list[str] = []
+    runs_before: list[str] = []
+
+
+class RoadmapRowUpsert(ImpromptuAdd):
+    milestone: str
+    owner: str = "roadmap"
+    row_id: int | None = None
+
+
+class WorkspaceImport(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    queue: Literal["impromptu", "roadmap"]
+    workspace: str | None = None
+
+
+class RowOrder(WorkspaceImport):
+    row_id: int | None = None
+    project: str | None = None
+    stem: str | None = None
+    priority: str | None = None
+    depends_on: list[str] | None = None
+    runs_before: list[str] | None = None
 
 
 class ProjectList(BaseModel):
@@ -220,6 +254,10 @@ TOOLS: dict[str, ToolSpec] = {
     "clutch_service_control": ToolSpec(ServiceControl, ("model", "app")),
     "clutch_service_status": ToolSpec(ServiceStatus, ("model", "app")),
     "clutch_project_register": ToolSpec(ProjectRegister, ("model", "app")),
+    "clutch_impromptu_add": ToolSpec(ImpromptuAdd, ("model", "app")),
+    "clutch_roadmap_row_upsert": ToolSpec(RoadmapRowUpsert, ("model", "app")),
+    "clutch_row_order": ToolSpec(RowOrder, ("model", "app")),
+    "clutch_workspace_import": ToolSpec(WorkspaceImport, ("model", "app")),
     "clutch_project_list": ToolSpec(ProjectList, ("model", "app")),
     "clutch_open_dashboard": ToolSpec(Dashboard, ("model", "app")),
     "clutch_app_ui_state": ToolSpec(UiState, ("app",)),
@@ -452,8 +490,15 @@ class ClutchMCPServer:
         if name == "clutch_service_status":
             value = asyncio.run(service_status(self._service_client(), args.project, args.active_only))
             return value, json.dumps(value)
-        if name == "clutch_project_register":
-            value = asyncio.run(self._service_client().call("project.register", args.model_dump()))
+        methods = {
+            "clutch_project_register": "project.register",
+            "clutch_impromptu_add": "impromptu.add",
+            "clutch_roadmap_row_upsert": "roadmap.upsert",
+            "clutch_row_order": "row.order",
+            "clutch_workspace_import": "workspace.import",
+        }
+        if name in methods:
+            value = asyncio.run(self._service_client().call(methods[name], args.model_dump(exclude_none=True)))
             return value, json.dumps(value)
         if name == "clutch_project_list":
             projects = asyncio.run(self._service_client().call("project.list", args.model_dump()))

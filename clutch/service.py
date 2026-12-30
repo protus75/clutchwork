@@ -12,9 +12,10 @@ from uuid import uuid4
 
 from clutch.journal import render_ts
 from clutch.seams import spawn_detached
-from clutch.statedb import DuplicateProjectError, RevisionConflictError, StateDB, UnknownProjectError, default_data_dir, default_db_path
+from clutch.statedb import DuplicateProjectError, DuplicateRowError, RevisionConflictError, StateDB, UnknownProjectError, UnknownRowError, default_data_dir, default_db_path
+from clutch.workspace import WorkspaceError, check_digest, default_workspace_dir, parse_impromptu, parse_roadmap, write_view
 
-ERROR_CODES = frozenset({"INVALID_REQUEST", "UNKNOWN_METHOD", "DUPLICATE_PROJECT", "UNKNOWN_PROJECT", "REVISION_CONFLICT", "INTERNAL_ERROR"})
+ERROR_CODES = frozenset({"DUPLICATE_ROW", "UNKNOWN_ROW", "WORKSPACE_ERROR", "INVALID_REQUEST", "UNKNOWN_METHOD", "DUPLICATE_PROJECT", "UNKNOWN_PROJECT", "REVISION_CONFLICT", "INTERNAL_ERROR"})
 
 
 def default_socket_path(env=None, home=None):
@@ -91,11 +92,19 @@ class ServiceLock:
 
 
 class ServiceDispatcher:
-    def __init__(self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None):
+    def __init__(self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None, workspace_dir=None):
+        self.workspace_dir = workspace_dir
+        self.db = db
         self.info = dict(status="ok", pid=pid or os.getpid(), db_path=str(db_path or db.path), socket_path=str(socket_path) if socket_path else None, started_at=render_ts(clock()), recovery=recovery)
         self.on_shutdown = on_shutdown
         self.methods = {
             "project.register": db.register_project,
+            "impromptu.add": db.add_impromptu_row,
+            "roadmap.upsert": db.upsert_roadmap_row,
+            "impromptu.list": db.list_impromptu_rows,
+            "roadmap.list": db.list_roadmap_rows,
+            "row.order": db.order_row,
+            "workspace.import": db.import_queue_rows,
             "project.list": db.list_projects,
             "project.get": db.get_project,
             "ticket.upsert": db.upsert_ticket,
@@ -121,6 +130,8 @@ class ServiceDispatcher:
                 if method == "shutdown" and self.on_shutdown:
                     self.on_shutdown()
                 result = self.info
+            elif method in ("impromptu.add", "roadmap.upsert", "row.order", "workspace.import", "workspace.status"):
+                result = self._workspace(method, str(identity), **params)
             elif method in self.methods:
                 if method in ("project.register", "ticket.upsert", "handoff.record", "verdict.apply"):
                     params = dict(params)
@@ -133,6 +144,9 @@ class ServiceDispatcher:
             code = "INTERNAL_ERROR"
             for error, name in (
                 (DuplicateProjectError, "DUPLICATE_PROJECT"),
+                (DuplicateRowError, "DUPLICATE_ROW"),
+                (UnknownRowError, "UNKNOWN_ROW"),
+                (WorkspaceError, "WORKSPACE_ERROR"),
                 (UnknownProjectError, "UNKNOWN_PROJECT"),
                 (RevisionConflictError, "REVISION_CONFLICT"),
                 ((TypeError, ValueError), "INVALID_REQUEST"),
@@ -141,6 +155,36 @@ class ServiceDispatcher:
                     code = name
                     break
             return {"id": identity, "error": {"code": code, "message": str(exc)}}
+
+    def _workspace(self, method, identity, *, workspace=None, **params):
+        directory = Path(workspace) if workspace else self.workspace_dir
+        if not directory and method.startswith("workspace."):
+            raise WorkspaceError("Supply a workspace directory")
+        if directory:
+            directory = Path(directory).resolve()
+            if any(directory.is_relative_to(p["root_path"]) for p in self.db.list_projects()):
+                raise WorkspaceError("Choose a workspace outside registered projects")
+        parsers = {"impromptu": parse_impromptu, "roadmap": parse_roadmap}
+        try:
+            if method == "workspace.status":
+                return {q: check_digest(directory / f"{q}.md", q) for q in parsers}
+            queue = method.split(".")[0] if method in ("impromptu.add", "roadmap.upsert") else params.get("queue")
+            if queue not in parsers:
+                raise ValueError("Expected impromptu or roadmap")
+            params.setdefault("request_id", identity)
+            importing = method == "workspace.import"
+            if importing:
+                path = directory / f"{queue}.md"
+                # Only force a render over the exact bytes reconciled by this request.
+                source = None if self.db.has_import_request(params["request_id"]) else path.read_bytes()
+                params["parsed_rows"] = [] if source is None else parsers[queue](source.decode())
+            result = self.methods[method](**params)
+            if directory:
+                rows = self.methods[queue + ".list"]()
+                result["render"] = write_view(directory, queue, rows, force=importing and source is not None and source == path.read_bytes())
+            return result
+        except (OSError, UnicodeError) as exc:
+            raise WorkspaceError(str(exc)) from exc
 
     def dispatch_line(self, line):
         try:
@@ -151,7 +195,8 @@ class ServiceDispatcher:
 
 
 class StateService:
-    def __init__(self, db_path, socket_path, *, lock_path=None, clock=lambda: datetime.now(UTC), server_factory=asyncio.start_unix_server, chmod=os.chmod):
+    def __init__(self, db_path, socket_path, *, lock_path=None, clock=lambda: datetime.now(UTC), server_factory=asyncio.start_unix_server, chmod=os.chmod, workspace_dir=None):
+        self.workspace_dir = workspace_dir
         self.socket_path = Path(socket_path)
         self.lock = ServiceLock(lock_path or default_lock_path(Path(db_path)), clock=clock, socket_path=socket_path, db_path=db_path)
         self.db = StateDB(db_path, clock=clock)
@@ -167,7 +212,7 @@ class StateService:
         try:
             self.db.open()
             recovery = self.db.reconcile_on_startup()
-            self.dispatcher = ServiceDispatcher(self.db, socket_path=self.socket_path, clock=self.db.clock, recovery=recovery, on_shutdown=self.stopping.set)
+            self.dispatcher = ServiceDispatcher(self.db, workspace_dir=self.workspace_dir, socket_path=self.socket_path, clock=self.db.clock, recovery=recovery, on_shutdown=self.stopping.set)
             self.socket_path.parent.mkdir(parents=True, exist_ok=True)
             self.socket_path.unlink(missing_ok=True)
             self.server = await self.server_factory(self._handle_client, str(self.socket_path))
@@ -284,10 +329,11 @@ def main(argv=None, *, run_service=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--db", type=Path, default=default_db_path())
     parser.add_argument("--socket", type=Path, default=default_socket_path())
+    parser.add_argument("--workspace", type=Path, default=default_workspace_dir())
     args = parser.parse_args(argv)
     if run_service:
         return run_service(args.db, args.socket)
-    asyncio.run(StateService(args.db, args.socket).run())
+    asyncio.run(StateService(args.db, args.socket, workspace_dir=args.workspace).run())
 
 
 if __name__ == "__main__":

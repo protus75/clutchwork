@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: f225d3fd
-# hash: f2fde56ad1922bb7c0a9f300a2a1700f878c828c2f95d6f63518498362b61897
+# verified: 690d3923
+# hash: 557395b5e3ffd9ca75fd33204d5dcf196ccbc9fd92440c0d320105bcf90467dd
 from types import SimpleNamespace
 
 import pytest
@@ -49,6 +49,10 @@ def test_schemas_and_prompts(tmp_path, monkeypatch):
         "clutch_service_status",
         "clutch_project_register",
         "clutch_project_list",
+        "clutch_impromptu_add",
+        "clutch_roadmap_row_upsert",
+        "clutch_row_order",
+        "clutch_workspace_import",
     }
     prompts = server.dispatch("prompts/list", {})["prompts"]
     assert {p["name"] for p in prompts} == set(ask.KINDS) | {"host"}

@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: f225d3fd
-hash: 8e53aaa56235aa40115ea0fb6de6f9feecf781739e5da7deac7a5d215b03da69
+verified: 690d3923
+hash: 7fd1911facc4287573a6d5bc3549531376a736830b095a8e06d0406a53374bbb
 -->
 # Running ClutchWork on a host
 
@@ -24,7 +24,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `service ping` | Yes | Check the per-user service and start it with --start. |
 | `service status` | Yes | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | Yes | Stop the per-user service if running. |
-| `project add` | Yes | Register a root path with optional --slug and --branch. Defaults are the directory name and main. |
+| `project add` | Yes | Register a project and auto-detect its check profile. Use --workspace DIR or CLUTCH_WORKSPACE to save workspace.yaml. Override the slug and branch with --slug and --branch. Defaults are the directory name and main. |
 | `project list` | Yes | List registered projects. Use --active-only to select active projects. |
 | `mcp hook-repo` | Yes | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |
 | `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
