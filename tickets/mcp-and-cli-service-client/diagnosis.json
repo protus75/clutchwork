@@ -1,23 +1,19 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "df9e8d792ec0dbf38bc3de41772878fc1b0f9277",
+  "produced_at_sha": "ff2967052e600a232cda7fb8277841b8463fbc3c",
   "stem": "mcp-and-cli-service-client",
-  "attempt": 0,
-  "terminal": "gate_failed",
-  "stage": "check",
-  "verdict": "retry",
+  "attempt": 1,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "reject",
   "lessons": [
-    "Check's full unit run failed 44 tests outside the Verification set, though both Verification commands passed. Before committing, run `./dev.py test tests/unit` on the branch and fix every failure the diff causes. Check measured no base failure for these tests.",
-    "Many failures are in __main__ tests (test_main_view_events_once.py, test_main_view_group.py, test_main_ticket_group.py, test_main_box_group.py, test_reject_reason_paths.py), which call main(..., env={}) with load_config patched. Keep the new service/project branch and ServiceClient setup off every",
-    "test_check_rerun_failed_only.py, test_check_time_budget.py, test_check_timing.py, test_stages_flake_coverage.py and test_check_flake_declined_release.py run check commands through child_env. Make sure dropping VIRTUAL_ENV/PYTHONPATH in clutch/providers.py does not break how those commands are built.",
-    "tests/unit/test_mcp_app_dashboard.py::test_dashboard_tools likely pins the set of app-visible tools, and the four new tools use visibility (\"model\", \"app\"). That file is outside the fence, so report premise_failed with fence_gap instead of editing it.",
-    "If any other failing test outside the fence pins a value the ticket requires you to change, do not edit it. Stop with premise_failed and fence_gap, and name the test file and the value it pins."
+    "The fence omits tests/unit/test_mcp_app_dashboard.py, which line 65 pins with `assert len(catalog) == 28`. The four required tools in clutch/mcp.py::TOOLS bring the catalog to 32, so the ticket cannot pass as written. Add that file to the Scope fence and re-confirm.",
+    "Once the fence is fixed, the next attempt starts from the failed branch rebased onto main. Change only line 65 of tests/unit/test_mcp_app_dashboard.py to 32 and keep its dashboard visibility assertions. Leave the rest of the diff alone: both Verification commands already passed.",
+    "Add a Scope in bullet for tests/unit/test_mcp_app_dashboard.py and list it in the tests of the Service-backed MCP tools boundary. Also add it to Acceptance criterion 2 and the first Verification command so the tool count is checked."
   ],
   "mechanical": null,
-  "trimmed_lessons": [
-    1
-  ],
+  "trimmed_lessons": [],
   "spec_version": "1.11",
   "provider": "claude",
   "model": "claude-opus-5-5"
