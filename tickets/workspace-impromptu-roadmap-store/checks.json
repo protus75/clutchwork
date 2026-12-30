@@ -1,7 +1,7 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "92793b39c64a1a997e3dcd315ba5761cef71d4db",
+  "produced_at_sha": "1d3dd45c14837592066f14cea07dfdc16df2156b",
   "stem": "workspace-impromptu-roadmap-store",
   "passed": false,
   "changed_files": [
@@ -19,43 +19,39 @@
     "tests/unit/test_mcp_tools.py",
     "tests/unit/test_workspace_store.py"
   ],
-  "inserted_lines": 835,
+  "inserted_lines": 834,
   "bypassed": [],
   "reports": [
-    {
-      "code": "ruff-fix",
-      "verdict": "pass",
-      "findings": [],
-      "autofix_applied": false,
-      "duration_s": 0.012943
-    },
-    {
-      "code": "ruff-format",
-      "verdict": "pass",
-      "findings": [],
-      "autofix_applied": false,
-      "duration_s": 0.01325
-    },
     {
       "code": "scope_fence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.000015754951164126396
+      "duration_s": 0.000015733996406197548
     },
     {
       "code": "verification",
-      "verdict": "pass",
-      "findings": [],
+      "verdict": "fail",
+      "findings": [
+        {
+          "code": "verification",
+          "path": null,
+          "line": null,
+          "message": "already_satisfied was claimed but the branch carries a diff: README.md, clutch/__main__.py, clutch/docs/host-running.md, clutch/mcp.py, clutch/service.py, clutch/statedb.py, clutch/workspace.py, docs/how-clutch-works.md, tests/integration/conftest.py, tests/integration/test_workspace_store_service.py, tests/unit/test_mcp_app_dashboard.py, tests/unit/test_mcp_tools.py, tests/unit/test_workspace_store.py",
+          "paved_road": "reply ok for a branch with changes; already_satisfied commits nothing",
+          "kind": null,
+          "unit": null
+        }
+      ],
       "autofix_applied": false,
-      "duration_s": 4.424015060067177e-6
+      "duration_s": 0.000011416850611567497
     },
     {
       "code": "run_record",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.000010365154594182968
+      "duration_s": 0.000010162824764847755
     },
     {
       "code": "diff_budget",
@@ -69,28 +65,28 @@
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.00034379889257252216
+      "duration_s": 0.0003217398189008236
     },
     {
       "code": "bug_evidence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.7790589481592178e-6
+      "duration_s": 1.950189471244812e-6
     },
     {
       "code": "image_quality",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.369975507259369e-6
+      "duration_s": 1.5620607882738113e-6
     },
     {
       "code": "meta_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.5450641512870789e-6
+      "duration_s": 1.2409873306751251e-6
     },
     {
       "code": "unit",
@@ -98,18 +94,16 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 24.458373,
+        "seconds": 24.293366,
         "passed": 2650,
         "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.185155682032928,
-          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.456638211151585,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3423655058722943,
-          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.2987211039289832,
-          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.055176513036713,
-          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.0501434658654034,
-          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 1.0069851849693805
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.087198188761249,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3856104409787804,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3675278020091355,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.2150180218741298,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.0495360039640218
         }
       },
       "coverage": {
@@ -122,50 +116,40 @@
           "clutch/workspace.py": 98.62385321100918
         }
       },
-      "duration_s": 24.490658
+      "duration_s": 24.326949
     },
     {
       "code": "integration",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "integration",
-          "path": null,
-          "line": null,
-          "message": "tests/integration/test_engine_text_verbs.py::test_no_engine_text_names_dev_py failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        }
-      ],
+      "verdict": "pass",
+      "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 14.384907,
-        "passed": 335,
-        "failed": 1,
+        "seconds": 14.562853,
+        "passed": 336,
+        "failed": 0,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8354951867368072,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.22078568325378,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.1871478010434657,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0046165981329978
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8042184188961983,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.2848032510373741,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0328240618109703,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0048331450670958
         }
       },
-      "duration_s": 25.255369
+      "duration_s": 14.586655
     },
     {
       "code": "lint",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.038736
+      "duration_s": 0.061316
     },
     {
       "code": "format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 5.773092
+      "duration_s": 9.334791
     }
   ],
   "seeds": [],
@@ -186,9 +170,9 @@
         "tests/unit/test_readme.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_workspace_store.py tests/unit/test_statedb.py tests/unit/test_service.py tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py\nbringing up nodes...\nbringing up nodes...\n\n........................................................................ [ 85%]\n............                                                             [100%]\n84 passed in 2.38s\n",
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_workspace_store.py tests/unit/test_statedb.py tests/unit/test_service.py tests/unit/test_mcp_cli_service_client.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_app_dashboard.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py\nbringing up nodes...\nbringing up nodes...\n\n........................................................................ [ 85%]\n............                                                             [100%]\n84 passed in 2.44s\n",
       "base_red": false,
-      "seconds": 6.452962
+      "seconds": 6.341672
     },
     {
       "argv": [
@@ -196,12 +180,13 @@
         "test",
         "tests/integration/test_workspace_store_service.py",
         "tests/integration/test_help.py",
-        "tests/integration/test_disk_io_skip_list.py"
+        "tests/integration/test_disk_io_skip_list.py",
+        "tests/integration/test_engine_text_verbs.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_workspace_store_service.py tests/integration/test_help.py tests/integration/test_disk_io_skip_list.py\nbringing up nodes...\nbringing up nodes...\n\n......                                                                   [100%]\n6 passed in 1.66s\n",
+      "tail": "$ uv run pytest -q tests/integration/test_workspace_store_service.py tests/integration/test_help.py tests/integration/test_disk_io_skip_list.py tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n.......                                                                  [100%]\n7 passed in 1.73s\n",
       "base_red": false,
-      "seconds": 5.920528
+      "seconds": 6.182465
     }
   ]
 }
