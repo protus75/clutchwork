@@ -1,0 +1,22 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "240ee7cfc4cc287d5c34df0ec55baab02fd90be2",
+  "stem": "multi-project-parallel-dispatch-merge",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "retry",
+  "lessons": [
+    "In clutch/unified_serve.py remove the `from clutch.lockfile import CommitLock` import, the per-dispatch `Git`/`CommitLock` rebuild from private fields, and the `isinstance(git, Git)` branch. The ticket's merge-order section promises no overlap with retire-host-core-and-file-intake-commit-lock.",
+    "In UnifiedServe.step() pass `**self.execution` unchanged plus `host_command_lock=self.host_command_lock(candidate.project_id)` and `merge_fn=self.merge_queue(candidate.project_id).submit` to pipeline.execute_fileless_ticket, as Scope-in states. Add nothing else to dispatch.",
+    "Keep the cross-project merge-concurrency proof in tests/unit/test_multi_project_parallel_serve.py, using a fake merge_fn with an asyncio.Event barrier as Scope-in specifies. Criterion 5 asks the E2E test to prove concurrency only through the implement_fn barrier, not through real Git merges.",
+    "If the shared Git instance's write/commit locks still serialize real cross-project merges, do not work around it in the fence. Report it as a ticket conflict with the CommitLock retirement in the run record's second problems and keep the E2E test within criterion 5.",
+    "Make sure that once the Git rebuild is removed, coverage of clutch/unified_serve.py, pipeline.py and service.py stays >= 90%, and rerun all three ## Verification commands as written before reporting ok."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
