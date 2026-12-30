@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 30698958
-hash: ba95673ad3fc695a1bf8d97305416d88669342b99885a676b3a73016a5cd25da
+verified: dfcc05e6
+hash: 4cc786c72de293625f6f1827fd32ce395dee345b23ca83b8464424a56458ab6d
 -->
 # Running ClutchWork on a host
 
@@ -28,7 +28,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `project add` | Yes | Register a project and auto-detect its check profile. Use --workspace DIR or CLUTCH_WORKSPACE to save workspace.yaml. Override the slug and branch with --slug and --branch. Defaults are the directory name and main. |
 | `project list` | Yes | List registered projects. Use --active-only to select active projects. |
 | `mcp hook-repo` | Yes | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |
-| `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
+| `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It sends the ClutchWork workflow in `InitializeResult.instructions` and serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
 | `view snapshot` | Yes | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a count or `all` (configured defaults are 20). |
 | `view status` | Yes | Show the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows. |
 | `view stats` | Yes | Show the read-only health and efficiency projection, including serve utilization, concurrency, check overlap figures and merge durations split into clean merges and merges that re-ran post-rebase gates; `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. It also breaks ticket outcomes, timing and AI share down by inserted-line size, and incomplete implements by diagnosis verdict and fast-quit versus timeout/cap cause. |
@@ -38,7 +38,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `engine calibrate` | Yes | Run only when invoked; status and doctor report overdue calibration. Journal and print, per provider and model, the median estimate and the median and 90th-percentile actual Implement minutes of the last `calibration.every` completed Implement calls. |
 | `host antigravity` | Yes | Install or refresh the global Antigravity plugin (or `--plugin-dir PATH`), or write workspace skills with `--workspace`. `--verify` checks the installed plugin. |
 | `host doctor` | No | Inspect setup, including parallel provider concurrency, graphics judge independence and panel provider concurrency; its lock probe reports a held lock as a failure and excess evidence size as a warning. Warns when the installed Antigravity plugin MCP configuration drifts or its executable cannot resolve. Also reports overdue retro and calibration reminders without running them. |
-| `prompt` | Yes | List prompts with `prompt list` and render host prompts with `prompt host <name> [stem]`; render an operator prompt for a ticket, a new ticket stem (`author`), named box IDs, all committed drafts, the drain loop, the plan-ticket-drain or plan-ticket-serve kickoff, or roadmap creation and maintenance without writing state; both plan kickoffs require explicit Sonnet selection for Claude subagents; follow the roadmap prompt with `clutch roadmap status` and `clutch prompt plan-ticket-drain`. |
+| `prompt` | Yes | Use `prompt vibe` for the chat workflow and `prompt fold` for turning settled plans into roadmap rows. List prompts with `prompt list` and render host prompts with `prompt host <name> [stem]`; render an operator prompt for a ticket, a new ticket stem (`author`), named box IDs, all committed drafts, the drain loop, the plan-ticket-drain or plan-ticket-serve kickoff, or roadmap creation and maintenance without writing state; both plan kickoffs require explicit Sonnet selection for Claude subagents; follow the roadmap prompt with `clutch roadmap status` and `clutch prompt plan-ticket-drain`. |
 | `provider probe` | Yes | Probe declared providers and models. |
 | `provider install` | Yes | Install named provider CLIs into the host project as pnpm dev dependencies; with no names, report each adapter's package, location, and version; non-pnpm providers are installed separately. |
 | `config init` | Yes | Print a suggested `config.yaml` from the provider CLIs found and the models they serve; `--write` creates `config.yaml` when none exists. |

@@ -10,7 +10,13 @@ from clutch.config import Config
 from clutch.runner import SPECS_DIR
 from clutch.tickets import split_frontmatter, stem_findings, ticket_path
 
-KINDS = ("diagnose", "running", "review", "box", "drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "author", "roadmap")
+VIBE_INSTRUCTIONS: str = """Never edit application code directly on main unless the user explicitly asks to edit main or do it inline this turn.
+For planned changes, refine Markdown plans in <project>/docs/ or <workspace>/docs/ with the user until settled, then call clutch_roadmap_fold.
+For urgent bugs, small tweaks and ad-hoc tasks, call clutch_impromptu_add. Split recurring bugs into separate instance and cause rows.
+Use clutch_prompt for detailed procedures (vibe, fold, diagnose, roadmap) and clutch_open_dashboard to inspect queue state."""
+
+REPO_FREE = ("vibe", "fold")
+KINDS = ("diagnose", "running", "review", "box", "drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "author", "roadmap", *REPO_FREE)
 
 
 DESCRIPTIONS = {
@@ -23,41 +29,46 @@ DESCRIPTIONS = {
     "plan-ticket-drain": "Print the unattended roadmap kickoff prompt.",
     "plan-ticket-serve": "Print the unattended roadmap serve kickoff prompt.",
     "author": "Author a ticket from its roadmap row or request.",
+    "vibe": "Print the ClutchWork workflow for planned and ad-hoc changes.",
+    "fold": "Print the procedure for folding settled plans into the workspace roadmap.",
     "roadmap": "Print the roadmap creation and maintenance prompt.",
 }
-TAKES = {kind: ("box" if kind == "box" else "none" if kind in ("drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "roadmap") else "stem") for kind in KINDS}
+TAKES = {kind: ("box" if kind == "box" else "none" if kind in ("drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "roadmap", *REPO_FREE) else "stem") for kind in KINDS}
 
 
-def render(kind: str, stem: str, config: Config, repo: Path) -> str:
+def render(kind: str, stem: str, config: Config | None, repo: Path | None) -> str:
     if kind not in KINDS:
         raise ValueError(f"unknown prompt kind: {kind}")
-    state = config.state_dir.resolve()
-    root = repo.resolve()
-    state_dir = state.relative_to(root) if state.is_relative_to(root) else state
-    if kind == "box":
-        from clutch.box import BOX_DIR, Box
-        from clutch.seams import LocalFileSystem
-
-        box = Box(state / BOX_DIR, LocalFileSystem())
-        messages = [box.get(id) for id in stem]
-        paths = "\n".join(f"- {m.id}: {state_dir / BOX_DIR / box.path(m).name}" for m in messages)
-        template = Template((SPECS_DIR / "ask" / "box.md").read_text())
-        result = template.substitute(messages=paths)
-    elif kind == "roadmap":
-        facet = (SPECS_DIR / "doc" / "facets" / "type" / "roadmap.md").read_text()
-        template = Template((SPECS_DIR / "ask" / "roadmap.md").read_text())
-        result = template.substitute(facet=facet)
-    elif kind in ("drain-loop", "plan-ticket-drain", "plan-ticket-serve"):
-        template = Template((SPECS_DIR / "ask" / f"{kind}.md").read_text())
-        result = template.substitute(state_dir=str(state_dir))
-    elif kind == "drafts":
-        paths = "\n".join(f"- {item}: {ticket_path(item)}" for item in stem)
-        template = Template((SPECS_DIR / "ask" / "drafts.md").read_text())
-        result = template.substitute(tickets=paths, state_dir=str(state_dir))
+    if kind in REPO_FREE:
+        result = (SPECS_DIR / "ask" / f"{kind}.md").read_text()
     else:
-        template = Template((SPECS_DIR / "ask" / f"{kind}.md").read_text())
-        result = template.substitute(stem=stem, ticket=str(ticket_path(stem)), state_dir=str(state_dir))
-    if config.ask_notes is not None:
+        state = config.state_dir.resolve()
+        root = repo.resolve()
+        state_dir = state.relative_to(root) if state.is_relative_to(root) else state
+        if kind == "box":
+            from clutch.box import BOX_DIR, Box
+            from clutch.seams import LocalFileSystem
+
+            box = Box(state / BOX_DIR, LocalFileSystem())
+            messages = [box.get(id) for id in stem]
+            paths = "\n".join(f"- {m.id}: {state_dir / BOX_DIR / box.path(m).name}" for m in messages)
+            template = Template((SPECS_DIR / "ask" / "box.md").read_text())
+            result = template.substitute(messages=paths)
+        elif kind == "roadmap":
+            facet = (SPECS_DIR / "doc" / "facets" / "type" / "roadmap.md").read_text()
+            template = Template((SPECS_DIR / "ask" / "roadmap.md").read_text())
+            result = template.substitute(facet=facet)
+        elif kind in ("drain-loop", "plan-ticket-drain", "plan-ticket-serve"):
+            template = Template((SPECS_DIR / "ask" / f"{kind}.md").read_text())
+            result = template.substitute(state_dir=str(state_dir))
+        elif kind == "drafts":
+            paths = "\n".join(f"- {item}: {ticket_path(item)}" for item in stem)
+            template = Template((SPECS_DIR / "ask" / "drafts.md").read_text())
+            result = template.substitute(tickets=paths, state_dir=str(state_dir))
+        else:
+            template = Template((SPECS_DIR / "ask" / f"{kind}.md").read_text())
+            result = template.substitute(stem=stem, ticket=str(ticket_path(stem)), state_dir=str(state_dir))
+    if config is not None and config.ask_notes is not None:
         result += f"\n{specs.data_open('host_notes')}\n{specs.quote_payload(config.ask_notes)}\n{specs.data_close('host_notes')}\n"
     return result
 

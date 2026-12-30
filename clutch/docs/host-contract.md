@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: 2a074d51
-hash: 212257c312aeeec7ef2b8f6540ddd1723f16d1c5da0180353e13286001b64912
+verified: dfcc05e6
+hash: 06c8d41e1e3f41449da7c2ca4b2548911f54fd2c5fe4da697dfd760f4bf931fa
 -->
 # Host contract
 
@@ -74,7 +74,7 @@ The Help command lists help topics, and hover help explains extension surfaces.
 
 ## Antigravity plugin
 
-Run `clutch host antigravity [--plugin-dir PATH] [--workspace]` to install the global plugin at `~/.gemini/config/plugins/clutchwork/`, choose another plugin directory, or write workspace skills under `.agents/skills/`. The plugin tracks the active project automatically through `hooks.json` and ships `rules/AGENTS.md` to open the dashboard on the tickets tab after an interactive chat drafts and lints a ticket. After upgrades toggle [ClutchWork](customization://clutchwork) to reload the stdio MCP server. `clutch host doctor` warns about plugin MCP configuration drift or an unresolvable executable.
+Run `clutch host antigravity [--plugin-dir PATH] [--workspace]` to install the global plugin at `~/.gemini/config/plugins/clutchwork/`, choose another plugin directory, or write workspace skills under `.agents/skills/`. The plugin tracks the active project automatically through `hooks.json` and installs a short IDE-global bootstrap in `rules/AGENTS.md`. It directs chat to load MCP tools, fold settled plans with `clutch_roadmap_fold`, queue ad-hoc tasks with `clutch_impromptu_add` and review the queue with `clutch_open_dashboard`. After upgrades toggle [ClutchWork](customization://clutchwork) to reload the stdio MCP server. `clutch host doctor` warns about plugin MCP configuration drift or an unresolvable executable.
 
 ## Python host test setup
 

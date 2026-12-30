@@ -603,6 +603,11 @@ class ClutchMCPServer:
             if ws is not None and (ws["projects"] or args.project is not None):
                 value = observe.workspace_only_snapshot(ws, now=self.clock())
                 return value, "ok" if name == "clutch_app_snapshot" else json.dumps(value)
+        if name == "clutch_prompt" and args.kind in ask.REPO_FREE and args.repo is None and self.default_repo() is None:
+            if args.stems:
+                raise runner.Refusal(f"{args.kind} takes no stem", f"run clutch prompt {args.kind} with no stems", code="invalid_arguments")
+            text = ask.render(args.kind, "", None, None)
+            return {"text": text}, text
         checkout, ctx = self.checkout(args.repo)
         cfg, fs = checkout.config, checkout.fs
         store = EvidenceStore(cfg.state_dir, fs, fs.read_bytes, fs.size, lambda text: text)
@@ -788,6 +793,7 @@ class ClutchMCPServer:
             return {
                 "protocolVersion": requested if requested in {"2025-03-26", "2024-11-05"} else "2025-03-26",
                 "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": False}, "resources": {"listChanged": False}},
+                "instructions": ask.VIBE_INSTRUCTIONS,
                 "serverInfo": {"name": "clutchwork", "version": version("clutchwork")},
             }
         if method == "resources/list":
@@ -902,8 +908,11 @@ class ClutchMCPServer:
             if args.get("repo") is not None and not isinstance(args["repo"], str):
                 raise InvalidParams("invalid repo")
             try:
-                checkout, ctx = self.checkout(args.get("repo"))
-                text, _ = self.prompt(checkout, ctx, kind, stems)
+                if kind in ask.REPO_FREE and args.get("repo") is None and self.default_repo() is None:
+                    text = ask.render(kind, "", None, None)
+                else:
+                    checkout, ctx = self.checkout(args.get("repo"))
+                    text, _ = self.prompt(checkout, ctx, kind, stems)
                 return {"description": ask.DESCRIPTIONS[kind], "messages": [{"role": "user", "content": {"type": "text", "text": text}}]}
             except (runner.Refusal, ConfigError, JournalCorruption, GitError, UnknownBoxId) as exc:
                 raise DomainError(_error(exc)) from None

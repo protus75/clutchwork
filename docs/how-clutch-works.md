@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 30698958
-hash: cb924f4827ec2447887242f59362c4ec74d2d5a472d90d5b8bfb77bf1f3799dd
+verified: dfcc05e6
+hash: 2116a6dbd1dc4999ad95f10c3159f2e0b15a66fd7120cebc74b972120d1ad93d
 -->
 # How ClutchWork works
 
@@ -113,6 +113,8 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `prompt drain-loop` | no | Print the supervising drain-loop prompt without writing state. |
 | `prompt drafts` | no | Print an assessment prompt for all committed drafts awaiting a verdict. |
 | `prompt author <stem>` | no | Print the hand-authoring prompt for one ticket from its roadmap row or a request; the ticket need not exist yet. |
+| `prompt vibe` | no | Print the chat workflow for planned changes and ad-hoc tasks. |
+| `prompt fold` | no | Print the procedure for previewing and applying plan changes to the workspace roadmap. |
 | `prompt roadmap` | no | Print the roadmap creation and maintenance procedure; follow with `clutch roadmap status` and `clutch prompt plan-ticket-drain`. |
 | `prompt plan-ticket-serve` | no | Print the unattended roadmap kickoff prompt for the continuous daemon with explicit Sonnet selection for Claude subagents, stopping for a handoff after 20 merged tickets, without writing state. |
 | `prompt plan-ticket-drain` | no | Print the kickoff prompt that runs the roadmap to completion unattended, authoring its rows as tickets and draining them, with explicit Sonnet selection for Claude subagents, stopping for a handoff after 20 merged tickets, without writing state. |

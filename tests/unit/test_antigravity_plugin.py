@@ -5,8 +5,8 @@
 # purpose: Unit tests for the Antigravity plugin and workspace skill install, default paths, doctor drift findings, and the `clutch host antigravity` CLI dispatch.
 # relates: [clutch/__main__.py, clutch/antigravity.py, clutch/doctor.py, tests/fakes.py]
 # owner: engine
-# verified: 033e0d64
-# hash: dd36aa1e6d160d2f7e43477c518c1c3529134247a66d94e455712e1e3c4312de
+# verified: dfcc05e6
+# hash: d849f05eeebcdcea27fe53c18ed1f148f6664851147e5e48ca4c9a53eac19bbb
 
 import json
 from pathlib import Path
@@ -44,7 +44,9 @@ def test_bundle_and_skills(tmp_path):
     assert len(paths) == 8
     rules = fs.files[target / "rules/AGENTS.md"].decode()
     assert not rules.startswith("---")
-    assert "clutch_open_dashboard" in rules and "tickets" in rules
+    assert all(tool in rules for tool in ("clutch_roadmap_fold", "clutch_impromptu_add", "clutch_open_dashboard"))
+    assert len(rules.splitlines()) <= 6
+    assert "tickets/<stem>/ticket.md" not in rules
     assert fs.files[target / "rules/AGENTS.md"] == ag.portable_bundle_files(version_str="1.2", logo_bytes=b"logo")["rules/AGENTS.md"]
     for name, kind in [("clutch-drain-loop", "drain-loop"), ("clutch-plan-drain", "plan-ticket-drain"), ("clutch-plan-serve", "plan-ticket-serve")]:
         text = fs.files[target / "skills" / name / "SKILL.md"].decode()

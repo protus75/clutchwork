@@ -28,12 +28,12 @@ DEFAULT_LOGO_PATH = Path(__file__).parent / "assets" / "logo.png"
 SUGGESTED_PROMPTS = ["Open the ClutchWork dashboard", "Supervise the Clutch queue (drain-loop)", "Run docs/roadmap.md unattended with serve"]
 
 
-PLUGIN_RULES = """# ClutchWork dashboard
+PLUGIN_RULES = """# ClutchWork workflow
 
-In an interactive Antigravity chat, after drafting and linting a new ticket at
-`tickets/<stem>/ticket.md`, call `clutch_open_dashboard` with the repository's
-absolute path as `repo` and `tab: "tickets"`. Skip this in non-interactive runs
-and ticket worktrees.
+For registered ClutchWork repositories, do not edit code directly on `main` unless explicitly told to edit `main` inline.
+Load `clutchwork` MCP tools before making repository changes.
+Update design docs in `docs/` and call `clutch_roadmap_fold`, or queue ad-hoc work with `clutch_impromptu_add`.
+Use `clutch_open_dashboard` to review queue state.
 """
 
 
