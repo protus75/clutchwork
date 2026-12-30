@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - 2026-12-30
+- box-policy-defaults-draft: Change the shipped default starting state in `clutch/config.py::BOX_POLICY_DEFAULTS` for every non-roadmap Suggestion Box row (`failure_report`, `retro_finding`, `bug_report_self_diagnosed`, and `bug_report_player_repro`, joining `override_report`, `suggestion`, and `bug_report_player_no_repro`) from `"confirmed"` to `"draft"`, keeping only `"roadmap_row": "confirmed"`.
+- remove-roadmap-phase-gates: Remove the roadmap phase start-gate, ship-gate, and LLM acceptance-gate machinery (`gates`, `run_start`, `start_holds`, `run_gate`, `clutch roadmap gate`, `clutch roadmap accept`, `clutch/acceptance.py`, `clutch/specs/acceptance.md`, and the `roadmap.run_gate` pre-check in `clutch release ship`) so phase/release gate checks never hold back roadmap row selection, `roadmap status`, `roadmap author`, `release ship`, `drain`, or `serve`.
+- automate-queue-rules-and-prompts: Automate `drain` and `serve` queue operation across shared host conduct rules and shipped operator/stage prompts so runs proceed end-to-end without manual confirmations on roadmap-authored tickets, blocked-ticket pauses, phase gate checks, or push/deploy blocks (leaving Suggestion Box ticket starting-state policy in `clutch/policy.py` untouched):
+- uv-build-pax-sdist: Bump `uv_build` in `pyproject.toml` to `>=0.14.0,<0.15` so source distributions (`.tar.gz`) emit POSIX PAX/ustar tar headers instead of GNU tar headers, and guard `clutch release publish` so it refuses non-POSIX `.tar.gz` sdists before uploading to PyPI.
+
 ## 0.6.4 - 2026-12-25
 - invoice-tolerant-reader: Make persisted `checks.json` readers tolerate unknown fields emitted by newer `clutch` versions while keeping `Invoice` and `GateReport` writes strict (`extra="forbid"`).
 - mergequeue-reset-branch-on-incomplete-admit: When `MergeQueue._admit` rebases a reviewed branch onto `main`, it mutates the branch ref `<stem>` in place from `<pre_rebase_sha>` to `<post_rebase_sha>` before running host safety/integration checks or writing a `merge-regate` receipt.
