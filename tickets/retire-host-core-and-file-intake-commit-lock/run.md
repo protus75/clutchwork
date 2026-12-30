@@ -1,18 +1,18 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-Both verification commands passed sequentially with 19 unit tests passed and 64 integration tests passed, 31 skipped. Another 50 focused tests passed. Mutation checks caught restored APIs, snapshot fields and weakened main_write protection. Dashboard regeneration produced no diff. Commits 60de112fe and 1be642d64 are retained, and the worktree is clean.
+Final sequential verification passed with 19 unit tests and 65 integration tests passed, 31 skipped. Dashboard regeneration produced no diff. Lint and formatting passed. Mutation checks detected restored APIs, snapshot fields and weakened locking. The worktree is clean.
 
 ## Dead ends
 
-A compatibility shim would violate the explicit removal contract and conceal the remaining caller.
+One temporary lock mutation stalled a rework test. I stopped it, restored the code and verified the assertions with isolated mutations. A compatibility shim would violate the removal contract.
 
 ## Second problems filed
 
-- box-001216-5fa02a32: docs/roadmap-driver-plan.md:142 still describes commit.lock as protecting concurrent roadmap edits, previously reported as box-001215-811dd5db.
+- box-001217-18f089ef: docs/roadmap-driver-plan.md:142 still describes commit.lock as protecting concurrent roadmap edits, previously reported as box-001215-811dd5db.
 
 ## Resolved engine/model
 
