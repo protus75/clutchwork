@@ -1,20 +1,22 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "ebccaf9a1a6bea9ad20c11683642a43330e2e6c7",
+  "produced_at_sha": "82264627cc89e47f6eaa5b0b12351629e3e0f9c0",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "attempt": 0,
+  "attempt": 1,
   "terminal": "gate_failed",
   "stage": "review",
-  "verdict": "retry",
+  "verdict": "reject",
   "lessons": [
-    "Fix tests/integration/test_diagnose.py:244 test_overlong_lesson_is_trimmed_in_one_diagnosis_call: captured_outbox (tests/daemon_helpers.py::captured_outbox) is a dict, not a Path. Use json.loads(captured_outbox[f\"tickets/{STEM}/diagnosis.json\"]) or the file's diagnosis(captured_outbox) helper.",
-    "Before resubmitting, grep the fenced tests for any other `captured_outbox /` Path-style use and switch each one to dict indexing by the `tickets/<stem>/<file>` key, matching the other rewritten tests in test_diagnose.py.",
-    "Run ./dev.py test tests/integration/test_diagnose.py. The Verification lines skip most integration tests (disk_io_skip), so this TypeError was never run. Confirm the trimming test reaches its assertions. Keep every other part of the diff unchanged, since review found the engine and docs match the"
+    "The scope fence is incomplete. Removing the harvest, run-record, checks and review lifts breaks unfenced tests that read those artifacts from main after worktree cleanup. Definition of rejected forbids edits outside the fence, so the ticket must widen its fence before any retry.",
+    "Add tests/integration/test_daemon_composition.py to the fence. Its harvest.json reads at lines 1179 and 1192 run after runner.drive and must use the tests/daemon_helpers.py::captured_outbox fixture. CLAUDE.md allows fencing a hot test file when the change forces an edit there.",
+    "Add tests/integration/test_provider_cooldown_failover.py to the fence. Lines 125, 127, 267 and 663 read harvest.json and run.md from root after cleanup. Make them read through a captured worktree outbox and assert that no harvest lift is created.",
+    "Add tests/harness/shakeout/{stages,driver,recovery,providers,runner,drain}.py and tests/integration/test_shakeout.py to the fence, and add test_shakeout.py to Verification. Make the bench capture outbox writes like OutboxCapture in tests/harness/daemon_soak.py, or read the journaled",
+    "Before re-filing, grep tests/ for every read of tickets/<stem>/(run.md|checks.json|review.md|attempts/*/harvest.json) from ctx.repo, root or bench.repo. Fence each hit so no other unfenced reader is missed."
   ],
   "mechanical": null,
   "trimmed_lessons": [
-    2
+    3
   ],
   "spec_version": "1.11",
   "provider": "claude",
