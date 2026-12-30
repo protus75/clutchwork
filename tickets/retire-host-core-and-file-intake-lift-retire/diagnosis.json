@@ -1,18 +1,18 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "28680f7226609795225e51d0da15af0c584d3e5a",
+  "produced_at_sha": "6eb6673679e18418889131fe89b9bfeefb49bd3f",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "attempt": 3,
-  "terminal": "gate_failed",
-  "stage": "review",
+  "attempt": 4,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "Ticket premise is false: lift_outbox has consumers outside the fence. clutch/training.py:301 reads main-checkout tickets/<stem>/diagnosis.json, so `clutch training export --kinds diagnosis` silently yields zero records once write_diagnosis stops lifting.",
-    "clutch/observe.py:1022-1023 maps implement/check/review/diagnose step paths to main-checkout run.md, checks.json, review.md, diagnosis.json via artifact_path; without lifts the snapshot step links fall back to ticket.md or None.",
-    "Re-author: add clutch/training.py and its training export test, re-sourcing diagnosis records from journaled diagnose evidence, as a depends-before ticket like the journal-evidence ticket did for triage, retro and stats.",
-    "Re-author: add clutch/observe.py, its snapshot test, clutch/help.py and the step-path docs to a fence. Repoint step paths at journaled evidence or drop the per-surface artifact mapping, before or with the lift removal.",
-    "Keep the committed engine and test work from attempt 3 (Verification passed, 271 passed). Before re-authoring, grep clutch/ for every other main-checkout artifact_path read of run.md/checks.json/review.md/diagnosis.json/harvest.json."
+    "The fence is incomplete, so the ticket's premise is false. clutch/training.py:301 reads diagnosis.json from repo / artifact_path(stem, DIAGNOSIS_FILE) on main. Once the diagnosis lift is gone, new runs leave no exportable diagnosis records and the skipped count grows silently.",
+    "clutch/observe.py:1021-1025 resolves Recent Steps links for run.md, checks.json, review.md and diagnosis.json through ctx.root / artifact_path(...). With the lifts gone, new step links fall back to ticket.md or None. Neither file is in the ticket's Scope fence.",
+    "Re-author the ticket in one of two ways: fence clutch/training.py, clutch/observe.py, their export and snapshot tests, and the help/doc entries for step links; or add a depends-on prerequisite that sources diagnosis and step artifacts from journaled evidence before lifts are removed.",
+    "The committed branch work stays usable: the implementer reports that all four ## Verification commands passed (271 passed, 790 skipped). The revised ticket should keep that diff and add only the training/observe consumers plus their tests.",
+    "docs/training-data-plan.md:41 still says outbox artifacts are committed on main (filed as box-001233-cc1857a6). If the revised ticket fences training.py, fence and update this doc too."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
