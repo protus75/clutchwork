@@ -13,6 +13,9 @@ import duckdb
 from clutch.journal import render_ts
 from clutch.tickets import KINDS, PRIORITIES
 
+VALID_REVIEW_STATUSES = frozenset({"pending", "approve", "snag", "rma", "needs_refresh"})
+VALID_TICKET_STATES = frozenset({"draft", "confirmed", "rejected", "merged", "already_satisfied", "snag", "rma", "escalated", "premise_failed", "incomplete"})
+
 SCHEMA_VERSION = 1
 _SCHEMA = {
     "schema_meta": "schema_version INTEGER PRIMARY KEY, updated_at VARCHAR NOT NULL",
@@ -383,6 +386,30 @@ class StateDB:
                 )
                 self._conn.execute("INSERT INTO ticket_revisions VALUES (?,?,?,?,?,?,?,?)", [identity, rev + 1, base_sha, _json(spec), _json(fence), _json(boundary), review_status, now])
                 response.update(self._rows("SELECT * FROM tickets WHERE ticket_id=?", [identity])[0])
+            return response
+
+    def set_revision_review_status(self, *, ticket_id, rev, review_status, request_id=None):
+        with self._mutation("ticket.revision_status", request_id) as (now, response):
+            if now:
+                if review_status not in VALID_REVIEW_STATUSES:
+                    raise ValueError(review_status)
+                ticket = self.get_ticket(ticket_id=ticket_id)
+                if not ticket or rev is None or not self.get_ticket_revision(ticket_id=ticket_id, rev=rev):
+                    raise UnknownTicketError((ticket_id, rev))
+                self._conn.execute("UPDATE ticket_revisions SET review_status=? WHERE ticket_id=? AND rev=?", [review_status, ticket_id, rev])
+                response.update(ticket_id=ticket_id, project_id=ticket["project_id"], rev=rev, review_status=review_status)
+            return response
+
+    def set_ticket_state(self, *, ticket_id, state, request_id=None):
+        with self._mutation("ticket.set_state", request_id) as (now, response):
+            if now:
+                if state not in VALID_TICKET_STATES:
+                    raise ValueError(state)
+                ticket = self.get_ticket(ticket_id=ticket_id)
+                if not ticket:
+                    raise UnknownTicketError(ticket_id)
+                self._conn.execute("UPDATE tickets SET state=?, updated_at=? WHERE ticket_id=?", [state, now, ticket_id])
+                response.update(ticket_id=ticket_id, project_id=ticket["project_id"], state=state)
             return response
 
     def list_tickets(self, *, project_id=None, state=None):

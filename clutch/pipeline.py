@@ -139,7 +139,9 @@ def _inventory(db, project_id):
     return dict(known_stems=list(depends), graphs=(depends, before))
 
 
-async def author_and_review(*, db: StateDB, git: Git, project_id, stem, source_kind="impromptu", source_row_id=None, author_fn, review_fn, evidence: EvidenceStore | None = None) -> dict:
+async def author_and_review(
+    *, db: StateDB, git: Git, project_id, stem, source_kind="impromptu", source_row_id=None, author_fn, review_fn, state: str | None = None, evidence: EvidenceStore | None = None
+) -> dict:
     project = db.get_project(project_id=project_id)
     repo = Path(project["root_path"])
     base_sha = await git.rev_parse(repo, project["default_branch"])
@@ -161,7 +163,7 @@ async def author_and_review(*, db: StateDB, git: Git, project_id, stem, source_k
         base_sha=base_sha,
         kind=draft.frontmatter.kind,
         priority=draft.frontmatter.priority,
-        state=draft.frontmatter.state,
+        state=state or draft.frontmatter.state,
         spec=spec,
         fence=fence,
         boundary=boundary,
@@ -345,11 +347,45 @@ async def run_fileless_ticket(
     ticket = await author_and_review(
         db=db, git=git, project_id=project_id, stem=stem, source_kind=source_kind, source_row_id=source_row_id, author_fn=author_fn, review_fn=req_review_fn, evidence=evidence
     )
-    ticket_id = ticket["ticket_id"]
+    return await execute_fileless_ticket(
+        db=db,
+        git=git,
+        exec_=exec_,
+        worktrees_root=worktrees_root,
+        ticket_id=ticket["ticket_id"],
+        implement_fn=implement_fn,
+        code_review_fn=code_review_fn,
+        diagnose_fn=diagnose_fn,
+        rework_fn=rework_fn,
+        evidence=evidence,
+        env=env,
+        max_attempts=max_attempts,
+    )
+
+
+async def execute_fileless_ticket(
+    *,
+    db: StateDB,
+    git: Git,
+    exec_: ProcessExec,
+    worktrees_root,
+    ticket_id,
+    implement_fn,
+    code_review_fn,
+    diagnose_fn=None,
+    rework_fn=None,
+    evidence: EvidenceStore | None = None,
+    env: Mapping[str, str] | None = None,
+    max_attempts=2,
+) -> PipelineOutcome:
+    ticket, revision = _current(db, ticket_id)
+    stem, project_id = ticket["stem"], ticket["project_id"]
     identity = dict(ticket_id=ticket_id, stem=stem)
-    verdict = db.get_ticket_revision(ticket_id=ticket_id)["review_status"]
-    if verdict != "approve":
+    verdict = revision["review_status"]
+    if verdict in ("snag", "rma"):
         return PipelineOutcome(**identity, state=verdict, attempts=0)
+    if verdict != "approve":
+        raise PipelineError("Revision must be approved before execution")
     worktree = worktree_dir(worktrees_root, db.get_project(project_id=project_id)["slug"], stem)
     for attempt in range(1, max_attempts + 1):
         stage = dict(db=db, ticket_id=ticket_id, attempt_no=attempt)
