@@ -47,7 +47,7 @@ from clutch.driver import Driver, LlmStage
 from clutch.enginelog import engine_log_path
 from clutch.gates import BugEvidence, GateReport, RegressionRun, run_gates
 from clutch.git import Git, GitError
-from clutch.journal import EventType, last_transition, run_seq
+from clutch.journal import Event, EventType, last_transition, run_seq
 from clutch.journal import run_seq as journal_run_seq
 from clutch.llmeffect import llm_key, scoped_seq
 from clutch.panel import DIAGNOSIS_ORDER, PanelMember, findings_union, majority_verdict
@@ -601,13 +601,17 @@ def _one_line(text: str) -> str:
     return " ".join(text.split())
 
 
-def _prior_findings(ctx: StageContext, stem: str, stage: str | None) -> list[Finding]:
-    """The terminal stage's durable findings artifact in the canonical ticket dir; [] when it wrote none."""
-    if stage == "review" and (path := ctx.repo / artifact_path(stem, REVIEW_FILE)).is_file():
-        return list(read_review(path.read_text()).findings)
-    if stage == "check" and (path := ctx.repo / artifact_path(stem, CHECKS_FILE)).is_file():
-        invoice = read_invoice(path.read_text())
-        return [f for r in invoice.reports if r.verdict == "fail" for f in r.findings]
+def _prior_findings(history: list[Event], stem: str, stage: str | None, attempt: int) -> list[Finding]:
+    """Read the terminal stage's latest record for this ticket and attempt."""
+    for event in reversed(history):
+        if event.type != EventType.SIGNAL or event.ticket != stem or event.body.get("attempt") != attempt:
+            continue
+        body = event.body
+        if stage == "review" and body.get("signal") == "review_record":
+            return _REVIEW.validate_json(json.dumps(body["review"])).findings
+        if stage == "check" and body.get("signal") == "check_invoice":
+            invoice = read_invoice(json.dumps(body["invoice"]))
+            return [f for r in invoice.reports if r.verdict == "fail" for f in r.findings]
     return []
 
 
@@ -618,8 +622,8 @@ def _quoted(text: str) -> str:
 def prior_attempts(ctx: StageContext, stem: str) -> str | None:
     """Re-entry: the prior terminal and its findings as a clear-these block; None on a first attempt.
 
-    Folded fresh from the journal and the ticket dir every attempt, never written into `ticket.md`. Only the
-    terminal stage's artifact is read: an older stage's artifact left in the dir is a stale attempt's.
+    Folded fresh from the journal and the ticket dir every attempt, never written into `ticket.md`. Gate
+    findings come from the terminal attempt's journaled stage record.
     """
     history = ctx.driver.journal.read()
     from clutch.journal import run_terminals
@@ -651,7 +655,7 @@ def prior_attempts(ctx: StageContext, stem: str) -> str | None:
     current = Harvest.model_validate_json(harvest_file.read_text()) if harvest_file.is_file() else None
     stage = terminal.get("stage")
     where = f" at {stage}" if stage else ""
-    findings = _prior_findings(ctx, stem, stage) if terminal["to"] == "gate_failed" else []
+    findings = _prior_findings(history, stem, stage, attempt) if terminal["to"] == "gate_failed" else []
     head = (
         f"{PRIOR_ATTEMPTS}\n\nThe previous attempt ended `{terminal['to']}`{where}. These findings are"
         " this attempt's to clear, beside the acceptance criteria above; they are not part of the ticket.\n\n"

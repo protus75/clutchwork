@@ -4,8 +4,8 @@
 # purpose: Tests that read_invoice ignores unknown future fields at every nesting level but still rejects corrupt data, that direct Invoice and GateReport construction stays strict, and that the retro, stats, triage and re-entry readers keep known fields.
 # relates: [clutch/gates.py, clutch/journal.py, clutch/retro.py, clutch/stages.py, clutch/stats.py, clutch/tickets.py, clutch/triage.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: de7a11205e949d471a3bfea87ca5fac19c386f1d0729dcaf7e93ac20812a113e
+# verified: ee42a666
+# hash: dba98da18d9800381791532ae67bdd325af51a57a5038d30bd7e0dff4021694e
 import asyncio
 import json
 from datetime import UTC, datetime
@@ -18,7 +18,6 @@ from clutch import retro, stats, triage
 from clutch.gates import GateReport
 from clutch.journal import EventType
 from clutch.stages import Invoice, _prior_findings, read_invoice
-from clutch.tickets import CHECKS_FILE, artifact_path
 from tests.git_fake import GitFake
 
 
@@ -106,8 +105,5 @@ def test_readers(tmp_path, future, invoice):
     candidate = dict(ticket="demo", reviewed_sha="head", commit="b" * 40)
     # Reject including failed gates in admitted surfaces.
     assert asyncio.run(triage._passed_surfaces(checkout, candidate, [check, admission])) == ["lint"]
-    path = tmp_path / artifact_path("demo", CHECKS_FILE)
-    path.parent.mkdir(parents=True)
-    path.write_text(future)
     # Reject losing the failed gate's finding during re-entry.
-    assert _prior_findings(checkout, "demo", "check") == invoice.reports[1].findings
+    assert _prior_findings([check], "demo", "check", 1) == invoice.reports[1].findings

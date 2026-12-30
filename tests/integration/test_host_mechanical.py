@@ -5,8 +5,8 @@
 # purpose: Tests host mechanical checks through production Check and inline merge: triggers, severity, base-red, autofix commits, results-based flake detection and quarantine, coverage and timing
 # relates: [clutch/box.py, clutch/config.py, clutch/daemon.py, clutch/flake.py, clutch/journal.py, clutch/merge.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 8cedb72b
-# hash: 4360d8ed39dc8d8a7e1e1034a7b1790c7d51050a333cd5a6800b558ba93eba03
+# verified: ee42a666
+# hash: e17ef569fd9d4ac835a4520dfed3b25a152dd1b5a20f0479acad0bec5b6d4332
 
 import asyncio
 
@@ -83,7 +83,7 @@ def test_base_red_entry_is_preexisting(ctx, monkeypatch):
         assert result.outcome == "gate_failed"
         report = result.artifact.reports[-1]
         assert report.verdict == "pass" and not report.findings
-        assert [f.code for f in stages._prior_findings(ctx, ticket.stem, "check")] == ["scope_fence"]
+        assert [f.code for f in stages._prior_findings(ctx.driver.journal.read(), ticket.stem, "check", 0)] == ["scope_fence"]
         assert Box(ctx.config.state_dir / BOX_DIR, ctx.fs).messages()[0].outcome == "base_red"
 
     asyncio.run(run())

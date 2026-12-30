@@ -5,8 +5,8 @@
 # purpose: Tests Implement -> Check -> Review stage transitions with the scripted fake LLM, including gates, outbox lifts, base-red verification and registered report artifacts
 # relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/driver.py, clutch/git.py, clutch/journal.py, clutch/llm.py]
 # owner: clutch/stages.py
-# verified: e6fac1ac
-# hash: 8ae0b606a16074f6b12709673a35e050f961ac2fe32561287fa01a9a16d39017
+# verified: ee42a666
+# hash: 9c8402799fa0e1a61bac36766cad7fcd90f4c02a53f0cf526c6d8aea6e89e421
 
 import asyncio
 import json
@@ -24,7 +24,7 @@ from clutch.box import BOX_DIR, Box
 from clutch.config import load_config
 from clutch.driver import Driver
 from clutch.git import Git
-from clutch.journal import Journal
+from clutch.journal import Event, EventType, Journal
 from clutch.llm import FakeLLM, LLMRequest
 from clutch.seams import LocalFileSystem, SubprocessExec
 from clutch.specs import load_spec
@@ -244,7 +244,8 @@ def test_old_checks_json_without_verification_still_feeds_prior_findings(repo):
     path.write_text(json.dumps(old))
 
     assert Invoice.model_validate_json(path.read_text()).verification == []
-    assert [f.code for f in _prior_findings(SimpleNamespace(repo=load_config(None, cwd=repo).worktree_root / STEM), STEM, "check")] == ["verification"]
+    check = Event(1, EventType.SIGNAL, "now", STEM, None, {"signal": "check_invoice", "attempt": 0, "invoice": old})
+    assert [f.code for f in _prior_findings([check], STEM, "check", 0)] == ["verification"]
 
 
 def test_premise_failed_stops_after_implement_with_its_run_record(repo):
