@@ -5,8 +5,8 @@
 # purpose: Tests production storm escalation: trip and report creation, closed hold targets, occurrence-id recipes at each producer site, and crash recovery from write-ahead records
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/control.py, clutch/daemon.py, clutch/effects.py, clutch/flake.py, clutch/journal.py]
 # owner: clutch/storm.py
-# verified: 92889fdb
-# hash: 5dc92fdc369954af7cb136252f7788fca41a8045358139385eb385b6bdbd8a7d
+# verified: e6fac1ac
+# hash: 31ab863d7527f8b1ab140a2811e05016af55197a736e1f12db8300e7ac16e3f1
 
 import asyncio
 import hashlib
@@ -29,7 +29,12 @@ from clutch.seams import LocalFileSystem
 from clutch.storm import STORM_THRESHOLD, STORM_TRIP, STORM_WINDOW, StormLedger
 from clutch.tickets import validate_ticket
 from tests.cli_helpers import ENV
-from tests.daemon_helpers import CoreRig, ready, scripted
+from tests.daemon_helpers import (
+    CoreRig,
+    captured_outbox,  # noqa: F401
+    ready,
+    scripted,
+)
 from tests.daemon_helpers import ctx as admission_context
 from tests.dispatch_settle import dispatch_settled
 from tests.drain_helpers import NoChild, Script, commit_ticket, confirmed, make_root
@@ -476,7 +481,7 @@ def test_production_arrival_preserves_caller_behavior(admission_context, monkeyp
         assert len(box.messages()) == 1  # distinct arrivals preserve the existing signature dedup
 
 
-def test_successful_rework_harvest_is_not_an_arrival(admission_context):
+def test_successful_rework_harvest_is_not_an_arrival(captured_outbox, admission_context):
     ctx = admission_context
 
     async def exercise():
@@ -497,7 +502,8 @@ def test_successful_rework_harvest_is_not_an_arrival(admission_context):
     asyncio.run(exercise())
     assert occurrences(ctx.driver.journal) == []
     assert Box(ctx.config.state_dir / "box", ctx.fs).messages() == []
-    assert (ctx.repo / f"tickets/{STEM}/attempts/2/harvest.json").is_file()
+    assert not any((e.key or "").startswith("ticket-plane/") and (e.key or "").endswith(("/harvest", "/harvest-rework")) for e in ctx.driver.journal.read())
+    assert f"tickets/{STEM}/attempts/2/harvest.json" in captured_outbox
 
 
 @pytest.mark.parametrize("site", SITES)

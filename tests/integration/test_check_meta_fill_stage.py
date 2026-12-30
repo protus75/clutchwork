@@ -4,8 +4,8 @@
 # purpose: Check stage fills a drifted metadata purpose through a scripted model call and commits the rewrite as a clutch(<stem>): meta commit
 # relates: [clutch/driver.py, clutch/gates.py, clutch/llm.py, clutch/meta.py, clutch/redact.py, clutch/stages.py, tests/fakes.py, tests/git_fake.py]
 # owner: engine
-# verified: 9dc8c407
-# hash: f64f6a21f5fea6ac5bff7537b9b6ce6082bb119b9ebb3d1ea139d5ca02332817
+# verified: e6fac1ac
+# hash: 1e9253865955a7ab41dc32a753e7a1cabcf4e4d1c085ea02a0d75e517e0c65ba
 import asyncio
 import json
 from pathlib import Path
@@ -41,7 +41,6 @@ def test_check_fills_meta_inside_check_stage(monkeypatch):
     evidence = stages.Evidence(stem="work", head_sha="abc", claimed="ok", scope_fence=[], changed_files=[path], inserted_lines=0, verification=[], run_record=None)
     monkeypatch.setattr(stages, "gather_evidence", AsyncMock(return_value=evidence))
     monkeypatch.setattr(stages, "check_hosts", AsyncMock(return_value=([], [])))
-    monkeypatch.setattr(stages, "lift_outbox", AsyncMock())
     monkeypatch.setattr(stages, "CHECK_GATES", ())
     result = asyncio.run(stages.check(ctx, ticket, SimpleNamespace(outcome="ok"), attempt=1))
     assert result.outcome == "ok"

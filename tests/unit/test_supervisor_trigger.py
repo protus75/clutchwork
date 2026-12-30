@@ -5,8 +5,8 @@
 # purpose: Checks that supervisor Rework runs before the failure terminal and that only a successful keep draws the cap after it. A refusal lifts a redacted rework.md. Covers skip conditions and that diagnosis lessons are unique and scoped to the lineage.
 # relates: [clutch/artifacts.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/journal.py, clutch/rework.py, clutch/runner.py, clutch/status.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: d615f15ace68965c5ad3a84b4e797cbb0e3714b94c41b4fef34d40320069d7e4
+# verified: e6fac1ac
+# hash: 389544ee45c3e05da8d99de27761966d92ebff7fc18d0dd5c3245e1efe68e0da
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -64,10 +64,8 @@ def rig(monkeypatch, result=None, *, exists=True, history=None, caps=None):
         return result or StageResult(outcome="ok", artifact=order(), findings=[], cost=Cost())
 
     rework = AsyncMock(side_effect=apply)
-    lift = AsyncMock()
     monkeypatch.setattr(daemon, "apply_rework", rework)
-    monkeypatch.setattr(runner, "lift_outbox", lift)
-    return ctx, ticket, rework, lift
+    return ctx, ticket, rework, ctx.fs.write
 
 
 async def finish(ctx, ticket, **kwargs):
@@ -78,7 +76,7 @@ async def finish(ctx, ticket, **kwargs):
 
 @pytest.mark.asyncio
 async def test_keep_follows_the_terminal(monkeypatch):
-    ctx, ticket, rework, lift = rig(monkeypatch)
+    ctx, ticket, rework, write = rig(monkeypatch)
     assert await finish(ctx, ticket) == "premise_failed"  # Wrong: replace producing outcome with Rework's ok.
     assert rework.call_args.kwargs == {"attempt": 0, "supervise": Supervise("premise_bounce cap spent", ("Fence tests/x.py",))}  # Wrong: lose lessons or use the outcome as the trigger.
     events = ctx.driver.journal.read()
@@ -88,12 +86,12 @@ async def test_keep_follows_the_terminal(monkeypatch):
     assert keep.type == EventType.SIGNAL and keep.body == {"signal": "reject_verdict", "verdict": "keep", "actor": "supervisor", "ticket_sha": "new-sha"}
     assert "work" not in reject_queue(events) and spent(Caps(), events, "work") is None  # Wrong: keep before terminal or machine keep fails to reset lineage.
     assert [call for call in ctx.git.calls if call[0] == "rev_parse"] == [("rev_parse", (ctx.repo, "HEAD:tickets/work/ticket.md"), {})]
-    lift.assert_not_called()  # Wrong: lift an approved edit as a refusal.
+    write.assert_not_called()  # Wrong: write an approved edit as a refusal.
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("action", ["update", "escalate", "none"])
-async def test_refusal_lifts_rework_md_before_the_terminal(monkeypatch, action):
+async def test_refusal_writes_rework_md_before_the_terminal(monkeypatch, action):
     proposal = TicketProposal(stem="work", ticket="proposed SECRET goal\n")
     finding = Finding(code="supervise_edit", message="changed SECRET goal", paved_road="restore original goal")
     result = StageResult(
@@ -102,14 +100,12 @@ async def test_refusal_lifts_rework_md_before_the_terminal(monkeypatch, action):
         findings=[finding] if action == "update" else [],
         cost=Cost(),
     )
-    ctx, ticket, rework, lift = rig(monkeypatch, result)
+    ctx, ticket, rework, write = rig(monkeypatch, result)
 
-    async def lifted(*args, **kwargs):
-        # Wrong: proposal lift is after the terminal, risking a second terminal on recovery.
+    def before_terminal(*args):
         assert not any(e.type == EventType.STATE_TRANSITION and e.body.get("to") != "running" for e in ctx.driver.journal.events)
-        ctx.fs.write.assert_called_once()
 
-    lift.side_effect = lifted
+    write.side_effect = before_terminal
     await finish(ctx, ticket)
     path, content = ctx.fs.write.call_args.args
     assert path == Path("/fake/work/tickets/work/rework.md")  # Wrong: write to the canonical checkout instead of the outbox.
@@ -121,7 +117,7 @@ async def test_refusal_lifts_rework_md_before_the_terminal(monkeypatch, action):
     else:
         assert "## Findings\n\n- none" in text and "## Proposed ticket" not in text
     ctx.driver.redactor.scrub.assert_called_once()
-    lift.assert_awaited_once_with(ctx, "work", "rework-proposal", attempt=0, only="rework.md")
+    assert not any(call[0] == "commit" for call in ctx.git.calls)
     events = ctx.driver.journal.read()
     assert supervise_draws(events, "work") == 0 and not any(e.body.get("signal") == "reject_verdict" for e in events)  # Wrong: keep a refused or escalated edit.
     assert "work" in reject_queue(events)
@@ -130,7 +126,7 @@ async def test_refusal_lifts_rework_md_before_the_terminal(monkeypatch, action):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["disabled", "changed", "rework", "infra", "uncapped", "missing", "spent", "timeout", "invalid_artifact", "incomplete", "abandoned", "drought"])
 async def test_supervisor_skips(monkeypatch, case):
-    ctx, ticket, rework, lift = rig(monkeypatch, exists=case != "missing")
+    ctx, ticket, rework, write = rig(monkeypatch, exists=case != "missing")
     kwargs = {}
     if case == "disabled":
         kwargs["supervised"] = False
@@ -152,7 +148,7 @@ async def test_supervisor_skips(monkeypatch, case):
         kwargs["provider_drought"] = {"provider": "offline"}
     await finish(ctx, ticket, **kwargs)
     rework.assert_not_called()  # Wrong: supervise the excluded route; each other guard still permits it.
-    lift.assert_not_called()
+    write.assert_not_called()
     ctx.fs.write.assert_not_called()
     assert not any(e.body.get("actor") == "supervisor" for e in ctx.driver.journal.events)
 

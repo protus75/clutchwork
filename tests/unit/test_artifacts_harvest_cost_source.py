@@ -4,8 +4,8 @@
 # purpose: Checks that old Harvest records load with unknown cost-source fields and that harvest takes provider, model and estimate flags from the last LLM cost
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/redact.py, clutch/runner.py]
 # owner: engine
-# verified: bc0baafb
-# hash: 78a5ca7d2dded4814dd626a37cf51bf08eb1ceadaf2a8f392522dd97bd4908e6
+# verified: e6fac1ac
+# hash: 2d44fb269f96c1426a3a9f494cf31c1e1856ed9be008357224237c2301206c83
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -38,7 +38,6 @@ def test_harvest_last_llm_cost(tmp_path, monkeypatch, provider, estimated, capab
         fs=SimpleNamespace(entries=lambda path: [], read_bytes=lambda path: b"", size=lambda path: 0, write=lambda path, data: writes.append(data)),
         driver=SimpleNamespace(redactor=Redactor({})),
     )
-    monkeypatch.setattr(runner, "lift_outbox", AsyncMock())
 
     def result(cost):
         return StageResult(outcome="gate_failed", artifact=None, findings=[], cost=cost)

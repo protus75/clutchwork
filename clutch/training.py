@@ -10,13 +10,14 @@ from pathlib import PurePosixPath
 import duckdb
 from pydantic import TypeAdapter, ValidationError
 
+from clutch.artifacts import DiagnosisReply
 from clutch.config import training_exclude
 from clutch.driver import unwrap_fence
 from clutch.evidence import antigravity, claude, codex
 from clutch.evidence.store import SKIP
 from clutch.git import GitError
 from clutch.llm import LLMRequest
-from clutch.tickets import DIAGNOSIS_FILE, Source, artifact_path, read_tolerant, stem_findings, ticket_path
+from clutch.tickets import Source, read_tolerant, stem_findings, ticket_path
 
 NOTICE = "Notice: model outputs come from third-party providers whose terms may restrict training other models on them. Check each provider's terms before training on this export."
 _SECRET = re.compile(r"AKIA[A-Z0-9]{16}|-----BEGIN [^\n]*PRIVATE KEY-----|Bearer\s+[A-Za-z0-9._~+/=-]{20,}")
@@ -298,13 +299,14 @@ async def render(
                 continue
             try:
                 prompt = store.get_blob(start.prompt.blob).decode()
-                content = read_bytes(repo / artifact_path(stem, DIAGNOSIS_FILE)).decode()
+                reply = _reply_text(store, key, start)
+                DiagnosisReply.model_validate_json(unwrap_fence(reply))
                 record = {
                     **_identity(start, [key], stem, "merged" if stem in merged else "neutral", "diagnosis"),
-                    "messages": [{"role": "user", "content": prompt}, {"role": "assistant", "content": content}],
+                    "messages": [{"role": "user", "content": prompt}, {"role": "assistant", "content": reply}],
                 }
                 records["diagnosis"].append((record, []))
-            except FileNotFoundError, ValueError, UnicodeError:
+            except FileNotFoundError, ValueError, UnicodeError, KeyError, IndexError, TypeError, ValidationError:
                 counts["skipped"] += 1
     if "ticket" in records:
         for stem, (key, start, content, prompt, authored_by) in sorted(ticket_calls.items()):

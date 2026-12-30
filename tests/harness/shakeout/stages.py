@@ -5,8 +5,8 @@
 # purpose: Fault-injection members for the production stage pipeline.
 # relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/journal.py, clutch/llm.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: d7719818
-# hash: 1cf3f1e3136dfce0eb2b0040b49409050699342a81d45a2858368fb0037db48b
+# verified: a380b1b8
+# hash: 690524cb1d94cd91fd124c8fa3ad87c1c4d123c3ad55b282a7acae08b8c80888
 
 import json
 import os
@@ -104,8 +104,7 @@ def _configure_diagnosis(bench: Bench) -> None:
 
 
 def _finding(bench: Bench, stem: str, code: str) -> Finding:
-    path = bench.repo / "tickets" / stem / "attempts" / "0" / "harvest.json"
-    payload = json.loads(path.read_text())
+    payload = json.loads(bench.fs.outbox[f"tickets/{stem}/attempts/0/harvest.json"])
     return next(Finding.model_validate(item) for item in payload["findings"] if item["code"] == code)
 
 
@@ -120,7 +119,7 @@ async def _scope_escape(bench: Bench) -> Observation:
     bench.script([action, _diagnosis("reject"), action])
     report = await bench.drain()
     terminal = _terminal(bench, stem)
-    invoice = Invoice.model_validate_json((bench.repo / "tickets" / stem / "checks.json").read_text())
+    invoice = Invoice.model_validate_json(bench.fs.outbox[f"tickets/{stem}/checks.json"].decode())
     scope = next(item for item in invoice.reports if item.code == "scope_fence")
     finding = _finding(bench, stem, "scope_fence")
     assert terminal == {"to": "gate_failed", "stage": "check", "reason": "scope_fence", "dispatch": "reject_queue", "routed": "reject_queue"}
@@ -140,7 +139,7 @@ async def _unfixable_lint_branch_only(bench: Bench) -> Observation:
     bench.script([action, _diagnosis("reject"), action])
     report = await bench.drain()
     terminal = _terminal(bench, stem)
-    invoice = Invoice.model_validate_json((bench.repo / "tickets" / stem / "checks.json").read_text())
+    invoice = Invoice.model_validate_json(bench.fs.outbox[f"tickets/{stem}/checks.json"].decode())
     finding = _finding(bench, stem, "verification")
     assert terminal["to"] == "gate_failed" and terminal["stage"] == "check"
     assert terminal["routed"] == "reject_queue" and not any(item.base_red for item in invoice.verification)
@@ -161,7 +160,7 @@ async def _review_reject(bench: Bench) -> Observation:
     bench.script([action, verdict, _diagnosis("reject"), action, verdict])
     report = await bench.drain()
     terminal = _terminal(bench, stem)
-    review = read_review((bench.repo / "tickets" / stem / "review.md").read_text())
+    review = read_review(bench.fs.outbox[f"tickets/{stem}/review.md"].decode())
     assert terminal["to"] == "gate_failed" and terminal["stage"] == "review"
     assert review.verdict == "snag" and review.findings[0].message == "snagged fixture"
     assert stem not in report.merged
@@ -209,7 +208,7 @@ async def _base_diff_attribution(bench: Bench) -> Observation:
     bench.add_ticket(stem, _ticket(stem, "green.txt", "test -f red-on-base.txt\ntest -f green.txt"))
     bench.script([lambda req: _commit(req, {"green.txt": "green\n"}), json.dumps({"verdict": "approve", "summary": "approved", "findings": []})])
     report = await bench.drain()
-    invoice = Invoice.model_validate_json((bench.repo / "tickets" / stem / "checks.json").read_text())
+    invoice = Invoice.model_validate_json(bench.fs.outbox[f"tickets/{stem}/checks.json"].decode())
     messages = Box(bench.config.state_dir / BOX_DIR, LocalFileSystem()).messages()
     assert stem in report.merged and not any(event.type == EventType.CAP_CONSUMED and event.ticket == stem and event.body.get("cap") == "retry" for event in bench.journal.read())
     assert [item.base_red for item in invoice.verification] == [True, False]

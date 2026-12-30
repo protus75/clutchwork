@@ -5,8 +5,8 @@
 # purpose: Tests capability-ladder escalation, Reject-queue routing with an automatic keep, operator confirm resetting the rung, and rework split, update or escalation through the production drain
 # relates: [clutch/__main__.py, clutch/caps.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/runner.py, tests/approval.py]
 # owner: engine
-# verified: bc1825a8
-# hash: c913b578e45cdae4c85ae2ca6b149087a7c1b87333a7ad76b16e11a61e0ec508
+# verified: e6fac1ac
+# hash: 942b9823d861fff0d071d34356b9b62d09a5db959b24e6bcaaed84b05b810b4e
 
 import json
 
@@ -18,6 +18,7 @@ from clutch.caps import consume, draws, next_rung, remaining
 from clutch.config import load_config
 from clutch.journal import EventType, Journal
 from clutch.llm import FakeLLM
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.drain_helpers import NoChild
 from tests.loop_helpers import author, clock, repo  # noqa: F401 -- fixture
 from tests.stages_helpers import ENV, SNAG, STEM, agent, git, verdict
@@ -216,7 +217,7 @@ def test_operator_confirm_resets_effective_rung(repo):
 
 
 @pytest.mark.parametrize("failure", [None, "review", "commit", "partial"])
-def test_split_dispatches_reviewed_rework(repo, monkeypatch, failure):
+def test_split_dispatches_reviewed_rework(captured_outbox, repo, monkeypatch, failure):
     from tests.config_helpers import order, requisition, successors
 
     author(repo)
@@ -251,10 +252,11 @@ def test_split_dispatches_reviewed_rework(repo, monkeypatch, failure):
         expected.update(
             dispatch="reject_queue",
             routed="reject_queue",
-            rework_findings=[f"{f['message']}; {f['paved_road']}" for f in json.loads((repo / f"tickets/{STEM}/attempts/0/harvest.json").read_text())["findings"][1:]],
+            rework_findings=[f"{f['message']}; {f['paved_road']}" for f in json.loads(captured_outbox[f"tickets/{STEM}/attempts/0/harvest.json"].decode())["findings"][1:]],
         )
         assert not any(e.body.get("signal") == "supersedes" or e.body.get("to") == "rejected" for e in history)
-        harvest = json.loads((repo / f"tickets/{STEM}/attempts/0/harvest.json").read_text())
+        assert not any((e.key or "").startswith("ticket-plane/") and (e.key or "").endswith(("/harvest", "/harvest-rework")) for e in history)
+        harvest = json.loads(captured_outbox[f"tickets/{STEM}/attempts/0/harvest.json"].decode())
         assert len(harvest["findings"]) >= 2 and all(f["paved_road"] for f in harvest["findings"])
         assert git(repo, "status", "--porcelain") == ""
         assert not (repo / "tickets/piece-one/ticket.md").exists()

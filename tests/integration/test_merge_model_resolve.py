@@ -5,8 +5,8 @@
 # purpose: Tests model-driven merge conflict resolution through a real rebase and index, and serve admission with scripted model replies
 # relates: [clutch/artifacts.py, clutch/llm.py, clutch/mergequeue.py, clutch/runner.py, clutch/stages.py, tests/integration/test_daemon_composition.py]
 # owner: clutch/mergequeue.py
-# verified: 92889fdb
-# hash: 7aa0a60f00cf73946eb9cff62b29e56fc4d49fe07df20ec49886e95fa0df0bf9
+# verified: e6fac1ac
+# hash: 5cd6cb369985f1c727385c9ab6cc6c01f933ee94ee0ea1433d4b138657ea6199
 
 import asyncio
 import json
@@ -40,7 +40,7 @@ async def conflict(ctx):
 def test_admission(ctx, mode):
     async def exercise():
         ticket = await conflict(ctx)
-        original_review = (ctx.repo / f"tickets/{ticket.stem}/review.md").read_bytes()
+        original_review = (ctx.worktree(ticket.stem) / f"tickets/{ticket.stem}/review.md").read_bytes()
         script = {
             "approve": [resolved(), verdict()],
             "decline": [json.dumps(dict(verdict="decline", reason="intents disagree", files={}))],
@@ -79,8 +79,8 @@ def test_admission(ctx, mode):
                 staged = await ctx.git._run(root, "diff", "--cached")
                 assert "<<<<<<<" not in staged  # Staging before validating would leak markers.
             if mode == "snag":
-                assert (ctx.repo / f"tickets/{ticket.stem}/review.md").read_bytes() == original_review
-                assert not (root / f"tickets/{ticket.stem}/review.md").exists()
+                assert (ctx.worktree(ticket.stem) / f"tickets/{ticket.stem}/review.md").read_bytes() == original_review
+                assert not (ctx.repo / f"tickets/{ticket.stem}/review.md").exists()
             if mode == "ineligible":
                 assert len(ctx.driver.llm.requests) == 0  # Inventory must gate before the call.
 

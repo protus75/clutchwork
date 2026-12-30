@@ -5,8 +5,8 @@
 # purpose: Drives the production daemon core, merge queue, Rework, pause consumer and serve graph through injected seams, covering config snapshots, provider preflight, admission holds and the drain control lifecycle
 # relates: [clutch/__main__.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/drain.py, clutch/driver.py]
 # owner: clutch/daemon.py
-# verified: 2a074d51
-# hash: bfc533e7fd51168a9e77facf34f0d3e1cced80d6d9ddcd3659ea7fd1ae9c370b
+# verified: a380b1b8
+# hash: 7efedcc5f50e97088e66b4fc4cb8aa0875dacb3925a6dc4ecf89f6c421f73d7d
 
 import ast
 import asyncio
@@ -34,7 +34,19 @@ from clutch.tickets import INTAKE_SIGNAL
 from clutch.watcher import WATCHER_PARSE_FAILURE, Watcher
 from tests.cli_helpers import root, write
 from tests.config_helpers import CONFIG, ENV, claude_ok, codex_ok, jsonl
-from tests.daemon_helpers import CoreRig, LiveDrain, assert_core_wiring, assert_idle, assert_startup_pause_wiring, capture_pipeline_queue, production_writer, ready, sources, without_core_import
+from tests.daemon_helpers import (
+    CoreRig,
+    LiveDrain,
+    assert_core_wiring,
+    assert_idle,
+    assert_startup_pause_wiring,
+    capture_pipeline_queue,
+    captured_outbox,  # noqa: F401
+    production_writer,
+    ready,
+    sources,
+    without_core_import,
+)
 from tests.daemon_helpers import ctx as admission_context
 from tests.dispatch_settle import dispatch_settled
 from tests.integration.test_daemon_config import assert_detached, python_values
@@ -1119,7 +1131,7 @@ async def test_production_applies_reviewed_rework_orders(admission_context, monk
 @pytest.mark.asyncio
 @pytest.mark.parametrize("action", ["split", "update"])
 @pytest.mark.parametrize("failure", ["validation", "review", "write", "add", "commit", "partial", "incomplete", "all-commits", "spent"])
-async def test_production_refuses_failed_rework_publication(admission_context, monkeypatch, failure, action):
+async def test_production_refuses_failed_rework_publication(admission_context, monkeypatch, failure, action, captured_outbox):
     from tests.config_helpers import order, requisition, successors
 
     checkout, writer = production_writer(admission_context, [])
@@ -1176,7 +1188,7 @@ async def test_production_refuses_failed_rework_publication(admission_context, m
     [terminal] = [e.body for e in events if e.type == EventType.STATE_TRANSITION]
     expected = {"to": "gate_failed", "stage": "merge", "reason": "post_rebase_regate", "dispatch": "reject_queue", "routed": "reject_queue"}
     if failure != "spent":
-        findings = json.loads((ctx.repo / f"tickets/{ticket.stem}/attempts/0/harvest.json").read_text())["findings"][1:]
+        findings = json.loads(captured_outbox[f"tickets/{ticket.stem}/attempts/0/harvest.json"])["findings"][1:]
         expected["rework_findings"] = [f"{f['message']}; {f['paved_road']}" for f in findings]
     assert terminal == expected
     assert not any(e.body.get("signal") == "supersedes" for e in events)
@@ -1189,7 +1201,7 @@ async def test_production_refuses_failed_rework_publication(admission_context, m
     if failure == "spent":
         assert ctx.driver.llm.requests == []
     else:
-        artifact = json.loads((ctx.repo / f"tickets/{ticket.stem}/attempts/0/harvest.json").read_text())
+        artifact = json.loads(captured_outbox[f"tickets/{ticket.stem}/attempts/0/harvest.json"])
         assert len(artifact["findings"]) >= 2 and all(f["paved_road"] for f in artifact["findings"])
     if failure != "all-commits":
         assert await ctx.git.status_porcelain(ctx.repo) == ""

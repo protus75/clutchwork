@@ -5,8 +5,8 @@
 # purpose: Tests that a CLI kill is bound to the running drain's identity, reaches the production driver, is applied once, cleans up atomically, and is reconcilable after restart
 # relates: [clutch/__main__.py, clutch/audit.py, clutch/control.py, clutch/daemon.py, clutch/drain.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py]
 # owner: engine
-# verified: ff6ac88d
-# hash: e699915375616f98261ab4d77aa514d617c550121498436476f0484703e471cc
+# verified: e6fac1ac
+# hash: 38e3172d11e156fa1735ae692e779028f8efe8f71e18ddb3509be2121959ed5d
 
 import asyncio
 import json
@@ -28,7 +28,12 @@ from clutch.seams import LocalFileSystem
 from clutch.status import last_states
 from tests.cli_helpers import ENV, Clock, Stages, root
 from tests.cli_helpers import write as write_ticket
-from tests.daemon_helpers import CoreRig, LiveDrain, assert_core_wiring
+from tests.daemon_helpers import (
+    CoreRig,
+    LiveDrain,
+    assert_core_wiring,
+    captured_outbox,  # noqa: F401
+)
 from tests.drain_helpers import NoChild, confirmed, offer_events
 from tests.integration.test_control_cli import acquire, discovery, invoke, requests
 from tests.integration.test_kill_executor_abort import Timer, Writer, turn
@@ -770,7 +775,7 @@ async def test_kill_cleanup_is_atomic_and_failures_propagate(root, monkeypatch, 
 
 
 @pytest.mark.parametrize("terminal", [False, True])
-def test_killed_run_is_terminal_or_restart_reconcilable(root, monkeypatch, terminal):
+def test_killed_run_is_terminal_or_restart_reconcilable(captured_outbox, root, monkeypatch, terminal):
     if not terminal:
         with monkeypatch.context() as patch:
             c, writer = exercise_live_cli_kill(root, patch)
@@ -785,10 +790,9 @@ def test_killed_run_is_terminal_or_restart_reconcilable(root, monkeypatch, termi
         abandoned = next(e for e in events if e.ticket == "work" and e.body.get("to") == "abandoned")
         next_run = next(e for e in events if e.ticket == "next" and e.body.get("to") == "running")
         assert events.index(abandoned) < events.index(next_run)
-        harvest = root / "tickets/work/attempts/0/harvest.json"
-        assert json.loads(harvest.read_bytes())["terminal"] == "abandoned"
-        lift = next(e for e in events if e.type == EventType.EFFECT_COMPLETION and e.body.get("result", {}).get("kind") == "harvest")
-        assert events.index(lift) < events.index(abandoned)
+        harvest = captured_outbox["tickets/work/attempts/0/harvest.json"]
+        assert json.loads(harvest)["terminal"] == "abandoned"
+        assert not any(e.key == "ticket-plane/work/0/harvest" for e in events)
         assert not writer.ctx.worktree("work").exists()
         assert all(e in events for e in producing)
         assert not orphans(events)

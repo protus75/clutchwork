@@ -26,7 +26,7 @@ from clutch.rework import ReworkOrder, Supervise, record_supersedes, rework
 from clutch.runner import Dispatch
 from clutch.scheduler import Scheduler
 from clutch.seams import Clock, FileSystem, Sleep
-from clutch.stages import StageContext, StageName, Stages, StagesRun, lift_prior_diff
+from clutch.stages import StageContext, StageName, Stages, StagesRun
 from clutch.storm import StormBreaker
 from clutch.tickets import Ticket, parse_ticket, ticket_path
 from clutch.watcher import Watcher
@@ -496,9 +496,6 @@ class TicketWriter:
             finding = Finding(code="merge_conflict_rerun_spent", message="conflict rerun limit spent", paved_road=CONFLICT_RERUN_ROAD)
             terminal.update(reason=finding.code, findings=[finding.model_dump()], dispatch="reject_queue", routed="reject_queue")
         else:
-            diff = await ctx.git.diff(ctx.repo, "main", stem)
-            conflicted = sorted({f.path for f in result.findings if f.code == "merge_conflict_rerun" and f.path is not None})
-            await lift_prior_diff(ctx, stem, attempt=attempt, diff=diff, conflicted=conflicted)
             ctx.driver.journal.append(EventType.SIGNAL, {"signal": "merge_conflict_rerun", "attempt": attempt}, ticket=stem)
             terminal.update(reason="merge_conflict_rerun")
         await merge.retire(ctx, stem)

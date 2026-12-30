@@ -5,8 +5,8 @@
 # purpose: Integration tests for the bug-evidence gate: the regression overlay proves the defect at base and the fix at head, plus result-protocol decoding, evidence custody, invalid carries, failed-execution handling, base-worktree cleanup, secret redaction, and wiring into Check, inline merge and the merge queue with real Git repositories
 # relates: [clutch/gates.py, clutch/merge.py, clutch/mergequeue.py, clutch/redact.py, clutch/seams.py, clutch/stages.py, clutch/tickets.py]
 # owner: engine
-# verified: bc1825a8
-# hash: 2ecd6ab580b1e4060be86e96bc14511ea3aefd8e1812c26c16bb6d6eb7c9060d
+# verified: e6fac1ac
+# hash: 32e1765adae53f51e2da400b993d1d79bce1b2a764f8a092a01d956457faf2c4
 
 import asyncio
 import dataclasses
@@ -20,7 +20,13 @@ from clutch.gates import DEFAULT_GATE_SEVERITY
 from clutch.mergequeue import MergeQueue
 from clutch.seams import ExecutableNotFound
 from clutch.tickets import validate_ticket
-from tests.daemon_helpers import approve, commit, ctx, ready
+from tests.daemon_helpers import (
+    approve,
+    captured_outbox,  # noqa: F401
+    commit,
+    ctx,
+    ready,
+)
 from tests.spool_captures import read_capture
 from tests.stages_helpers import SECRET, STEM, TICKET
 
@@ -54,7 +60,6 @@ async def bug_ready(ctx, *, wrapper=WRAPPER, carries=PRODUCER, custody=True, byp
     )
     path = ctx.repo / f"tickets/{STEM}"
     ctx.fs.write(path / "ticket.md", text.encode())
-    ctx.fs.write(path / "run.md", "".join(f"## {name}\n\n{'ok' if name == 'Outcome' else 'none'}\n\n" for name in stages.RUN_RECORD_SECTIONS).encode())
     evidence = path / "evidence/defect.txt"
     ctx.fs.write(evidence, b"observed defective add\n")
     ticket = dataclasses.replace(validate_ticket(STEM, text, ctx.repo), verification=(("true",),))
@@ -62,6 +67,7 @@ async def bug_ready(ctx, *, wrapper=WRAPPER, carries=PRODUCER, custody=True, byp
         evidence.unlink()
     await commit(ctx, ctx.repo, [f"tickets/{STEM}"], "bug fixture")
     await ctx.git.worktree_add(ctx.repo, ctx.worktree(STEM), STEM, "main")
+    ctx.fs.write(ctx.worktree(STEM) / f"tickets/{STEM}" / "run.md", "".join(f"## {name}\n\n{'ok' if name == 'Outcome' else 'none'}\n\n" for name in stages.RUN_RECORD_SECTIONS).encode())
     ctx.fs.write(ctx.worktree(STEM) / "clutch/thing.py", b"ok fixed\n")
     ctx.fs.write(ctx.worktree(STEM) / PRODUCER, wrapper.encode())
     await commit(ctx, ctx.worktree(STEM), ["clutch/thing.py", PRODUCER], "fix and new regression")
@@ -290,7 +296,7 @@ def test_bug_gate_check_wiring(ctx, monkeypatch, case):
         result = await checked(ctx, ticket)
         failed = case in ("red-head", "missing")
         assert result.outcome == ("gate_failed" if failed else "ok")
-        invoice = stages.Invoice.model_validate_json((ctx.repo / f"tickets/{STEM}/checks.json").read_bytes())
+        invoice = stages.Invoice.model_validate_json((ctx.worktree(STEM) / f"tickets/{STEM}/checks.json").read_bytes())
         [report] = [r for r in invoice.reports if r.code == "bug_evidence"]
         assert report.verdict == ("fail" if failed else "pass")
         assert DEFAULT_GATE_SEVERITY["bug_evidence"] == "hard"
@@ -366,10 +372,10 @@ def test_bug_gate_capture_stays_bounded_after_scrubbing(ctx, monkeypatch):
 
 @pytest.mark.parametrize("mode", ["inline", "queue"])
 @pytest.mark.parametrize("case", ["valid", "red-head", "green-base", "non-bug"])
-def test_bug_gate_merge_wiring(ctx, monkeypatch, mode, case):
+def test_bug_gate_merge_wiring(captured_outbox, ctx, monkeypatch, mode, case):
     async def scenario():
         ticket = await ready(ctx) if case == "non-bug" else await bug_ready(ctx)
-        check_path = ctx.repo / f"tickets/{STEM}/checks.json"
+        check_path = ctx.worktree(STEM) / f"tickets/{STEM}/checks.json"
         assert (await checked(ctx, ticket)).outcome == "ok"
         check_bytes = check_path.read_bytes()
         original = ctx.exec_.run
@@ -396,7 +402,7 @@ def test_bug_gate_merge_wiring(ctx, monkeypatch, mode, case):
             assert result.outcome == "ok", result.findings
             assert await ctx.git.rev_parse(ctx.repo, "main") != before
         assert len(calls) == (0 if case == "non-bug" else 2)
-        assert check_path.read_bytes() == check_bytes
+        assert captured_outbox[f"tickets/{STEM}/checks.json"] == check_bytes
 
     run(scenario())
 
@@ -434,7 +440,7 @@ def test_bug_gate_merge_rebase_regates(ctx, monkeypatch, mode):
 
 @pytest.mark.parametrize("mode", ["inline", "queue"])
 @pytest.mark.parametrize("bypass", [False, True])
-def test_bug_gate_merge_report_custody(ctx, monkeypatch, mode, bypass):
+def test_bug_gate_merge_report_custody(captured_outbox, ctx, monkeypatch, mode, bypass):
     async def scenario():
         ticket = await bug_ready(ctx, custody=True, bypass=bypass)
         gather = stages.gather_evidence
@@ -451,9 +457,8 @@ def test_bug_gate_merge_report_custody(ctx, monkeypatch, mode, bypass):
                     file.write_bytes(data)
 
         monkeypatch.setattr(stages, "gather_evidence", without_custody)
-        path = ctx.repo / f"tickets/{STEM}/checks.json"
+        path = ctx.worktree(STEM) / f"tickets/{STEM}/checks.json"
         ctx.fs.write(path, b"CHECK REPORT MUST NOT BE READ OR REWRITTEN")
-        await commit(ctx, ctx.repo, [f"tickets/{STEM}/checks.json"])
         read = Path.read_text
 
         def guarded(p, *args, **kw):
@@ -468,7 +473,7 @@ def test_bug_gate_merge_report_custody(ctx, monkeypatch, mode, bypass):
         result = await admit(ctx, ticket, mode)
         assert result.outcome == ("ok" if bypass else "gate_failed"), result.findings
         assert (await ctx.git.rev_parse(ctx.repo, "main") == before) != bypass
-        assert path.read_bytes() == b"CHECK REPORT MUST NOT BE READ OR REWRITTEN"
+        assert captured_outbox[f"tickets/{STEM}/checks.json"] == b"CHECK REPORT MUST NOT BE READ OR REWRITTEN"
         assert any(f.code == "bug_evidence" for f in result.findings)
 
     run(scenario())

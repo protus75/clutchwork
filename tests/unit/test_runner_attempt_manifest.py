@@ -4,11 +4,10 @@
 # purpose: Checks that runner.harvest writes evidence attempt manifests for each terminal outcome. Each manifest records call keys, check outputs, SHAs and an excluded-path-filtered diff blob. Harvest still runs when training data is disabled or the diff fails.
 # relates: [clutch/config.py, clutch/evidence/store.py, clutch/redact.py, clutch/runner.py, clutch/seams.py, tests/unit/test_evidence_schema.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: f646854b514e7013696ddc43103a25f54d324a1af82313de492395307c53fcb6
+# verified: e6fac1ac
+# hash: b66abfa6f242d341bc1d1d2952c143e412ebaf1591df765c6820dacf9e8cac5e
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -36,7 +35,6 @@ def test_manifest_harvest(tmp_path, monkeypatch, terminal):
         driver=SimpleNamespace(redactor=Redactor({}), journal=journal),
         git=GitFake(diff_stat="stat", diff=diff, rev_parse=lambda repo, ref: {"main": "base", "sample": "head"}[ref]),
     )
-    monkeypatch.setattr(runner, "lift_outbox", AsyncMock())
 
     async def run(attempt):
         await runner.harvest(ctx, "sample", attempt=attempt, stage="check", terminal=terminal, findings=[], results=())
@@ -75,16 +73,14 @@ def test_disabled_and_failure_preserve_harvest(tmp_path, monkeypatch):
         driver=SimpleNamespace(redactor=Redactor({}), journal=SimpleNamespace(append=lambda *a, **kw: signals.append(a))),
         git=GitFake(diff_stat="stat", diff=ValueError("failed")),
     )
-    lift = AsyncMock()
-    monkeypatch.setattr(runner, "lift_outbox", lift)
 
     def run():
         asyncio.run(runner.harvest(ctx, "sample", attempt=4, stage=None, terminal="abandoned", findings=[], results=()))
 
     run()
+    (tmp_path / "work/tickets/sample/attempts/4/harvest.json").unlink()
     assert not (config.state_dir / "evidence/attempts").exists()
     config.training_data = TrainingData(enabled=True)
     run()
     assert (tmp_path / "work/tickets/sample/attempts/4/harvest.json").is_file()
-    assert lift.await_count == 2
     assert len(signals) == 1

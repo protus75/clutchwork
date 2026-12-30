@@ -5,8 +5,8 @@
 # purpose: Tests intake of host reports: closed schema validation, evidence size limits, evidence custody before enqueue, a single ingest that survives crashes, and a replayed report reaching a regression Check
 # relates: [clutch/__main__.py, clutch/box.py, clutch/daemon.py, clutch/git.py, clutch/inbox.py, clutch/journal.py, clutch/llm.py, clutch/seams.py]
 # owner: clutch/inbox.py
-# verified: 2a074d51
-# hash: f860b09bb7e3b2c490db4f84acf402a59aaeb2df72b7d0df2e5f08314f0005eb
+# verified: e6fac1ac
+# hash: 6e1d4a7f6fe39ac5a2cdf340cce2bbd9c359eb2150f9d2dc6a7540346757c8f5
 
 import asyncio
 import json
@@ -238,7 +238,7 @@ def test_report_replay_to_regression(tmp_path, monkeypatch):
         assert implemented.outcome == "ok", implemented.findings
         checked = await check(ctx, ticket, implemented.artifact, attempt=0)
         assert checked.outcome == "ok", checked.findings
-        invoice = Invoice.model_validate_json((host / f"tickets/{stem}/checks.json").read_text())
+        invoice = Invoice.model_validate_json((ctx.worktree(stem) / f"tickets/{stem}/checks.json").read_text())
         (report,) = [r for r in invoice.reports if r.code == "bug_evidence"]
         assert report.verdict == "pass"
         bug = report.bug_evidence

@@ -42,11 +42,10 @@ from clutch.providers import ADAPTERS, ProviderCallError, ProviderDrought, Provi
 from clutch.reconcile import reconcile
 from clutch.redact import Redactor
 from clutch.seams import Clock, FileSystem, GroupExec, Sleep
-from clutch.stages import DiagnosisMaterial, StageContext, StagesRun, diagnose, lift_outbox, run_stages, ticket_change_findings, write_diagnosis
+from clutch.stages import DiagnosisMaterial, StageContext, StagesRun, diagnose, run_stages, ticket_change_findings, write_diagnosis
 from clutch.status import CLOSED, admission_facts, last_states, run_admission, verdict_refusal
 from clutch.storm import arrival_id
 from clutch.tickets import (
-    HARVEST_FILE,
     REWORK_FILE,
     RUN_FILE,
     Ticket,
@@ -329,9 +328,9 @@ async def drive(ctx: StageContext, ticket: Ticket, *, admission=None) -> str:
         else:
             ticket_sha = await ctx.git.rev_parse(ctx.repo, f"HEAD:{ticket_path(ticket.stem)}")
             consume(ctx.driver.journal, ticket.stem, "diagnosis", ticket_sha)
-            harvest_file = ctx.repo / harvest_path(ticket.stem, run.attempt)
+            harvest_file = ctx.worktree(ticket.stem) / harvest_path(ticket.stem, run.attempt)
             harvest_artifact = Harvest.model_validate_json(harvest_file.read_text()) if harvest_file.is_file() else None
-            record_path = ctx.repo / artifact_path(ticket.stem, RUN_FILE)
+            record_path = ctx.worktree(ticket.stem) / artifact_path(ticket.stem, RUN_FILE)
             material = DiagnosisMaterial(
                 ticket=(ctx.repo / ticket_path(ticket.stem)).read_text(),
                 terminal=result.outcome,
@@ -395,7 +394,6 @@ async def supervise_step(ctx: StageContext, ticket: Ticket, findings: list[Findi
         if isinstance(proposal, ReworkReply) and proposal.tickets:
             lines.extend(["", "## Proposed ticket", "", "````markdown", proposal.tickets[0].ticket, "````"])
         ctx.fs.write(ctx.worktree(ticket.stem) / artifact_path(ticket.stem, REWORK_FILE), ctx.driver.redactor.scrub("\n".join(lines) + "\n").encode())
-        await lift_outbox(ctx, ticket.stem, "rework-proposal", attempt=attempt, only=REWORK_FILE, **({"key_scope": key_scope} if key_scope is not None else {}))
     return None
 
 
@@ -455,7 +453,7 @@ async def failure_terminal(
             extra = reworked.findings or [Finding(code="render_over_bound", message="Rework did not shrink the ticket", paved_road="shrink or split the committed ticket text and rerun drain")]
             if ctx.worktree(ticket.stem).exists():
                 try:
-                    await harvest(ctx, ticket.stem, attempt=attempt, stage=stage, terminal=outcome, findings=[*findings, *extra], results=(reworked,), kind="harvest-rework")
+                    await harvest(ctx, ticket.stem, attempt=attempt, stage=stage, terminal=outcome, findings=[*findings, *extra], results=(reworked,))
                 except Exception:
                     storm_producer_for_config(ctx.config, fs=ctx.fs, journal=ctx.driver.journal, clock=ctx.driver.clock).enqueue(
                         message_class="failure_report",
@@ -579,9 +577,8 @@ async def harvest(
     terminal: str,
     findings: list[Finding],
     results: tuple[StageResult, ...],
-    kind: str = "harvest",
 ) -> None:
-    """Extract the allowlisted failed-run record and lift it through the one outbox lane."""
+    """Extract the allowlisted failed-run record and write it to the worktree outbox."""
     store = EvidenceStore(ctx.config.state_dir, ctx.fs, ctx.fs.read_bytes, ctx.fs.size, ctx.driver.redactor.scrub)
     captures = {}
     for _, name in store.captures(stem, attempt):
@@ -616,7 +613,7 @@ async def harvest(
         events_tail=events_tail,
         wall_seconds=sum(r.cost.seconds for r in results) if results else None,
         usd=sum(r.cost.usd for r in results) if results else None,
-        run_record=record if (ctx.repo / record).is_file() else None,
+        run_record=record if (ctx.worktree(stem) / record).is_file() else None,
     )
     path = ctx.worktree(stem) / harvest_path(stem, attempt)
     ctx.fs.write(path, (ctx.driver.redactor.scrub(artifact.model_dump_json(indent=2)) + "\n").encode())
@@ -647,7 +644,6 @@ async def harvest(
             )
         except Exception as exc:
             ctx.driver.journal.append(EventType.SIGNAL, {"signal": "harvest_failed", "error": ctx.driver.redactor.scrub(f"{type(exc).__name__}: {exc}")}, ticket=stem)
-    await lift_outbox(ctx, stem, kind, attempt=attempt, only=f"attempts/{attempt}/{HARVEST_FILE}")
 
 
 async def harvest_orphan(checkout: Checkout, stem: str, attempt: int) -> None:

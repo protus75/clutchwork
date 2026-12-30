@@ -5,8 +5,8 @@
 # purpose: Runs the production serve soak harness and checks 24-hour member evidence, worker recovery, conflict rungs, refusal of semantic integration red, false-green refusal, owned lifetime cleanup and reproducible reports
 # relates: [clutch/__main__.py, clutch/audit.py, clutch/daemon.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/mergequeue.py]
 # owner: engine
-# verified: 2a074d51
-# hash: c1f16e7283a94dc18e3fa6e99e401e8467e41f133263beb660074db9beb41880
+# verified: e6fac1ac
+# hash: 36be467b7e871fbeea7788ccd42f93b426553f2195f7c9d5c9f017d327408aa7
 
 import asyncio
 import json
@@ -267,6 +267,8 @@ async def test_daemon_soak_requires_member_local_evidence(evidence, monkeypatch,
             capture_stem = {"integration": "semantic", "regating": "mechanical"}[field]
             before = read_capture(member.checkout.config.state_dir, capture_stem, 0, "merge-integration/verify-01.txt")
             write_capture(member.checkout.config.state_dir, capture_stem, 0, "merge-integration/verify-01.txt", b"{}")
+        elif field in {"review", "harvest"}:
+            monkeypatch.setitem(member.fs.outbox, relative[field], b"{}")
         else:
             file = member.root / relative[field]
             before = file.read_bytes()
@@ -286,8 +288,8 @@ async def test_daemon_soak_requires_member_local_evidence(evidence, monkeypatch,
                 or (field == "semantic-facts" and body.get("kind") == CONFLICT_FACTS and e.ticket == "semantic")
                 or (field == "rerun" and body.get("signal") == "merge_conflict_rerun")
                 or (field == "terminal-stage" and e.ticket == "unresolved" and body.get("to") == "gate_failed")
-                or (field == "checks" and e.key == f"ticket-plane/{run[0]}/{run[1]}/checks")
-                or (field == "review-custody" and e.key == f"ticket-plane/{run[0]}/{run[1]}/review")
+                or (field == "checks" and e.ticket == run[0] and body.get("attempt") == run[1] and body.get("signal") == "check_invoice")
+                or (field == "review-custody" and e.ticket == run[0] and body.get("attempt") == run[1] and body.get("signal") == "review_record")
             )
 
         altered = [e for e in original_events if not missing(e)]

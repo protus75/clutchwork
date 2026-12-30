@@ -1,9 +1,7 @@
 """The Implement, Check, and Review stages.
 
 Implement and Review are prompt specs run through the one driver; Check is mechanical. This module
-owns stage-evidence gathering and the stage-terminal OUTBOX lift: each
-stage writes its artifact into `tickets/<stem>/` inside the worktree, and at the stage terminal the
-lift moves it to the canonical tickets dir as ONE ticket-plane commit `clutch(<stem>): <kind>`.
+gathers evidence and writes stage artifacts to the worktree outbox at tickets/<stem>/.
 
 The run's terminal `state_transition` is not written here: that is the runner's.
 """
@@ -81,7 +79,6 @@ from clutch.tickets import validate_ticket as validate_ticket
 HOST_COMMAND_LOCK = asyncio.Semaphore(1)
 
 MAIN = "main"
-LIFT_MAX_BYTES = 256 * 1024
 KNOWN_ARTIFACTS: Mapping[str, type[BaseModel]] = {
     REVIEW_BASELINE_REPORT: ReviewBaselineReport,
 }
@@ -142,7 +139,7 @@ class PackingSlip(Artifact):
     branch: NonBlank
     outcome: Literal["ok", "already_satisfied"]
     summary: NonBlank
-    run_record: NonBlank  # repo-relative path of the lifted run.md
+    run_record: NonBlank  # repo-relative path of the worktree run.md
 
 
 class SeedReview(FrozenModel):
@@ -217,37 +214,39 @@ def read_review(text: str) -> ApprovedInvoice | SnagList | Rma:
 
 
 async def served_review(ctx, stem: str, attempt: int, reviewed: str) -> tuple[str | None, str | None]:
-    """Only the approving call and its committed lift can attest to the served pair."""
+    """Bind the worktree approval to the latest journaled review call."""
     from clutch.driver import unwrap_fence
 
+    review_md = ctx.worktree(stem) / artifact_path(stem, REVIEW_FILE)
+    try:
+        text = review_md.read_text()
+        review = read_review(text)
+    except OSError, ValueError:
+        return None, None
+    if not isinstance(review, ApprovedInvoice) or review.stem != stem or review.reviewed_sha != reviewed or text != render_review(review):
+        return None, None
     events = ctx.driver.journal.read()
-    path = artifact_path(stem, REVIEW_FILE)
-    lifts = ctx.driver.effects.recorded(f"ticket-plane/{stem}/{attempt}/review", ticket=stem)
-    if len(lifts) != 1 or lifts[0]["kind"] != "review" or path not in lifts[0]["paths"]:
-        return None, None
-    commit = lifts[0]["commit"]
-    pinned = await ctx.git._run(ctx.repo, "show", f"{MAIN}:{path}")
-    if await ctx.git.merge_base(ctx.repo, MAIN, commit) != commit or pinned != await ctx.git._run(ctx.repo, "show", f"{commit}:{path}"):
-        return None, None
-    review = read_review(pinned)
-    if not isinstance(review, ApprovedInvoice) or review.stem != stem or review.reviewed_sha != reviewed:
-        return None, None
     calls = [e for e in events if e.type == EventType.EFFECT_COMPLETION and e.ticket == stem and e.key and re.fullmatch(rf"llm/{re.escape(stem)}/{attempt}/review/{attempt}/[1-9][0-9]*", e.key)]
     if not calls:
         return None, None
     call = calls[-1]
     if any(e.key == call.key and e.body != call.body for e in calls):
         return None, None
-    result = call.body["result"]
-    verdict = ReviewVerdict.model_validate_json(unwrap_fence(result["text"]))
-    pair = result["provider"], result["model"]
+    try:
+        result = call.body["result"]
+        verdict = ReviewVerdict.model_validate_json(unwrap_fence(result["text"]))
+        pair = result["provider"], result["model"]
+        cost = call.body["cost"]
+    except KeyError, TypeError, ValueError, AttributeError:
+        return None, None
     if (
         verdict.verdict != "approve"
         or verdict.summary != review.summary
         or verdict.findings != review.findings
         or pair != (review.provider, review.model)
         or any(not isinstance(n, str) or not n.strip() for n in pair)
-        or any(call.body["cost"].get(k) != result[k] for k in ("provider", "model"))
+        or not isinstance(cost, dict)
+        or any(cost.get(k) != result[k] for k in ("provider", "model"))
     ):
         return None, None
     return pair
@@ -303,7 +302,7 @@ class StageContext:
 
 
 async def ticket_change_findings(ctx: StageContext, stem: str, *, expected: str | None = None) -> list[Finding]:
-    """Only ticket.md belongs to the dispatch identity; lifts may freely move main."""
+    """Only ticket.md belongs to the dispatch identity."""
     if expected is None:
         latest = last_transition(ctx.driver.journal.read(), stem) or {}
         if latest.get("to") == "running":
@@ -348,37 +347,6 @@ class Stages:
 
 def _registered_files(outbox: Path) -> list[Path]:
     return [p for p in outbox.rglob("*") if p.is_file() and p.name in KNOWN_ARTIFACTS]
-
-
-def _lift_decision(kind: str, only: str | None, rel: str, is_symlink: bool, size: int) -> Literal["skip", "lift", "too_large"]:
-    if is_symlink:
-        return "skip"
-    if only is not None:
-        selected = rel == only
-    else:
-        selected = (kind == "run-record" and rel == RUN_FILE) or (kind == "review" and rel == REVIEW_FILE) or (kind == "checks" and (rel == CHECKS_FILE or Path(rel).name in KNOWN_ARTIFACTS))
-    if not selected:
-        return "skip"
-    return "too_large" if size > LIFT_MAX_BYTES else "lift"
-
-
-def _lift_files(ctx: StageContext, stem: str, kind: str, only: str | None = None) -> list[Path]:
-    outbox = ctx.worktree(stem) / TICKETS_DIR / stem
-    canonical = ctx.repo / TICKETS_DIR / stem
-    files = []
-    for p in outbox.rglob("*"):
-        if not (p.is_symlink() or p.is_file()):
-            continue
-        rel = p.relative_to(outbox)
-        if rel == Path(TICKET_FILE):
-            continue
-        size = p.lstat().st_size
-        decision = _lift_decision(kind, only, rel.as_posix(), p.is_symlink(), size)
-        if decision == "too_large":
-            raise ArtifactInvalid(p, ValueError(f"artifact is {size} bytes, over the {LIFT_MAX_BYTES}-byte lift limit"))
-        if decision == "lift" and not ((c := canonical / rel).is_file() and c.read_bytes() == p.read_bytes()):
-            files.append(p)
-    return sorted(files)
 
 
 def _validate_reports(paths: Sequence[Path]) -> None:
@@ -470,7 +438,6 @@ async def write_diagnosis(
         model=cost.model,
     )
     ctx.fs.write(ctx.worktree(ticket.stem) / artifact_path(ticket.stem, DIAGNOSIS_FILE), (record.model_dump_json(indent=2) + "\n").encode())
-    await lift_outbox(ctx, ticket.stem, "diagnosis", attempt=attempt, only=DIAGNOSIS_FILE)
     return record
 
 
@@ -586,64 +553,6 @@ async def _base_worktree(ctx: StageContext, kind: str, stem: str, base: str) -> 
     ctx.fs.mkdir(path.parent)
     await ctx.git.worktree_add_detached(ctx.repo, path, base)
     return path
-
-
-async def lift_outbox(ctx: StageContext, stem: str, kind: str, *, attempt: int, only: str | None = None, key_scope: str | None = None) -> str | None:
-    """Move the worktree outbox into the canonical ticket dir as ONE ticket-plane commit; None if empty.
-
-    `ticket.md` is never lifted: it stays read-only to the agent. Keyed with the run
-    sequence, so a same-run re-entry never commits twice. A file byte-equal to its canonical copy is a prior
-    run's artifact the worktree inherited from main, not this stage's output: it is never lifted.
-    """
-    outbox = ctx.worktree(stem) / TICKETS_DIR / stem
-    files = _lift_files(ctx, stem, kind, only)
-    if not files:
-        return None
-    _validate_reports(files)
-
-    async def commit() -> dict:
-        rels = []
-        for src in files:
-            rel = f"{TICKETS_DIR}/{stem}/{src.relative_to(outbox).as_posix()}"
-            ctx.fs.write(ctx.repo / rel, src.read_bytes())
-            ctx.fs.remove(src)
-            rels.append(rel)
-        sha = await ctx.git.commit(ctx.repo, f"clutch({stem}): {kind}", only=rels)
-        return {"kind": kind, "paths": rels, "commit": sha}
-
-    key = "/".join(("ticket-plane", stem, str(scoped_seq(key_scope, attempt)), kind))
-    return (await ctx.driver.effects.run(commit, key=key, ticket=stem))["commit"]
-
-
-async def lift_prior_diff(ctx: StageContext, stem: str, *, attempt: int, diff: str, conflicted: list[str]) -> str | None:
-    """Commit the discarded diff's non-conflicting file sections to the ticket plane."""
-    sections = re.split(r"(?=^diff --git )", diff, flags=re.MULTILINE)
-    kept = []
-    for section in sections:
-        if not section.startswith("diff --git "):
-            continue
-        header = section.splitlines()[0][len("diff --git ") :]
-        # Git quotes unusual paths as C-style strings; ordinary paths may contain spaces.
-        match = re.fullmatch(r'("(?:[^"\\]|\\.)*"|a/.*?) ("(?:[^"\\]|\\.)*"|b/.*)', header)
-        if not match:
-            raise ValueError(f"invalid diff header: {header}")
-        paths = []
-        for name in match.groups():
-            if name.startswith('"'):
-                name = ast.literal_eval("b" + name).decode("utf-8")
-            paths.append(name[2:])
-        if not any(path in conflicted for path in paths):
-            kept.append(section)
-    if not kept:
-        return None
-    rel = f"{TICKETS_DIR}/{stem}/attempts/{attempt}/prior.diff"
-
-    async def commit() -> dict:
-        ctx.fs.write(ctx.repo / rel, "".join(kept).encode())
-        sha = await ctx.git.commit(ctx.repo, f"clutch({stem}): prior-diff", only=[rel])
-        return {"kind": "prior-diff", "paths": [rel], "commit": sha}
-
-    return (await ctx.driver.effects.run(commit, key=f"ticket-plane/{stem}/{attempt}/prior-diff", ticket=stem))["commit"]
 
 
 # --- Implement ----------------------------------------------------------------------------------
@@ -812,7 +721,7 @@ def run_record(reply: ImplementReply | None, cost: Cost, spec: Spec, second_prob
 
 
 async def implement(ctx: StageContext, ticket: Ticket, *, attempt: int) -> StageResult:
-    """Prepare the worktree, run the implement spec in it, and write + lift the run record."""
+    """Prepare the worktree, run the implement spec in it, and write the run record."""
     stem = ticket.stem
     from clutch.journal import run_terminals
 
@@ -863,7 +772,6 @@ async def implement(ctx: StageContext, ticket: Ticket, *, attempt: int) -> Stage
         if result.cost.provider is not None:
             record = artifact_path(stem, RUN_FILE)
             ctx.fs.write(worktree / record, run_record(None, result.cost, spec, [], outcome=result.outcome).encode())
-            await lift_outbox(ctx, stem, "run-record", attempt=attempt)
         return result
     reply = result.artifact
     assert isinstance(reply, ImplementReply)
@@ -876,7 +784,6 @@ async def implement(ctx: StageContext, ticket: Ticket, *, attempt: int) -> Stage
     ]
     record = artifact_path(stem, RUN_FILE)
     ctx.fs.write(worktree / record, run_record(reply, result.cost, spec, second_problem_ids).encode())
-    await lift_outbox(ctx, stem, "run-record", attempt=attempt)
     if reply.outcome in ("premise_failed", "incomplete"):
         return _short(result, reply.outcome, list(reply.findings))
     slip = PackingSlip(
@@ -938,7 +845,7 @@ class Evidence(FrozenModel):
     inserted_lines: int
     diff_budget: int = DIFF_BUDGET_INSERTED
     verification: list[CommandResult]
-    run_record: str | None  # the lifted run.md text, None when absent
+    run_record: str | None  # the worktree run.md text, None when absent
     report_paths: list[str] = []
     report_findings: list[Finding] = []
     is_bug: bool = False
@@ -1102,13 +1009,9 @@ async def gather_evidence(
     evidence = safety if safety is not None else await gather_safety_evidence(ctx, ticket, claimed)
     reports, findings = [], []
     try:
-        _validate_reports(_registered_files(outbox))
-        if stage == "check":
-            reports = [p.relative_to(worktree).as_posix() for p in _lift_files(ctx, stem, "checks") if p.name in KNOWN_ARTIFACTS and p.name != RUN_FILE]
-        elif not evidence.changed_files:
-            from clutch.merge import lifted_report_paths
-
-            reports = await lifted_report_paths(ctx, stem, attempt)
+        registered = _registered_files(outbox)
+        _validate_reports(registered)
+        reports = [p.relative_to(worktree).as_posix() for p in registered]
     except ArtifactInvalid as error:
         findings.append(
             Finding(
@@ -1156,9 +1059,9 @@ async def gather_safety_evidence(
     ticket: Ticket,
     claimed: Literal["ok", "already_satisfied"],
 ) -> Evidence:
-    """Gather the committed metadata once, without verification or base-worktree execution."""
+    """Gather branch metadata and the worktree run record without executing Verification."""
     stem = ticket.stem
-    run_md = ctx.repo / artifact_path(stem, RUN_FILE)
+    run_md = ctx.worktree(stem) / artifact_path(stem, RUN_FILE)
     changed = await ctx.git.diff_names(ctx.repo, MAIN, stem)
     return Evidence(
         stem=stem,
@@ -1557,7 +1460,7 @@ class ScopeFenceGate:
 class VerificationGate:
     """The ticket's own `## Verification` commands, with base-red failures attributed to main.
 
-    An empty `ok` diff needs current checks-lift report custody.
+    An empty `ok` diff needs a registered worktree report.
     """
 
     code = "verification"
@@ -1580,7 +1483,7 @@ class VerificationGate:
                     code=self.code,
                     message="the branch carries no committed change",
                     paved_road="commit code on the branch, produce a registered report through"
-                    " Verification and leave it uncommitted for the checks lift, or"
+                    " Verification and leave it uncommitted in the worktree outbox, or"
                     " reply already_satisfied if every criterion already holds",
                 )
             )
@@ -1915,7 +1818,7 @@ async def check_candidates(ctx, ticket, attempt):
 
 
 async def check(ctx: StageContext, ticket: Ticket, slip: PackingSlip, *, attempt: int) -> StageResult:
-    """Invoicing: run the mechanical gates on the branch head, write + lift `checks.json`."""
+    """Invoicing: run the mechanical gates on the branch head, write `checks.json`."""
     with ctx.driver.stage(stem=ticket.stem, attempt=attempt, surface="check") as event:
         result = await _check(ctx, ticket, slip, attempt=attempt)
         event.end(result.outcome)
@@ -1978,7 +1881,7 @@ async def _check(ctx: StageContext, ticket: Ticket, slip: PackingSlip, *, attemp
     )
     ctx.fs.write(ctx.worktree(stem) / artifact_path(stem, CHECKS_FILE), (invoice.model_dump_json(indent=2) + "\n").encode())
     try:
-        await lift_outbox(ctx, stem, "checks", attempt=attempt)
+        _validate_reports(_registered_files(outbox))
     except ArtifactInvalid as error:
         ctx.fs.remove(error.path)
         ctx.fs.remove(outbox / CHECKS_FILE)
@@ -1988,9 +1891,6 @@ async def _check(ctx: StageContext, ticket: Ticket, slip: PackingSlip, *, attemp
             message=f"invalid registered artifact: {error.error}",
             paved_road="produce the report through its named Verification command",
         )
-        return refused([finding], Cost(seconds=active_seconds()), artifact=invoice.model_copy(update={"passed": False}))
-    except GitError as error:
-        finding = Finding(code="verification", message=f"checks lift failed: {error}", paved_road="repair the ticket-plane Git failure and rerun Check")
         return refused([finding], Cost(seconds=active_seconds()), artifact=invoice.model_copy(update={"passed": False}))
     ctx.driver.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": attempt, "invoice": invoice.model_dump(mode="json")}, ticket=stem)
     cost = Cost(seconds=active_seconds())
@@ -2028,7 +1928,7 @@ async def review(ctx: StageContext, ticket: Ticket, invoice: Invoice, *, attempt
     stem = ticket.stem
     reviewed = await ctx.git.rev_parse(ctx.repo, stem)
     diff = await ctx.git.diff(ctx.repo, MAIN, stem)
-    prior_path = ctx.repo / artifact_path(stem, REVIEW_FILE)
+    prior_path = ctx.worktree(stem) / artifact_path(stem, REVIEW_FILE)
     try:
         prior = read_review(prior_path.read_text()) if prior_path.is_file() else None
     except ValueError:
@@ -2087,7 +1987,6 @@ async def review(ctx: StageContext, ticket: Ticket, invoice: Invoice, *, attempt
         model=result.cost.model,
     )
     ctx.fs.write(ctx.worktree(stem) / artifact_path(stem, REVIEW_FILE), render_review(artifact).encode())
-    await lift_outbox(ctx, stem, "review", attempt=attempt)
     ctx.driver.journal.append(EventType.SIGNAL, {"signal": "review_record", "attempt": attempt, "review": artifact.model_dump(mode="json")}, ticket=stem)
     if verdict.verdict == "approve":
         return _short(result, "ok", [], artifact)

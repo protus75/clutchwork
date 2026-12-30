@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from clutch.mergequeue import MergeQueue
 
 import duckdb
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 from clutch import index
 from clutch.artifacts import Artifact, Cost, Finding, NonBlank, StageResult, refused
@@ -36,15 +36,17 @@ from clutch.git import GitError
 from clutch.journal import Event, EventType
 from clutch.providers import child_env
 from clutch.stages import (
-    KNOWN_ARTIFACTS,
     MAIN,
     ApprovedInvoice,
+    ArtifactInvalid,
     StageContext,
+    _registered_files,
+    _validate_reports,
     dirty_code,
     read_review,
     ticket_change_findings,
 )
-from clutch.tickets import REVIEW_FILE, RUN_FILE, TICKETS_DIR, Ticket, TicketInvalid, artifact_path, ticket_path, validate_ticket
+from clutch.tickets import REVIEW_FILE, TICKETS_DIR, Ticket, TicketInvalid, artifact_path, ticket_path, validate_ticket
 
 # Versions the merge contract in the provenance slot, like the mechanical Check.
 MERGE_SPEC_VERSION = 1
@@ -62,7 +64,7 @@ def compose_pipeline(ctx: StageContext, *, escalate: Callable[[Event], None], co
 
 
 class Candidate(BaseModel):
-    """What the merge-only gates judge: the rebased branch plus main's ticket and pinned review."""
+    """What the merge-only gates judge: the rebased branch plus main's ticket and the worktree approval."""
 
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
@@ -70,7 +72,7 @@ class Candidate(BaseModel):
     reviewed_sha: NonBlank  # the branch head Review saw, before the rebase
     changed_files: list[str]
     ticket_text: str
-    review_text: str | None  # main's `review.md`, None when absent
+    review_text: str | None  # worktree `review.md`, None when absent
     provenance_findings: list[Finding] = []
 
 
@@ -102,7 +104,7 @@ class PostRebaseGate:
 
     def check(self, artifact: Candidate, workspace: Path) -> GateReport:
         findings = [
-            Finding(code=self.code, path=p, message=f"the branch commits ticket-plane file {p}", paved_road="leave outbox files uncommitted; the driver lifts them")
+            Finding(code=self.code, path=p, message=f"the branch commits ticket-plane file {p}", paved_road="leave outbox files uncommitted in the worktree outbox")
             for p in artifact.changed_files
             if p.startswith(f"{TICKETS_DIR}/")
         ]
@@ -121,7 +123,7 @@ class ApprovalGate:
         path = artifact_path(artifact.stem, REVIEW_FILE)
         road = f"re-run `engine run {artifact.stem}` so Review approves the current branch head"
         if artifact.review_text is None:
-            return self._fail(path, "no review.md on main", road)
+            return self._fail(path, "no review.md in worktree outbox", road)
         try:
             review = read_review(artifact.review_text)
         except ValueError as e:
@@ -193,7 +195,7 @@ def squash_message(ticket: Ticket, reviewed_sha: str) -> str:
 
 def read_candidate(ctx: StageContext, ticket: Ticket, reviewed: str, changed_files: list[str]) -> Candidate:
     stem = ticket.stem
-    review_md = ctx.repo / artifact_path(stem, REVIEW_FILE)
+    review_md = ctx.worktree(stem) / artifact_path(stem, REVIEW_FILE)
     return Candidate(
         stem=stem,
         reviewed_sha=reviewed,
@@ -348,8 +350,14 @@ async def write_squash(ctx: StageContext, ticket: Ticket, reviewed: str, *, atte
 
     async def squash() -> dict:
         if not await ctx.git.diff_names(ctx.repo, MAIN, stem):
-            if not await lifted_report_paths(ctx, stem, attempt) or await dirty_code(ctx, stem):
-                raise ValueError("report admission requires current checks-lift custody and a clean code tree; rerun Check with a registered Verification report")
+            reports = _registered_files(ctx.worktree(stem) / TICKETS_DIR / stem)
+            road = "report admission requires a schema-valid registered report in the worktree outbox and a clean code tree; rerun Check with a registered Verification report"
+            if not reports or await dirty_code(ctx, stem):
+                raise ValueError(road)
+            try:
+                _validate_reports(reports)
+            except ArtifactInvalid as exc:
+                raise ValueError(road) from exc
             return {"commit": None}
         status = (await ctx.git.status_porcelain(ctx.repo, "-z")).split("\0")
         modified = any(record[3:] == "config.yaml" and "M" in record[:2] for record in status)
@@ -403,36 +411,6 @@ async def write_squash(ctx: StageContext, ticket: Ticket, reviewed: str, *, atte
         ctx.driver.journal.append(EventType.STATE_TRANSITION, body, ticket=stem)
     await refresh_index(ctx)
     return Admission(produced_by_spec_version=MERGE_SPEC_VERSION, produced_at_sha=commit or await ctx.git.rev_parse(ctx.repo, MAIN), stem=stem, commit=commit, reviewed_sha=reviewed)
-
-
-async def lifted_report_paths(ctx: StageContext, stem: str, attempt: int) -> list[str]:
-    """Read this run's checks completion and matching committed blobs, never checkout copies."""
-    key = f"ticket-plane/{stem}/{attempt}/checks"
-    completed = ctx.driver.effects.recorded(key, ticket=stem)
-    if not completed:
-        return []
-    result = completed[-1]
-    if not isinstance(result, dict) or result.get("kind") != "checks" or not isinstance(result.get("commit"), str) or not result["commit"].strip() or not isinstance(result.get("paths"), list):
-        return []
-    paths = []
-    try:
-        if await ctx.git.merge_base(ctx.repo, MAIN, result["commit"]) != result["commit"]:
-            return []
-        for rel in result["paths"]:
-            if not isinstance(rel, str):
-                continue
-            path = Path(rel)
-            if path.as_posix() != rel or ".." in path.parts or not rel.startswith(f"{TICKETS_DIR}/{stem}/") or path.name == RUN_FILE or path.name not in KNOWN_ARTIFACTS:
-                continue
-            lifted = await ctx.git.rev_parse(ctx.repo, f"{result['commit']}:{rel}")
-            if await ctx.git.rev_parse(ctx.repo, f"{MAIN}:{rel}") != lifted:
-                continue
-            text = await ctx.git._run(ctx.repo, "show", f"{MAIN}:{rel}")
-            KNOWN_ARTIFACTS[path.name].model_validate_json(text)
-            paths.append(rel)
-    except GitError, ValidationError:
-        return []
-    return paths
 
 
 async def retire(ctx: StageContext, stem: str) -> None:

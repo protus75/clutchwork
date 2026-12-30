@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 2b6ddfa9
-hash: 99cd75f8fa7760763bc6e2d251561d62d4ef02a2ae0fa7b5bf1c339c73da711d
+verified: e6fac1ac
+hash: 1d8369edf9f30f9fc3f0da79b2ddef4c014d7f4083d4eab6076eed5f6a5a300c
 -->
 # How ClutchWork works
 
@@ -91,7 +91,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `ticket new <stem> --kind feature\|bug\|chore\|graphics` | no | Writes `tickets/<stem>/ticket.md` with section placeholders for the selected kind (default `feature`) and `state: draft`, and lints it. Confirm drafts with `clutch ticket confirm`. Bugs include `## Regression`, require `--evidence <file>...`, and copy those files into `tickets/<stem>/evidence/`. Refuses a bad, reserved, or existing stem, or unknown kind (exit 2); successful authorship exits 0. |
 | `ticket order <stem> [--priority P0\|P1\|P2\|P3] [--runs-before [stem ...]]` | no | Validates and edits priority and/or runs-before ordering in the working tree; a bare `--runs-before` removes the section. Refuses a running ticket while an engine is live, and settled, rejected, missing or invalid tickets. An interrupted run with no live engine is editable. |
 | `ticket review <stem>` | no | Reviews the named ticket committed on `main` against merged code and journals its verdict and ticket blob SHA. A ticket with an unmerged dependency gets a provisional review that is printed but not journaled, so the drain reviews it again before its first run. Refuses missing, invalid, settled, or rejected tickets without a model call. Prints findings and exits 0 on approve, 1 on snag or rma. |
-| `engine run <stem>` | yes | Reconciles orphans, validates the named ticket and drives it through every stage. Refuses a stem that is missing, invalid, merged, not `confirmed`, or has unmerged dependencies. |
+| `engine run <stem>` | yes | Reconciles orphans, validates the named ticket and drives it through every stage. The worktree holds uncommitted stage artifacts until cleanup. Refuses a stem that is missing, invalid, merged, not `confirmed`, or has unmerged dependencies. |
 | `engine drain [--detach] [--parked STEM] [--deadline ISO]` | yes | Runs every eligible ticket to quiescence (section 7.1); `--detach` starts its own session and appends to `<state_dir>/drain.out`. The self-upgrade re-exec sets `--parked` and `--deadline`, not the operator. |
 | `engine serve [--detach]` | yes | Runs the continuous daemon until `engine kill`, `engine stop`, or a signal (section 7.2). `--detach` appends to `<state_dir>/serve.out` and checks startup briefly. |
 | `engine retro` | try | Runs a retro report only when invoked, now or queued on the running engine (section 9.5); refuses while a non-engine holder has the lock. |
@@ -203,13 +203,11 @@ when ticket lint fails. A malformed coverage gate is a lint finding.
 
 ### 3.3 What the engine writes back
 
-Stages write into an outbox in the ticket's worktree (`tickets/<stem>/` inside it). The lift
-copies each selected new or changed artifact to the main checkout's `tickets/<stem>/` and commits it on `main`
-as `clutch(<stem>): <kind>`, once per attempt (an Effect, section 10.2). `ticket.md` is never
-lifted from a worktree: the agent cannot edit its own ticket. Each lift takes only its named artifact,
-skips symlinks without error, and refuses a file over 256 KB.
+Stages write uncommitted artifacts under `tickets/<stem>/` in the ticket worktree.
+Each stage reads its inputs there. The engine leaves `ticket.md` read-only and removes
+the outbox with the worktree. Check and Review also record evidence in the journal.
 
-| Lift kind | File |
+| Artifact | File |
 |---|---|
 | `run-record` | `run.md` (the Implement run record) |
 | `checks` | `checks.json` (Check's report), plus registered report artifacts |
@@ -219,7 +217,7 @@ skips symlinks without error, and refuses a file over 256 KB.
 | `diagnosis` | `diagnosis.json` |
 | `rework-proposal` | `rework.md` (the supervisor's refused or escalated edit) |
 
-Other engine commits on `main`: `ticket` (Author), `confirmed`, `rejected`, `rework`, `clutch(decisions): <id>` (a triage decision record), `clutch: retro NNNNNN`, `clutch(<stem>): undo refused rework`, and the squash merge itself. Check's `clutch(<stem>): autofix` and `clutch(<stem>): meta` commits land on the ticket branch, not on `main`.
+Engine commits on `main`: `ticket` (Author), `confirmed`, `rejected`, `rework`, `clutch(decisions): <id>` (a triage decision record), `clutch: retro NNNNNN`, `clutch(<stem>): undo refused rework`, and the squash merge itself. Check's `clutch(<stem>): autofix` and `clutch(<stem>): meta` commits land on the ticket branch, not on `main`.
 
 ## 4. A ticket's run
 
@@ -236,8 +234,9 @@ created at the merge base for base-red reruns and the bug gate, and removed afte
 ### 4.2 Implement
 
 The `implement` prompt (`clutch/specs/implement.md`) gets the ticket text, its `## Context` files plus
-`config.context_files`, and a "Prior attempts" block (last terminal, findings, diagnosis lessons,
-log tails) when this is a retry. A conflict rerun marker also adds the discarded run record, approval findings, and non-conflicting prior diff as reference material. Context entries may select a Python top-level definition or
+`config.context_files`, and a "Prior attempts" block on retries. Journaled terminal outcomes and
+diagnosis lessons survive cleanup. A conflict rerun marker tells Implement to re-derive the
+change against current main. Context entries may select a Python top-level definition or
 assignment (`path.py::Name`), a class method (`path.py::Class.method`), or a Markdown heading
 (`path.md#Heading`), including its subheadings. Heading text may start with the selector followed
 by a space. Selectors must resolve uniquely, and a file cannot be listed both whole and by section.
@@ -266,7 +265,7 @@ restores the code. It forbids asserting values a
 default, zero, or shared fixture would produce anyway, and asks retries to check every assertion
 this way, not only the one named by a finding.
 
-The engine writes `run.md` from the reply and lifts it. Each `second_problems` entry is filed to
+The engine writes `run.md` from the reply in the worktree. Each `second_problems` entry is filed to
 the Suggestion Box as a `suggestion`.
 
 ### 4.3 Check
@@ -279,9 +278,9 @@ the Suggestion Box as a `suggestion`.
    pre-existing failure, excluded from the verdict and filed once to the Suggestion Box. A command naming a branch-only path is never base-red.
 5. Runs the render command for graphics `command` tickets, then the engine Check gates (section 5.1).
 6. Runs triggered host checks in config order, attributing failures also red at base to main.
-7. Writes and lifts `checks.json`. After a successful lift, Check journals a `check_invoice` signal for either outcome. A refused lift produces no signal. Review journals `review_record` after its lift returns.
+7. Writes `checks.json` in the worktree and validates registered reports. Check journals a `check_invoice` signal for either gate outcome once validation succeeds. An invalid report prevents that signal. Review journals `review_record` after writing `review.md`.
 
-Escape attribution uses the latest Check and Review signals for the admitted attempt before merge admission. Retro and stats use the latest Check signal per ticket and attempt in their windows. The scorecard counts gate observations and durations at the position of that latest signal in the retro window. These readers ignore historical lift commits for Check and Review evidence.
+Escape attribution uses the latest Check and Review signals for the admitted attempt before merge admission. Retro and stats use the latest Check signal per ticket and attempt in their windows. The scorecard counts gate observations and durations at the position of that latest signal in the retro window.
 
 A hard gate failure ends the attempt `gate_failed`. Soft failures are recorded and the run
 continues. `already_satisfied` stops here: there is no diff to review.
@@ -289,7 +288,7 @@ continues. `already_satisfied` stops here: there is no diff to review.
 ### 4.4 Review
 
 The `review` prompt (`clutch/specs/review.md`) gets the ticket, the branch diff, and the previous review's
-findings when it snagged, in a read-only session. It reports every defect in one pass, listing each
+findings when a snag remains in the worktree, in a read-only session. It reports every defect in one pass, listing each
 instance of a repeated flaw separately and marking findings that remain open. Verdicts: `approve`, `snag` (findings: `logic`, `acceptance`, `scope`, `leak`), or `rma`
 (the ticket itself is wrong). `review.md` records the verdict and the reviewed branch head
 (`reviewed_sha`). Review also snags a stale or missing doc update. Only `approve` continues;
@@ -309,6 +308,10 @@ Inline merge:
 4. Squash-commits onto `main`: subject `clutch(<stem>): <first Goal line>`, trailers
    `clutch-ticket: <stem>` and `clutch-reviewed-sha: <sha>`. Journals `to: merged`.
 5. Removes the worktree and deletes the branch.
+
+For an empty branch diff, admission requires a clean code tree and at least one registered
+report in the worktree outbox. All registered reports must pass schema validation. Admission
+then records a null commit and retires the worktree without changing `main`.
 
 Inline merge does not run merge strategies or the conflict ladder; a rebase
 conflict is simply refused.
@@ -338,7 +341,7 @@ conflict is simply refused.
 |---|---|
 | `ticket_schema` | The ticket on `main` no longer lints. |
 | `post_rebase_regate` | The branch commits anything under `tickets/`, or the rebase was refused. |
-| `correctness_review` | `review.md` on `main` is not an `approve` of the branch head that was reviewed. |
+| `correctness_review` | `review.md` in the worktree outbox is not an `approve` of the branch head that was reviewed. |
 
 ### 5.2 Bug tickets
 
@@ -407,8 +410,7 @@ After any other non-ok terminal, `runner.drive` does, in order:
 ### 6.2 Harvest
 
 `attempts/<n>/harvest.json` records the stage, terminal, findings, diff stat, the last 4,000
-characters of the stage logs and of the provider event stream, time, and cost. It is lifted as
-`clutch(<stem>): harvest` and feeds the next attempt's "Prior attempts" block. When training data is enabled, harvest also writes a `clutch.evidence.attempt/1.0` manifest with the filtered diff and check output blobs under `evidence/attempts/<stem>/<run_seq>/<attempt>.json`. A harvest failure is
+characters of the stage logs and of the provider event stream, time, and cost. Diagnosis reads it from the worktree before cleanup. When training data is enabled, harvest also writes a `clutch.evidence.attempt/1.0` manifest with the filtered diff and check output blobs under `evidence/attempts/<stem>/<run_seq>/<attempt>.json`. A harvest failure is
 journaled and never blocks the terminal.
 
 ### 6.3 Diagnosis
@@ -426,7 +428,7 @@ A `majority-verdict` panel on the diagnose route runs N member diagnoses and wri
 An over-long lesson is trimmed at a word boundary and its index recorded in `diagnosis.json` `trimmed_lessons` rather than refused.
 
 If a cap is already spent or the worktree is gone, the verdict is a mechanical `abandon-human`
-with no model call. If the worktree exists, `diagnosis.json` is lifted and a `diagnosis` signal is journaled; if it is gone, no `diagnosis.json` is written or lifted and only the journaled `diagnosis` signal records the mechanical verdict.
+with no model call. If the worktree exists, the engine writes `diagnosis.json` there and a `diagnosis` signal is journaled; if it is gone, no `diagnosis.json` is written and only the journaled `diagnosis` signal records the mechanical verdict.
 
 ### 6.4 Caps and escalation
 
@@ -482,7 +484,7 @@ terminal carries a Reject routing marker. `ticket reject` refuses settled stems.
 - **`ticket reject <stem>` (kill)** stamps `state: rejected`, commits it, and files one Suggestion Box
   `failure_report` per confirmed ticket that depended on it ("re-wire, re-scope, or reject it").
   Those dependents stay blocked.
-- **Supervisor keep:** inside `runner.drive` and merge-route `TicketWriter.consume_result`, a `premise_failed` routed to the Reject queue, or a routed `gate_failed` with a spent cap, meets supervisor-mode Rework with the lineage's diagnosis lessons. It needs a worktree and budget below `caps.supervise` (default 2, counted since the last operator keep). It excludes `ticket_changed` and `abandoned` (operator decisions), provider/runtime failures (`infra_error`, `timeout`, `invalid_artifact`, `incomplete`, or provider drought, which ticket edits cannot fix). The idle step also takes attempts that already requested Rework, using the `sup` key scope so their Effect keys do not replay. The serve idle point before dispatch and drain between tickets also run this step for Reject-queue stems, including legacy `reject_arrival` entries, with no attempt since the last operator keep. They lazily prepare providers only for eligible stems and use a detached worktree from `main`, removed and pruned through git after the step. The idle hook journals no terminal. Every attempt journals one `supervisor_attempt` signal with the stem in its body before Rework and, for a terminal-path attempt, before the terminal, whether approved, refused, or escalated. On a terminal path a reviewed update publishes before the terminal; after the terminal, a `supervise` draw and `reject_verdict keep actor: supervisor` with the new ticket blob start a fresh lineage and release the stem for re-offer. The idle hook records the same draw and keep after an approved update. Refused, snagged, or escalated edits lift `rework.md` as `rework-proposal` (before the terminal on a terminal path) and leave the stem queued. A terminal path without a worktree, or either path with spent supervisor budget, makes no call or proposal.
+- **Supervisor keep:** inside `runner.drive` and merge-route `TicketWriter.consume_result`, a `premise_failed` routed to the Reject queue, or a routed `gate_failed` with a spent cap, meets supervisor-mode Rework with the lineage's diagnosis lessons. It needs a worktree and budget below `caps.supervise` (default 2, counted since the last operator keep). It excludes `ticket_changed` and `abandoned` (operator decisions), provider/runtime failures (`infra_error`, `timeout`, `invalid_artifact`, `incomplete`, or provider drought, which ticket edits cannot fix). The idle step also takes attempts that already requested Rework, using the `sup` key scope so their Effect keys do not replay. The serve idle point before dispatch and drain between tickets also run this step for Reject-queue stems, including legacy `reject_arrival` entries, with no attempt since the last operator keep. They lazily prepare providers only for eligible stems and use a detached worktree from `main`, removed and pruned through git after the step. The idle hook journals no terminal. Every attempt journals one `supervisor_attempt` signal with the stem in its body before Rework and, for a terminal-path attempt, before the terminal, whether approved, refused, or escalated. On a terminal path a reviewed update publishes before the terminal; after the terminal, a `supervise` draw and `reject_verdict keep actor: supervisor` with the new ticket blob start a fresh lineage and release the stem for re-offer. The idle hook records the same draw and keep after an approved update. Refused, snagged, or escalated edits write `rework.md` to the worktree outbox (before the terminal on a terminal path) and leave the stem queued. A terminal path without a worktree, or either path with spent supervisor budget, makes no call or proposal.
 - **Machine keep:** drain and serve use `awaiting_operator` and `reofferable` to hold queued stems with a spent cap, `ticket_changed`, or `merge_conflict_rerun_spent` and re-offer others with budget. `record_reoffer` journals `keep actor: machine` for a queued stem, then draws `retry` unless the terminal is `premise_failed` without escalation, carries `provider_drought` or `conflict_rerun`, or is `infra_error` or `timeout` without an escalation rung. A machine keep never resets caps. The snapshot holds Reject-queue stems only when they await the operator (content parks remain separate).
 - `ticket confirm` on a `draft` ticket promotes it to `confirmed` instead.
 
@@ -587,11 +589,10 @@ For each candidate, in pick order:
    Resolve and its review may nest inside the merge stage, and visual review and meta fill may nest inside Check on the same driver.
    Resolved contents must have no markers and receive an approving call of the unchanged review
    surface over the resolution delta before the full safety and integration tiers run. The call
-   writes no review record and lifts no outbox; the old approval alone cannot authorize the repair.
+   writes no review record; the old approval alone cannot authorize the repair.
    Ineligible conflicts, decline, invalid replies and review refusals abort the rebase and return
    a refused `StageResult` with finding code `merge_conflict_rerun`. After admission unwinds,
-   the consuming writer lifts the discarded diff's non-conflicted files to
-   `tickets/<stem>/attempts/<n>/prior.diff` as reference, journals
+   the consuming writer journals
    `merge_conflict_rerun` with the discarded attempt number, and retires the branch and worktree
    through git (remove + prune). The `gate_failed` terminal carries `conflict_rerun: true`:
    the ticket is re-offered for fresh Implement from current `main`, with no retry draw or

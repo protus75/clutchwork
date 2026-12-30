@@ -4,8 +4,8 @@
 # purpose: Checks that scoped run sequences give separate LLM and ticket-plane effect keys across the driver, outbox lift, rework, review and requisition
 # relates: [clutch/artifacts.py, clutch/daemon.py, clutch/driver.py, clutch/enginelog.py, clutch/journal.py, clutch/llm.py, clutch/llmeffect.py]
 # owner: engine
-# verified: c015c627
-# hash: 1267f415504e6d510647e1cde9bf485ea7158594c9ce0dcbba0763d4525d1f27
+# verified: e6fac1ac
+# hash: 32ac3f3a4f6325e44720f67b3fafc9fb9841877be73a322bbe4a0fe8842604ff
 import asyncio
 import json
 from datetime import UTC, datetime
@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 import pytest
 from pydantic import BaseModel
 
-from clutch import daemon, rework, stages
+from clutch import daemon, rework
 from clutch.artifacts import Cost, StageResult
 from clutch.driver import Driver, LlmStage, Spool
 from clutch.enginelog import EngineLog
@@ -79,25 +79,6 @@ def test_driver_scoped_effect_and_integer_sequence(tmp_path):
     assert len(stage_events) == 4
     assert all(type(event["run_seq"]) is int and event["run_seq"] == 0 for event in stage_events)
     assert type(run_seq(journal.read(), "item")) is int and run_seq(journal.read(), "item") == 0
-
-
-def test_lift_keys(tmp_path, monkeypatch):
-    keys = []
-
-    async def effect(action, *, key, ticket):
-        keys.append(key)
-        return {"commit": "sha"}
-
-    ctx = SimpleNamespace(worktree=lambda _: tmp_path, driver=SimpleNamespace(effects=SimpleNamespace(run=effect)))
-    monkeypatch.setattr(stages, "_lift_files", lambda *args: [tmp_path / "out"])
-    monkeypatch.setattr(stages, "_validate_reports", lambda _: None)
-
-    async def run():
-        await stages.lift_outbox(ctx, "item", "checks", attempt=4, key_scope="sup")
-        await stages.lift_outbox(ctx, "item", "checks", attempt=4)
-
-    asyncio.run(run())
-    assert keys == ["ticket-plane/item/sup-4/checks", "ticket-plane/item/4/checks"]
 
 
 def test_apply_rework_scoped_publication(tmp_path, monkeypatch):

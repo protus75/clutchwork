@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: bc1825a8
-hash: 5cd2dbeb7fa096ba6ad37de3e98ce4981acf2c081efebbfcd951a194a1bd16f0
+verified: e6fac1ac
+hash: abb25dc0f2367a8be3f6f07c127a1552f72efdf40dc0876413af230512a4f701
 -->
 # Running ClutchWork on a host
 
@@ -77,7 +77,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `coverage gate` | Yes | Run a unit command and check its coverage report. |
 | `ticket new` | Yes | Create and lint a ticket skeleton. |
 | `ticket order` | Yes | Validate and edit a ticket's priority or runs-before ordering. |
-| `engine run` | No | Validate the named ticket and run it through the pipeline. |
+| `engine run` | No | Validate the named ticket and run it through the pipeline. Stage artifacts stay uncommitted in the ticket worktree until cleanup. |
 | `ticket confirm` | Yes | Apply or publish a keep verdict after interactive confirmation. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
 | `ticket reject` | Yes | Apply or publish a reject verdict with an optional `--reason` after interactive confirmation. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
 | `engine drain` | No | Run eligible tickets to quiescence. `--detach` runs in its own session, surviving terminal or editor closing, and appends output to `<state_dir>/drain.out`. |

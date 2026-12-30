@@ -5,8 +5,8 @@
 # purpose: Shared daemon and merge-queue test scaffolding over in-memory fake seams: CoreRig, LiveDrain, the ctx and tickets fixtures, ticket readiness and approval, conflict setup, scripted host checks, pause-consumer construction, and import-closure and wiring assertions
 # relates: [clutch/__main__.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/drain.py, clutch/driver.py, clutch/git.py]
 # owner: engine
-# verified: 38957300
-# hash: 755ec1674fe172221710689a833462c62cf2c130f93ba8a33dcba8b96252ecc1
+# verified: e6fac1ac
+# hash: 748a4f0245ffd95679b024029567c8f580605040e3ba9a998a04ac2e05ee63f1
 
 import ast
 import asyncio
@@ -352,18 +352,16 @@ async def approve(ctx, ticket, sha=None):
         produced_by_spec_version=1, produced_at_sha=sha, stem=ticket.stem, reviewed_sha=sha, verdict="approve", summary="approved", findings=[], spec_version="1.0", provider="fake", model="fake"
     )
     path = f"tickets/{ticket.stem}/review.md"
-    ctx.fs.write(ctx.repo / path, render_review(review).encode())
-    await commit(ctx, ctx.repo, [path], "review")
+    ctx.fs.write(ctx.worktree(ticket.stem) / path, render_review(review).encode())
 
 
-async def ready(ctx, stem=STEM, *, changes=None, fence=("clutch/thing.py",), verification=(("true",),), priority="P2", lifted=False, commits=None):
+async def ready(ctx, stem=STEM, *, changes=None, fence=("clutch/thing.py",), verification=(("true",),), priority="P2", commits=None):
     text = TICKET.format(bypass="").replace("priority: P2", f"priority: {priority}")
     text = text.replace("## Scope fence\n- clutch/thing.py", "## Scope fence\n" + "\n".join("- " + f for f in fence))
     root = ctx.repo / "tickets" / stem
     ctx.fs.write(root / "ticket.md", text.encode())
     record = "".join(f"## {name}\n\n{'ok' if name == 'Outcome' else 'none'}\n\n" for name in stages.RUN_RECORD_SECTIONS)
-    ctx.fs.write(root / "run.md", record.encode())
-    await commit(ctx, ctx.repo, [f"tickets/{stem}"], "ticket and run record")
+    await commit(ctx, ctx.repo, [f"tickets/{stem}"], "ticket")
     ticket = dataclasses.replace(validate_ticket(stem, text, ctx.repo), verification=verification)
     from clutch.caps import capability
     from clutch.requisition import review_input_identity
@@ -381,8 +379,7 @@ async def ready(ctx, stem=STEM, *, changes=None, fence=("clutch/thing.py",), ver
             ctx.fs.write(ctx.worktree(stem) / path, data.encode())
         await commit(ctx, ctx.worktree(stem), list(batch))
     await approve(ctx, ticket)
-    if lifted:
-        ctx.fs.remove(ctx.worktree(stem) / "tickets" / stem / "run.md")
+    ctx.fs.write(ctx.worktree(stem) / "tickets" / stem / "run.md", record.encode())
     return ticket
 
 
@@ -496,3 +493,25 @@ def assert_reachable(sources):
                 pending.append(node.module)
                 pending.extend(f"{node.module}.{alias.name}" for alias in node.names)
     assert "clutch.daemon" in reached
+
+
+@pytest.fixture
+def captured_outbox(monkeypatch):
+    """Retain only writes under <stem>/tickets/<stem> before cleanup."""
+    from clutch.seams import LocalFileSystem
+
+    captured = {}
+
+    def observe(write):
+        def capture(fs, path, data):
+            write(fs, path, data)
+            for parent in Path(path).parents:
+                if parent.parent.name == "tickets" and parent.parent.parent.name == parent.name:
+                    captured[Path(path).relative_to(parent.parent.parent).as_posix()] = data
+                    break
+
+        return capture
+
+    for cls in (FakeFileSystem, LocalFileSystem):
+        monkeypatch.setattr(cls, "write", observe(cls.write))
+    return captured

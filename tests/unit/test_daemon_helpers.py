@@ -5,8 +5,8 @@
 # purpose: Tests the contracts of the shared daemon test helpers (CoreRig, LiveDrain, ctx, approval, conflict, import-closure and wiring assertions) against fake seams and temporary checkouts.
 # relates: [clutch/control.py, clutch/daemon.py, clutch/journal.py, clutch/requisition.py, clutch/runner.py, clutch/stages.py, tests/daemon_helpers.py]
 # owner: tests/daemon_helpers.py
-# verified: f98b9306
-# hash: f45a9af3d904990969c12cb9b33cf7cbd9eaa780def3fdfc33e08eeca0838d28
+# verified: e6fac1ac
+# hash: a3fc59cbf47f3853384d5805e6f75b6c9c40c7d70b6274a4414653546bd96e6d
 
 import asyncio
 import json
@@ -150,15 +150,16 @@ def test_commit(context):
 
 
 def test_approve(context):
+    context.git.calls.clear()
     ticket = SimpleNamespace(stem="invoice")
     asyncio.run(h.approve(context, ticket, "explicit-sha"))
-    review = read_review(context.fs.read_bytes(context.repo / "tickets/invoice/review.md").decode())
+    review = read_review(context.fs.read_bytes(context.worktree(ticket.stem) / "tickets/invoice/review.md").decode())
     # Rules out using the fake's HEAD instead of the requested approval SHA.
-    assert (review.stem, review.reviewed_sha, review.verdict, context.git.calls[-1]) == (
+    assert (review.stem, review.reviewed_sha, review.verdict, context.git.calls) == (
         "invoice",
         "explicit-sha",
         "approve",
-        ("commit", (context.repo, "review"), {}),
+        [],
     )
 
 

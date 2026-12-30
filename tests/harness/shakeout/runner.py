@@ -5,8 +5,8 @@
 # purpose: Fault-injection members for the production terminal handler.
 # relates: [clutch/journal.py, clutch/llm.py, tests/harness/shakeout/bench.py, tests/harness/shakeout/run.py, tests/harness/shakeout/stages.py]
 # owner: engine
-# verified: d7719818
-# hash: 7a564082d972867d4c9f8209db578293e5f9771e6d827cac54e8e1db861452f6
+# verified: a380b1b8
+# hash: 9d670252e8d9ed982d4b07b5d5f44f50dc9aa329a38af24b4ab7a92d46dd8fee
 
 import json
 
@@ -23,14 +23,6 @@ def _diagnosis(verdict: str, lesson: str = "Follow the harvested finding.") -> s
 
 def _terminals(bench: Bench, stem: str) -> list[dict]:
     return [event.body for event in bench.journal.read() if event.type == EventType.STATE_TRANSITION and event.ticket == stem and event.body.get("to") != "running"]
-
-
-async def _commit_run_record(bench: Bench, stem: str, marker: str) -> None:
-    path = bench.repo / "tickets" / stem / "run.md"
-    bench.fs.write(path, f"## Dead ends\n\n- {marker}\n".encode())
-    paths = [f"tickets/{stem}/ticket.md", f"tickets/{stem}/run.md"]
-    await bench.git.add(bench.repo, paths)
-    await bench.git.commit(bench.repo, f"shakeout({stem}): run record", only=paths)
 
 
 async def _premise_false(bench: Bench) -> Observation:
@@ -71,12 +63,18 @@ async def _timeout_dead_ends(bench: Bench) -> Observation:
     stem = "timeout-dead-ends"
     marker = "unique-dead-end-marker"
     bench.add_ticket(stem, _ticket(stem, "timeout.txt", "test -f timeout.txt"))
-    await _commit_run_record(bench, stem, marker)
+    await bench.git.commit(bench.repo, f"shakeout({stem}): ticket", only=[f"tickets/{stem}/ticket.md"])
+
+    def hang(req):
+        bench.fs.write(req.worktree / "tickets" / stem / "run.md", f"## Dead ends\n\n- {marker}\n".encode())
+        bench.advance_sleep()
+        return HANG
+
     _configure_diagnosis(bench)
     lesson = f"Address {marker} before retrying."
     bench.script(
         [
-            lambda _req: (bench.advance_sleep(), HANG)[1],
+            hang,
             _diagnosis("retry", lesson),
             lambda req: _commit(req, {"timeout.txt": "ok\n"}),
             json.dumps({"verdict": "approve", "summary": "approved", "findings": []}),

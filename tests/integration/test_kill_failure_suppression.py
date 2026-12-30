@@ -5,8 +5,8 @@
 # purpose: Tests that worker failures are suppressed only after a matching accepted kill, that other failures are kept, and that suppression is dormant in run and drain but active in serve.
 # relates: [clutch/__main__.py, clutch/control.py, clutch/daemon.py, clutch/journal.py, clutch/llm.py, clutch/reconcile.py, clutch/runner.py, clutch/stages.py]
 # owner: engine
-# verified: ff6ac88d
-# hash: bccb57823ab9df2862dd9fed915e8d50b70e7c7c223b1288657847b7d2f4fd7e
+# verified: e6fac1ac
+# hash: 528b99f8a4878ebc9596f01826163f9da0e44dedd34af2a34d16f14ecc34e847
 
 import asyncio
 import json
@@ -21,7 +21,13 @@ from clutch.journal import EventType, run_seq
 from clutch.llm import FakeLLM
 from clutch.reconcile import RECOVERY_ALERT, orphans, reconcile
 from tests.cli_helpers import ENV, Clock, Stages, root, ticket, write
-from tests.daemon_helpers import CoreRig, LiveDrain, assert_core_wiring, ready
+from tests.daemon_helpers import (
+    CoreRig,
+    LiveDrain,
+    assert_core_wiring,
+    captured_outbox,  # noqa: F401
+    ready,
+)
 from tests.daemon_helpers import ctx as admission_context
 from tests.integration.test_driver import ECHO, Stub, build
 from tests.integration.test_kill_executor_abort import Timer, Writer, cancelled, invoke, turn
@@ -248,15 +254,15 @@ async def test_kill_suppression_waiter_cancellation_awaits_cleanup(tmp_path):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("abort_failure", [False, True])
-async def test_kill_suppression_preserves_run_and_abort_failures(admission_context, abort_failure):
+async def test_kill_suppression_preserves_run_and_abort_failures(captured_outbox, admission_context, abort_failure):
     ctx = admission_context
     work = await ready(ctx)
     journal = ctx.driver.journal
     journal.append(EventType.STATE_TRANSITION, {"to": "running"}, ticket=work.stem)
     # Existing runner custody produces the harvest before any notification suppression.
     await runner.harvest_failure(ctx, work, attempt=0, stage="implement", outcome="infra_error", findings=[], results=())
-    harvest_path = ctx.repo / f"tickets/{work.stem}/attempts/0/harvest.json"
-    harvest = harvest_path.read_bytes()
+    harvest_path = f"tickets/{work.stem}/attempts/0/harvest.json"
+    harvest = captured_outbox[harvest_path]
     assert json.loads(harvest)["terminal"] == "infra_error"
     assert await runner.failure_terminal(ctx, work, outcome="infra_error", stage="implement", findings=[], attempt=0, verdict="retry") == "infra_error"
     prior_terminal = journal.read()[-1]
@@ -302,7 +308,7 @@ async def test_kill_suppression_preserves_run_and_abort_failures(admission_conte
                     await run
                 assert caught.value is worker.failure and failures == []
                 await cancelled(invocation)
-            assert journal.read() == before and harvest_path.read_bytes() == harvest
+            assert journal.read() == before and captured_outbox[harvest_path] == harvest
             assert prior_terminal in journal.read()
             assert ctx.worktree(work.stem).exists() and work.stem in orphans(journal.read())
             intents = {e.key for e in before if e.type == EventType.EFFECT_INTENT and e.key.startswith("llm/")}
@@ -319,7 +325,7 @@ async def test_kill_suppression_preserves_run_and_abort_failures(admission_conte
         terminal = journal.read()[-1]
         assert terminal.type == EventType.STATE_TRANSITION and terminal.ticket == work.stem
         assert terminal.body == {"to": "infra_error", "stage": "implement", "reason": "infra_error", "dispatch": "escalate", "rung": {"tier": "medium", "effort": "high"}}
-        assert harvest_path.read_bytes() == harvest and not ctx.worktree(work.stem).exists()
+        assert captured_outbox[harvest_path] == harvest and not ctx.worktree(work.stem).exists()
         return
     checkout = runner.Checkout(ctx.repo, ctx.config, ctx.env, ctx.exec_, ctx.git, journal, ctx.fs, ctx.driver.clock, ctx.driver.sleep)
     orphan_attempt = run_seq(journal.read(), work.stem)
@@ -331,9 +337,10 @@ async def test_kill_suppression_preserves_run_and_abort_failures(admission_conte
     assert terminal.ticket == alert.ticket == work.stem and terminal.key is alert.key is None
     assert alert.type == EventType.SIGNAL
     assert alert.body == {"kind": RECOVERY_ALERT, "disposition": "alert", "outcome": "abandoned", "reason": "orphaned run", "run_seq": orphan_attempt}
-    orphan_harvest = ctx.repo / f"tickets/{work.stem}/attempts/{orphan_attempt}/harvest.json"
-    assert json.loads(orphan_harvest.read_bytes())["terminal"] == "abandoned"
-    assert harvest_path.read_bytes() == harvest
+    assert not any((e.key or "").startswith("ticket-plane/") and (e.key or "").endswith(("/harvest", "/harvest-rework")) for e in journal.read())
+    orphan_harvest = f"tickets/{work.stem}/attempts/{orphan_attempt}/harvest.json"
+    assert json.loads(captured_outbox[orphan_harvest])["terminal"] == "abandoned"
+    assert captured_outbox[harvest_path] == harvest
 
 
 @pytest.mark.parametrize("verb", ["run", "drain"])

@@ -5,8 +5,8 @@
 # purpose: Tests that `view status` renders its sections, tombstones, Suggestion Box, scorecard, provenance and verdict decisions from journal and box reads that write nothing.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/daemon.py, clutch/effects.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py]
 # owner: clutch/status.py
-# verified: 2a074d51
-# hash: cc8f9446b95ba9e882911699e5197ed578ccda53498534519c6ef1c1aefcfed2
+# verified: e6fac1ac
+# hash: 970e1f6d73dab74e144d56dd50cc275e3dadc0f4c2361d7eca2908352706133b
 
 import asyncio
 import re
@@ -105,10 +105,9 @@ def test_status_current_window_scorecard(tmp_path):
         assert inv.passed and "scope_fence" in inv.bypassed
         if n == 23:
             assert not rows(asyncio.run(_status(c)).scorecard)["scope_fence"].prune_candidate
-    completion = next(e for e in reversed(c.journal.read()) if e.type == EventType.EFFECT_COMPLETION and (e.key or "").endswith("/checks"))
+    completion = next(e for e in reversed(c.journal.read()) if e.type == EventType.SIGNAL and e.body.get("signal") == "check_invoice")
     c.journal.append(completion.type, completion.body, ticket=completion.ticket, key=completion.key)
-    c.journal.append(EventType.EFFECT_INTENT, {}, ticket="unfinished", key="ticket-plane/unfinished/0/checks")
-    c.fs.write(c.repo / "tickets/current-24/checks.json", b"mutable bytes are not evidence")
+    c.fs.write(writer.ctx.worktree("current-24") / "tickets/current-24/checks.json", b"mutable bytes are not evidence")
     asyncio.run(review(c, writer, "current-24", "snag"))
     cost = LLMResult(text='{"verdict":"approve","summary":"ok","findings":[]}', usd=1.25, input_tokens=11, output_tokens=None, provider="fake", model="fake")
     asyncio.run(review(c, writer, "current-24", "approve", attempt=1, cost=cost))

@@ -4,12 +4,11 @@
 # purpose: Tests the review stage with a single model and with a findings-union panel, covering verdict and finding merges, cost totals, the panel_facts journal signal, dropped members, non-ok results and effect keys
 # relates: [clutch/artifacts.py, clutch/driver.py, clutch/llm.py, clutch/panel.py, clutch/providers.py, clutch/redact.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: b08040d4a6cafed51565aed3203367e7b99a72fb00a4dda3ccf47a421bdb8e54
+# verified: e6fac1ac
+# hash: 49cb6fb0367698b66bf42508af28a65bfe42df3a5a1cd544992d75e1dfaa1805
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -75,7 +74,6 @@ def setup(tmp_path, monkeypatch):
     (tmp_path / "tickets/item").mkdir(parents=True)
     (tmp_path / "tickets/item/ticket.md").write_text("ticket")
     monkeypatch.setattr(stages, "review_stage", lambda *args: (LlmStage("review", ReviewVerdict, [], lambda *_: "prompt"), SimpleNamespace(meta=SimpleNamespace(version="1.0"))))
-    monkeypatch.setattr(stages, "lift_outbox", AsyncMock())
     ticket = SimpleNamespace(stem="item", frontmatter=SimpleNamespace(kind="bug", agent_tier="medium", agent_effort="low"), stuck_minutes=2, expected_minutes=1)
 
     def build(driver, size=None):

@@ -1,12 +1,12 @@
-"""Failed-run harvest through the production CLI and ticket-plane lane."""
+"""Failed-run harvest through the production CLI and worktree outbox."""
 # clutch:meta
 # schema: clutch.meta/1.0
 # kind: test
 # purpose: Tests failed-run harvest records through the production CLI: closed contents with no code content, ordering ahead of cap draws and the terminal, soft failure, no harvest after a merge, and quoting in drain re-entry prompts
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/journal.py, clutch/llm.py, clutch/runner.py, clutch/specs/__init__.py, clutch/stages.py]
 # owner: engine
-# verified: 7050142a
-# hash: 10ffc2f9eb0043e05a3f6650384ba800a030f7625258772cf14d5423d3b4e3b8
+# verified: e6fac1ac
+# hash: 913a18c138a10fd3a4fb5a0aeec2701fa07a5a80c3eb3e6d34b569a46a782559
 
 import json
 from pathlib import Path
@@ -20,6 +20,7 @@ from clutch.journal import EventType, Journal
 from clutch.llm import FakeLLM
 from clutch.specs import data_close, data_open
 from clutch.stages import PRIOR_ATTEMPTS, StagesRun
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.drain_helpers import NoChild
 from tests.evidence_records import seed_end
 from tests.loop_helpers import author, clock, diagnosis_reply, repo  # noqa: F401 -- fixture
@@ -39,9 +40,8 @@ def events(repo: Path):
     return [e for e in Journal(repo / ".clutch" / "state", clock).read() if e.ticket == STEM]
 
 
-def harvest(repo: Path, attempt: int = 0) -> Harvest:
-    path = repo / "tickets" / STEM / "attempts" / str(attempt) / "harvest.json"
-    return Harvest.model_validate_json(path.read_text())
+def harvest(outbox, attempt: int = 0) -> Harvest:
+    return Harvest.model_validate_json(outbox[f"tickets/{STEM}/attempts/{attempt}/harvest.json"])
 
 
 def criteria(rendered: str) -> str:
@@ -49,7 +49,7 @@ def criteria(rendered: str) -> str:
     return block.split("## Acceptance criteria", 1)[1].split("## Verification", 1)[0]
 
 
-def test_review_snag_commits_closed_harvest_without_code_content_and_wipes(repo):
+def test_review_snag_writes_closed_harvest_without_code_content_and_wipes(captured_outbox, repo):
     author(repo)
     marker = "CODE_EDIT_MARKER_NEVER_IN_HARVEST"
     long_summary = "x" * (runner.HARVEST_TAIL_CHARS + 100)
@@ -60,7 +60,7 @@ def test_review_snag_commits_closed_harvest_without_code_content_and_wipes(repo)
 
     code, _ = run(repo, [agent({"clutch/thing.py": f"ok # {marker}\n"}), review, diagnosis_reply()])
     assert code == 1
-    h = harvest(repo)
+    h = harvest(captured_outbox)
     assert h.terminal == "gate_failed" and h.stage == "review" and h.attempt == 0
     assert [f.model_dump(exclude_none=True) for f in h.findings] == [SNAG]
     assert "clutch/thing.py" in h.diff_stat and marker not in h.diff_stat
@@ -68,16 +68,14 @@ def test_review_snag_commits_closed_harvest_without_code_content_and_wipes(repo)
     assert h.events_tail == "e" * runner.HARVEST_TAIL_CHARS
     assert h.run_record == f"tickets/{STEM}/run.md"
     assert set(h.model_dump()) == set(Harvest.model_fields)
-    for path in (repo / "tickets" / STEM / "attempts").rglob("*"):
-        if path.is_file():
-            assert marker not in path.read_text()
+    assert marker not in h.model_dump_json()
     log = git(repo, "log", "--format=%s", "main").splitlines()
-    assert log[0] == f"clutch({STEM}): diagnosis" and f"clutch({STEM}): harvest" in log
+    assert f"clutch({STEM}): diagnosis" not in log and f"clutch({STEM}): harvest" not in log
     assert not (repo / ".clutch" / "state" / "worktrees" / STEM).exists()
     assert git(repo, "rev-parse", "--verify", STEM).strip()
 
 
-def test_infra_harvest_precedes_cap_and_terminal_and_carries_spooled_error(repo):
+def test_infra_harvest_precedes_cap_and_terminal_and_carries_spooled_error(captured_outbox, repo):
     author(repo)
 
     def fail_with_unreviewed_outbox(req):
@@ -88,14 +86,14 @@ def test_infra_harvest_precedes_cap_and_terminal_and_carries_spooled_error(repo)
 
     code, _ = run(repo, [fail_with_unreviewed_outbox, diagnosis_reply()])
     assert code == 1
-    h = harvest(repo)
+    h = harvest(captured_outbox)
     assert h.findings == [] and "provider exploded at call" in h.reason
     assert not (repo / "tickets" / STEM / "attempts" / "0" / "leak.txt").exists()
     history = events(repo)
-    lift = next(i for i, e in enumerate(history) if e.type == EventType.EFFECT_COMPLETION and e.key == f"ticket-plane/{STEM}/0/harvest")
+    assert not any(e.key == f"ticket-plane/{STEM}/0/harvest" for e in history)
     cap = next(i for i, e in enumerate(history) if e.type == EventType.CAP_CONSUMED and e.body["cap"] == "infra")
     terminal = next(i for i, e in enumerate(history) if e.type == EventType.STATE_TRANSITION and e.body.get("to") == "infra_error")
-    assert lift < cap < terminal
+    assert cap < terminal
     assert not (repo / ".clutch" / "state" / "worktrees" / STEM).exists()
 
 
@@ -134,7 +132,7 @@ def test_merged_run_has_no_attempts_dir(repo):
     assert not (repo / "tickets" / STEM / "attempts").exists()
 
 
-def test_drain_reentry_quotes_prior_harvest_and_summarizes_older(repo):
+def test_drain_reentry_quotes_prior_lessons_and_summarizes_older(repo):
     author(repo)
     first = "first dead end"
     second = "second dead end"
@@ -143,7 +141,7 @@ def test_drain_reentry_quotes_prior_harvest_and_summarizes_older(repo):
     renders = [criteria(r.rendered) for r in llm.requests if r.surface == "implement"]
     assert len(renders) == 3
     assert PRIOR_ATTEMPTS not in renders[0]
-    assert f"tickets/{STEM}/attempts/0/" in renders[1]
+    assert "no findings artifact" in renders[1]
     assert "> Apply the terminal findings." in renders[1]
     assert "> Apply the terminal findings." in renders[2]
     assert first not in renders[2]

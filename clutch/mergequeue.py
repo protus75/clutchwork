@@ -150,11 +150,12 @@ class MergeQueue:
         ctx = self.ctx
         road = "restore the retained committed ticket, reviewed evidence and candidate; then restart serve"
         try:
-            lifts = ctx.driver.effects.recorded(f"ticket-plane/{stem}/{receipt['attempt']}/review")
-            source = lifts[-1]["commit"] if lifts else "main"
-            text = await ctx.git._run(ctx.repo, "show", f"{source}:{ticket_path(stem)}")
+            text = await ctx.git._run(ctx.repo, "show", f"main:{ticket_path(stem)}")
             ticket = validate_ticket(stem, text, ctx.repo)
-            review = stages.read_review(await ctx.git._run(ctx.repo, "show", f"main:{artifact_path(stem, REVIEW_FILE)}"))
+            review_md = ctx.worktree(stem) / artifact_path(stem, REVIEW_FILE)
+            if not review_md.is_file():
+                raise ValueError(road)
+            review = stages.read_review(review_md.read_text())
             if (
                 not isinstance(review, stages.ApprovedInvoice)
                 or review.stem != stem
@@ -164,10 +165,6 @@ class MergeQueue:
                 or await ctx.git.rev_parse(ctx.worktree(stem), "HEAD") != await ctx.git.rev_parse(ctx.repo, stem)
             ):
                 raise ValueError(road)
-            if lifts:
-                path = artifact_path(stem, REVIEW_FILE)
-                if await ctx.git.rev_parse(ctx.repo, f"main:{path}") != await ctx.git.rev_parse(ctx.repo, f"{source}:{path}"):
-                    raise ValueError(road)
             if any(receipt[k] is not None for k in ("review_provider", "review_model")):
                 if await stages.served_review(ctx, stem, receipt["attempt"], receipt["reviewed_sha"]) != (receipt["review_provider"], receipt["review_model"]):
                     raise ValueError(road)

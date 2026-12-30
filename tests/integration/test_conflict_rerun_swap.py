@@ -1,12 +1,12 @@
-"""Real rebase abort, reference lift, branch retirement and fresh admission."""
+"""Real rebase abort, branch retirement and fresh admission."""
 # clutch:meta
 # schema: clutch.meta/1.0
 # kind: test
 # purpose: Tests that a declined merge conflict aborts the rebase, lifts the prior diff without conflicted paths, retires the branch and worktree, records a conflict rerun without spending attempts, and re-offers the ticket from current main
 # relates: [clutch/caps.py, clutch/daemon.py, clutch/drain.py, clutch/journal.py, clutch/llm.py, clutch/mergequeue.py, tests/integration/test_mergequeue.py]
 # owner: engine
-# verified: 92889fdb
-# hash: 2749baa90d939042e347ddeb3ca6bb6b3faabd445773fd4cde1913e0ee156225
+# verified: e6fac1ac
+# hash: 948e6f6cfcb5d67a9c59b0d9fa642a99f784367370580743710ceca7db1165b9
 
 import asyncio
 
@@ -39,12 +39,10 @@ def test_discard_reoffers_from_current_main(ctx):
         assert await ctx.git.conflicted_paths(ctx.worktree(ticket.stem)) == []
         assert await ctx.git.rev_parse(ctx.worktree(ticket.stem), "HEAD") == await ctx.git.rev_parse(ctx.repo, ticket.stem)
         await writer.consume_result(ticket, result, attempt=7)
-        # Keeping the branch/worktree or lifting all paths fails these distinct checks.
+        # Keeping the branch/worktree or publishing the prior diff fails these distinct checks.
         assert not ctx.worktree(ticket.stem).exists()
         assert (await ctx.git._call(ctx.repo, "rev-parse", "--verify", ticket.stem))[1] != 0
-        prior = (ctx.repo / f"tickets/{ticket.stem}/attempts/7/prior.diff").read_text()
-        assert f"diff --git a/{conflicted}" not in prior
-        assert "diff --git a/clutch/thing.py" in prior and "+ok work" in prior
+        assert not (ctx.repo / f"tickets/{ticket.stem}/attempts/7/prior.diff").exists()
         history = ctx.driver.journal.read()
         assert [e.body for e in history if e.body.get("signal") == "merge_conflict_rerun"] == [{"signal": "merge_conflict_rerun", "attempt": 7}]
         assert caps.failed_attempts(history, ticket.stem) == 0

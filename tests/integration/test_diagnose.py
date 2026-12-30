@@ -5,8 +5,8 @@
 # purpose: Tests failure diagnosis through the production run and drain paths: reply schema, diagnose routing, ordering of harvest, cap draw and terminal, invalid-verdict fallback, short-circuits on spent caps, lesson rendering and trimming, and render_over_bound skipping diagnosis
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/journal.py, clutch/llm.py]
 # owner: engine
-# verified: 7050142a
-# hash: d8d6078e8a7561e4edd525c8d4d322b22ec8a24441ddacf7e2d413e4c7fa5dc4
+# verified: 933fb1c9
+# hash: 33c4ce735c7132a9809dc82ef71f43afbf641b5cbb74f08abc9498996f1bf7b1
 
 import json
 from pathlib import Path
@@ -25,6 +25,7 @@ from clutch.providers import ProviderSetupError, resolve
 from clutch.specs import data_close, data_open
 from clutch.stages import StagesRun
 from tests.config_helpers import CONFIG as ROUTING_CONFIG
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.drain_helpers import NoChild
 from tests.loop_helpers import author, clock, diagnosis_reply, repo  # noqa: F401 -- fixture
 from tests.stages_helpers import ENV, SNAG, STEM, agent, git, verdict
@@ -43,8 +44,8 @@ def invoke(repo: Path, script: list, verb: str = "run"):
     return code, llm
 
 
-def diagnosis(repo: Path) -> Diagnosis:
-    return Diagnosis.model_validate_json((repo / "tickets" / STEM / "diagnosis.json").read_text())
+def diagnosis(outbox) -> Diagnosis:
+    return Diagnosis.model_validate_json(outbox[f"tickets/{STEM}/diagnosis.json"])
 
 
 @pytest.mark.parametrize(
@@ -76,18 +77,18 @@ def test_routing_inherits_review_at_asked_tier_and_preserves_own_row(tmp_path):
     assert (own.provider.name, own.model) == ("codex", "x-med")
 
 
-def test_review_snag_orders_harvest_draw_effect_signal_and_terminal(repo):
+def test_review_snag_orders_harvest_draw_effect_signal_and_terminal(captured_outbox, repo):
     author(repo)
     lesson = "Read the review finding and change the word to ok."
     code, llm = invoke(repo, [agent({"clutch/thing.py": "ok\n"}), verdict("snag", [SNAG]), diagnosis_reply(lesson)])
     assert code == runner.EXIT_TICKET
     events = history(repo)
-    harvest = next(i for i, e in enumerate(events) if e.type == EventType.EFFECT_COMPLETION and e.key == f"ticket-plane/{STEM}/0/harvest")
+    assert not any(e.key == f"ticket-plane/{STEM}/0/harvest" for e in events)
     draw = next(i for i, e in enumerate(events) if e.type == EventType.CAP_CONSUMED and e.body["cap"] == "diagnosis")
     effect = next(i for i, e in enumerate(events) if e.type == EventType.EFFECT_COMPLETION and e.key and "/diagnose/" in e.key)
     signal = next(i for i, e in enumerate(events) if e.type == EventType.SIGNAL and e.body.get("signal") == "diagnosis")
     terminal = next(i for i, e in enumerate(events) if e.type == EventType.STATE_TRANSITION and e.body.get("to") == "gate_failed")
-    assert harvest < draw < effect < signal < terminal
+    assert draw < effect < signal < terminal
     assert events[draw].body == {"cap": "diagnosis", "ticket_sha": git(repo, "rev-parse", f"HEAD:tickets/{STEM}/ticket.md").strip()}
     assert events[signal].body == {"signal": "diagnosis", "attempt": 0, "verdict": "retry", "lessons": [lesson], "mechanical": None}
     assert events[terminal].body == {"to": "gate_failed", "stage": "review", "reason": "logic", "dispatch": "retry"}
@@ -95,12 +96,12 @@ def test_review_snag_orders_harvest_draw_effect_signal_and_terminal(repo):
     assert len(requests) == 1 and requests[0].tier == "medium"
     assert SNAG["message"] in requests[0].rendered
     assert (repo / "tickets" / STEM / "ticket.md").read_text() in requests[0].rendered
-    record = diagnosis(repo)
+    record = diagnosis(captured_outbox)
     assert (record.stem, record.attempt, record.verdict, record.lessons, record.mechanical) == (STEM, 0, "retry", [lesson], None)
-    assert f"clutch({STEM}): diagnosis" in git(repo, "log", "--format=%s", "main")
+    assert f"clutch({STEM}): diagnosis" not in git(repo, "log", "--format=%s", "main")
 
 
-def test_invalid_verdict_reprompts_then_fails_closed_with_one_draw(repo):
+def test_invalid_verdict_reprompts_then_fails_closed_with_one_draw(captured_outbox, repo):
     author(repo)
     cap = load_config(None, cwd=repo).caps.retry
     bad = json.dumps({"verdict": "maybe", "lessons": ["try again"]})
@@ -110,7 +111,7 @@ def test_invalid_verdict_reprompts_then_fails_closed_with_one_draw(repo):
     assert len(requests) == cap + 1
     assert "invalid_artifact" in requests[1].rendered and "maybe" not in requests[1].rendered
     assert draws(history(repo), STEM, "diagnosis") == 1
-    record = diagnosis(repo)
+    record = diagnosis(captured_outbox)
     assert record.verdict == "abandon-human" and record.lessons == []
     assert record.mechanical.startswith("no schema-valid verdict")
 
@@ -137,7 +138,7 @@ def test_missing_workspace_and_no_call_short_circuits(repo, monkeypatch, outcome
 
 
 @pytest.mark.parametrize("cap,expected", [("diagnosis", "diagnosis cap spent"), ("infra", "infra cap spent")])
-def test_spent_caps_short_circuit_after_infra_draw(repo, cap, expected):
+def test_spent_caps_short_circuit_after_infra_draw(captured_outbox, repo, cap, expected):
     author(repo)
     # The infra case spends its sole unit on this terminal; the diagnosis case arrives already spent.
     if cap == "infra":
@@ -152,7 +153,7 @@ def test_spent_caps_short_circuit_after_infra_draw(repo, cap, expected):
     assert code == runner.EXIT_TICKET
     assert [r.surface for r in llm.requests if r.surface == "diagnose"] == []
     assert draws(history(repo), STEM, "diagnosis") == (3 if cap == "diagnosis" else 0)
-    assert diagnosis(repo).mechanical == expected
+    assert diagnosis(captured_outbox).mechanical == expected
     assert next(e.body["mechanical"] for e in history(repo) if e.type == EventType.SIGNAL and e.body.get("signal") == "diagnosis") == expected
 
 
@@ -183,21 +184,21 @@ def test_drain_renders_two_attempts_lessons_and_no_spooled_raw_marker(repo):
     assert marker not in renders[1] and marker not in renders[2]
 
 
-def test_no_lessons_keeps_raw_harvest_reason(repo):
+def test_no_lessons_does_not_replay_removed_harvest(captured_outbox, repo):
     author(repo)
     marker = "RAW_REASON_WITHOUT_LESSONS"
     cap = load_config(None, cwd=repo).caps.retry
     bad = json.dumps({"verdict": "maybe", "lessons": ["not used"]})
     code, _ = invoke(repo, [RuntimeError(marker)] + [bad] * (cap + 1))
-    assert code == runner.EXIT_TICKET and diagnosis(repo).lessons == []
+    assert code == runner.EXIT_TICKET and diagnosis(captured_outbox).lessons == []
     code, llm = invoke(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     assert code == 0
     render = next(r.rendered for r in llm.requests if r.surface == "implement")
-    assert f"> RuntimeError: {marker}" in render
+    assert marker not in render
 
 
 @pytest.mark.parametrize("workspace", [True, False])
-def test_render_over_bound_calls_rework_but_not_diagnosis(repo, monkeypatch, workspace):
+def test_render_over_bound_calls_rework_but_not_diagnosis(captured_outbox, repo, monkeypatch, workspace):
     from clutch import daemon
     from tests.config_helpers import order
     from tests.drain_helpers import mechanical_first
@@ -224,7 +225,7 @@ def test_render_over_bound_calls_rework_but_not_diagnosis(repo, monkeypatch, wor
     assert not any(e.type == EventType.CAP_CONSUMED for e in events)
     assert events[-1].body == {"to": "premise_failed", "stage": "implement", "reason": "render_over_bound"}
     if workspace:
-        record = json.loads((repo / f"tickets/{STEM}/attempts/0/harvest.json").read_text())
+        record = json.loads(captured_outbox[f"tickets/{STEM}/attempts/0/harvest.json"].decode())
         assert "shrink or split" in record["findings"][-1]["paved_road"]
     else:
         from clutch.box import Box
@@ -235,13 +236,13 @@ def test_render_over_bound_calls_rework_but_not_diagnosis(repo, monkeypatch, wor
         assert "shrink or split" in messages[0].summary
 
 
-def test_overlong_lesson_is_trimmed_in_one_diagnosis_call(repo):
+def test_overlong_lesson_is_trimmed_in_one_diagnosis_call(captured_outbox, repo):
     author(repo)
     lesson = ("words  " + "words " * 60)[:324]
     code, llm = invoke(repo, [agent({"clutch/thing.py": "ok\n"}), verdict("snag", [SNAG]), diagnosis_reply(lesson)])
     assert code == runner.EXIT_TICKET
     assert len([request for request in llm.requests if request.surface == "diagnose"]) == 1
-    record = json.loads((repo / "tickets" / STEM / "diagnosis.json").read_text())
+    record = json.loads(captured_outbox[f"tickets/{STEM}/diagnosis.json"])
     assert record["verdict"] == "retry"
     assert record["mechanical"] is None
     assert record["lessons"] == ["words  " + " ".join(["words"] * 48)]

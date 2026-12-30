@@ -5,8 +5,8 @@
 # purpose: Tests provider quota cooldown, ordered failover, drought parking and recovery, auth exclusion, and wait budgets through the production composition
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/drain.py]
 # owner: clutch/providers.py
-# verified: bc1825a8
-# hash: 5d088cf3221ad2aed4d9527800cd847705d36115dde36d227d6ea35ecd666864
+# verified: a380b1b8
+# hash: 71111eaeed5c3f8e8cd0fb0b99ac5cfb98f6c0d673948dc55fb240308b11cdb0
 
 import asyncio
 import json
@@ -33,7 +33,10 @@ from clutch.seams import SubprocessExec
 from clutch.timers import Timers
 from tests.cli_helpers import root, write
 from tests.config_helpers import CONFIG
-from tests.daemon_helpers import CoreRig
+from tests.daemon_helpers import (
+    CoreRig,
+    captured_outbox,  # noqa: F401
+)
 from tests.dispatch_settle import dispatch_settled
 from tests.integration.serve_rig import finish, until
 from tests.loop_helpers import graph, held, repository, terminals, text, turn
@@ -96,8 +99,15 @@ def fail_process(rig, monkeypatch, message):
     monkeypatch.setattr(rig.exec, "run", run)
 
 
+def captured_harvest(rig, captured_outbox, stem):
+    path = f"tickets/{stem}/attempts/0/harvest.json"
+    assert not (rig.checkout.repo / path).exists()
+    assert not any((e.key or "").startswith(f"ticket-plane/{stem}/") and e.key.endswith(("/harvest", "/harvest-rework")) for e in rig.journal.read())
+    return Harvest.model_validate_json(captured_outbox[path])
+
+
 @pytest.mark.asyncio
-async def test_quota_failure_arms_cooldown_without_infra_draw(root, monkeypatch):
+async def test_quota_failure_arms_cooldown_without_infra_draw(root, captured_outbox, monkeypatch):
     rig = await repository(root, monkeypatch)
     ticket = await rig.add("quota")
     from tests.approval import approve
@@ -122,9 +132,9 @@ async def test_quota_failure_arms_cooldown_without_infra_draw(root, monkeypatch)
     assert not writer.ctx.worktree(ticket.stem).exists()
     [terminal] = terminals(rig, ticket.stem)
     assert terminal.body["reason"] == "quota_exhausted" and "dispatch" not in terminal.body
-    harvest = Harvest.model_validate_json((root / "tickets/quota/attempts/0/harvest.json").read_text())
+    harvest = captured_harvest(rig, captured_outbox, ticket.stem)
     assert "usage limit reached" in harvest.stage_log_tail
-    assert "- provider: codex\n- model: x-med" in (root / "tickets/quota/run.md").read_text()
+    assert "- provider: codex\n- model: x-med" in captured_outbox["tickets/quota/run.md"].decode()
     assert len(Box(rig.checkout.config.state_dir / "box", rig.fs).messages()) == 1
     assert session.cooling() == {"codex": deadline} and audit_journal(rig.journal) == []
 
@@ -218,7 +228,7 @@ async def test_all_candidates_cooling_recovers_on_timer_fired(tmp_path, monkeypa
 
 
 @pytest.mark.asyncio
-async def test_mid_run_drought_is_harvested_without_spine_draws(root, monkeypatch):
+async def test_mid_run_drought_is_harvested_without_spine_draws(root, captured_outbox, monkeypatch):
     rig = await repository(root, monkeypatch)
     ticket = await rig.add("midrun")
     from tests.approval import approve
@@ -264,7 +274,7 @@ async def test_mid_run_drought_is_harvested_without_spine_draws(root, monkeypatc
     assert terminal.body["reason"] == "provider_drought" and "dispatch" not in terminal.body
     assert not any(e.type == EventType.CAP_CONSUMED or e.body.get("signal") in {"diagnosis", "reject_arrival"} for e in rig.journal.read())
     assert not writer.ctx.worktree(ticket.stem).exists()
-    assert (root / "tickets/midrun/attempts/0/harvest.json").exists()
+    assert captured_harvest(rig, captured_outbox, ticket.stem).stage == "review"
     assert "earlier evidence" in read_capture(rig.checkout.config.state_dir, "midrun", 0, "implement/call-01/output.txt", fs=rig.fs).decode()
     assert run_seq(rig.journal.read(), ticket.stem) == 1 and audit_journal(rig.journal) == []
 
@@ -645,7 +655,7 @@ async def test_provider_wait_excluded_from_ticket_and_watchdog_budgets_ticketles
         ("unknown provider incident", "unclassified"),
     ],
 )
-async def test_executed_failures_preserve_classification_and_infra_accounting(root, monkeypatch, message, kind):
+async def test_executed_failures_preserve_classification_and_infra_accounting(root, captured_outbox, monkeypatch, message, kind):
     rig = await repository(root, monkeypatch)
     ticket = await rig.add("failure")
     from tests.approval import approve
@@ -660,7 +670,7 @@ async def test_executed_failures_preserve_classification_and_infra_accounting(ro
     assert first.body["failure_class"] == kind
     caps = [e for e in rig.journal.read() if e.type == EventType.CAP_CONSUMED and e.body["cap"] == "infra"]
     assert len(caps) == (0 if kind == "quota_exhausted" else 1)
-    harvest = Harvest.model_validate_json((root / "tickets/failure/attempts/0/harvest.json").read_text())
+    harvest = captured_harvest(rig, captured_outbox, ticket.stem)
     assert message in harvest.stage_log_tail and len(harvest.stage_log_tail) <= 4000
     assert bool(harvest.findings) == (kind != "unclassified")
     assert not writer.ctx.worktree(ticket.stem).exists()

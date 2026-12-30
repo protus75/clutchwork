@@ -5,8 +5,8 @@
 # purpose: Tests that reconcile on run entry harvests an orphaned worktree before reaping it, renders its reason again in the next prompt, and still reaps when harvest fails or the worktree is missing
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/journal.py, clutch/llm.py, clutch/runner.py, clutch/specs/__init__.py, clutch/stages.py]
 # owner: engine
-# verified: 7050142a
-# hash: ee559de567fdd99506fdb9ca26e4ee96bb0f531cbed659a4f56e02f49bda00b4
+# verified: e6fac1ac
+# hash: 5de09ac8a99a843afb3f7e5cf24561de836566300f7fea93028db973131e4c31
 
 from pathlib import Path
 
@@ -19,6 +19,7 @@ from clutch.journal import EventType, Journal
 from clutch.llm import FakeLLM
 from clutch.specs import data_close, data_open
 from clutch.stages import PRIOR_ATTEMPTS
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.loop_helpers import author, clock, repo  # noqa: F401 -- fixture
 from tests.spool_captures import write_capture
 from tests.stages_helpers import ENV, STEM, agent, git, verdict
@@ -55,27 +56,24 @@ def orphan(repo: Path, attempt: int = 0) -> Path:
     return path
 
 
-def test_run_harvests_orphan_before_reap_and_rerenders_its_reason(repo):
+def test_run_harvests_orphan_before_reap_without_publishing_its_reason(captured_outbox, repo):
     path = orphan(repo, attempt=1)
     code, llm = invoke(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
 
     assert code == 0
-    saved = repo / "tickets" / STEM / "attempts" / "1" / "harvest.json"
-    harvest = Harvest.model_validate_json(saved.read_text())
+    harvest = Harvest.model_validate_json(captured_outbox[f"tickets/{STEM}/attempts/1/harvest.json"])
     assert harvest.attempt == 1 and harvest.terminal == "abandoned" and harvest.stage is None
     assert harvest.findings == [] and harvest.wall_seconds is None and harvest.usd is None
     assert "clutch/thing.py" in harvest.diff_stat
     assert "provider died with useful detail" in harvest.reason
-    assert f"clutch({STEM}): harvest" in git(repo, "log", "--format=%s", "main")
+    assert f"clutch({STEM}): harvest" not in git(repo, "log", "--format=%s", "main")
     events = history(repo)
-    lift = next(i for i, e in enumerate(events) if e.type == EventType.EFFECT_COMPLETION and e.key == f"ticket-plane/{STEM}/1/harvest")
-    abandoned = next(i for i, e in enumerate(events) if e.type == EventType.STATE_TRANSITION and e.body.get("to") == "abandoned")
-    assert lift < abandoned
+    assert not any(e.key == f"ticket-plane/{STEM}/1/harvest" for e in events)
     assert not path.exists()
     implement = next(r.rendered for r in llm.requests if r.surface == "implement")
     ticket_block = implement.split(data_open("ticket"), 1)[1].split(data_close("ticket"), 1)[0]
     assert PRIOR_ATTEMPTS in ticket_block
-    assert "provider died with useful detail" in ticket_block
+    assert "provider died with useful detail" not in ticket_block
 
 
 def test_missing_worktree_reaps_without_a_harvest_commit(repo):

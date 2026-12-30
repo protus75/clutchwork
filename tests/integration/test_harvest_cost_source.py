@@ -4,12 +4,11 @@
 # purpose: Tests that a failed-run harvest records the stage result's provider, model, cost and estimate/budget flags, and that an orphan harvest leaves those fields null
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/redact.py, clutch/runner.py, clutch/seams.py, tests/integration/test_harvest_orphans.py]
 # owner: engine
-# verified: 7050142a
-# hash: cee0d0c505ebe837d39eb8d9aa4e8437302df1358a9b730786207ae57280fc83
+# verified: e6fac1ac
+# hash: 9b9bc7e60cf56946a78889c462be8347643ccdca370ae8896264a8073b565047
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -18,6 +17,7 @@ from clutch.artifacts import Cost, StageResult
 from clutch.config import TrainingData
 from clutch.redact import Redactor
 from clutch.seams import LocalFileSystem
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.git_fake import GitFake
 from tests.integration.test_harvest_orphans import invoke, orphan
 from tests.loop_helpers import repo  # noqa: F401
@@ -37,7 +37,6 @@ def test_failed_harvest_writes_cost_source(tmp_path, monkeypatch, provider, esti
         fs=fs,
         driver=SimpleNamespace(redactor=Redactor({})),
     )
-    monkeypatch.setattr(runner, "lift_outbox", AsyncMock())
     result = StageResult(outcome="gate_failed", artifact=None, findings=[], cost=Cost(provider=provider, model="seam-model", usd=1.0))
     asyncio.run(runner.harvest(ctx, "example", attempt=3, stage="check", terminal="gate_failed", findings=[], results=(result,)))
     data = json.loads((tmp_path / "worktree/tickets/example/attempts/3/harvest.json").read_text())
@@ -45,9 +44,9 @@ def test_failed_harvest_writes_cost_source(tmp_path, monkeypatch, provider, esti
     assert (data["provider"], data["model"], data["usd_estimated"], data["budget_capable"], data["usd"]) == (provider, "seam-model", estimated, capable, 1.0)
 
 
-def test_orphan_has_no_invented_source(repo):
+def test_orphan_has_no_invented_source(captured_outbox, repo):
     orphan(repo)
     invoke(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
-    data = json.loads((repo / "tickets" / STEM / "attempts/0/harvest.json").read_text())
+    data = json.loads(captured_outbox[f"tickets/{STEM}/attempts/0/harvest.json"])
     # Guessing a configured provider or either flag changes this record.
     assert (data["provider"], data["model"], data["usd_estimated"], data["budget_capable"]) == (None, None, None, None)

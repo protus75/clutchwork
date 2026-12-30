@@ -4,8 +4,8 @@
 # purpose: Graphics command-mode render in Check: render protocol decoding, artifact content validation, scratch copy, bad artifact paths, skips for other kinds and modes, and the render finding wired into Check
 # relates: [clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: 11d39b16fbf24cce845c586683288978c72701aa0acd091d55ca5d5e217be2f1
+# verified: e6fac1ac
+# hash: 655c9f1b2661a3d31264f147d1298764ae23d176891d1844ebe0ed5241952538
 import asyncio
 import json
 from contextlib import nullcontext
@@ -129,12 +129,8 @@ def test_check_wiring(monkeypatch, tmp_path):
     async def hosts(*args):
         return [], []
 
-    async def lift(*args, **kwargs):
-        pass
-
     monkeypatch.setattr(stages, "gather_evidence", evidence)
     monkeypatch.setattr(stages, "check_hosts", hosts)
-    monkeypatch.setattr(stages, "lift_outbox", lift)
     monkeypatch.setattr(stages, "check_severity", lambda *args: None)
     monkeypatch.setattr(stages, "run_gates", lambda *args, **kwargs: SimpleNamespace(passed=True, reports=[], hard_failures=[], findings=[]))
     result = asyncio.run(stages.check(ctx, ticket, SimpleNamespace(outcome="ok"), attempt=1))

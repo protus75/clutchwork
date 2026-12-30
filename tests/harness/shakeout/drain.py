@@ -5,8 +5,8 @@
 # purpose: Shakeout fault-injection members for the production drain: an invalid committed ticket, a premise park and release, and a review red then green retry
 # relates: [clutch/caps.py, clutch/journal.py, clutch/stages.py, tests/harness/shakeout/bench.py, tests/harness/shakeout/run.py]
 # owner: engine
-# verified: 58c46bba
-# hash: cb9771a4225d134f607665aeba47cf9663d30bf900f0ba704bf0c0ed531b63d3
+# verified: a380b1b8
+# hash: 8cf8033bafbdd4ba868c70a0e35a167fad9635aba3e5591fead542f01b15f894
 
 import json
 
@@ -86,7 +86,7 @@ async def _red_then_green(bench: Bench) -> Observation:
     first_review: list[str] = []
 
     def diagnosis(_req):
-        review = read_review((bench.repo / "tickets" / stem / "review.md").read_text())
+        review = read_review(bench.fs.outbox[f"tickets/{stem}/review.md"].decode())
         first_review.extend(finding.message for finding in review.findings)
         return json.dumps({"verdict": "retry", "lessons": ["Repair the first review finding."]})
 

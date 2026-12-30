@@ -5,8 +5,8 @@
 # purpose: Unit tests that per-gate duration_s is measured per gate, stays optional in invoice serialization, is preserved for host commands in Check, and folds into retro scorecard total hours and p50 columns.
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/gates.py, clutch/journal.py, clutch/retro.py, clutch/scorecard.py, clutch/stages.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: e575ff9c38ab140974088c946a83c93cc7f83cb94b82e55be4a785f0755f9245
+# verified: e6fac1ac
+# hash: 8c73291a7f4670a74dc405072167a5e62ee7630d8c83375487cb2ae9870c5647
 
 import asyncio
 import json
@@ -66,7 +66,6 @@ def test_check_invoice_preserves_host_command_seconds(monkeypatch, tmp_path):
     evidence.model_copy = lambda **_: evidence
     monkeypatch.setattr(stages, "check_candidates", AsyncMock(return_value=[]))
     monkeypatch.setattr(stages, "gather_evidence", AsyncMock(return_value=evidence))
-    monkeypatch.setattr(stages, "lift_outbox", AsyncMock())
     monkeypatch.setattr(stages, "CHECK_GATES", ())
     monkeypatch.setattr(stages, "CHECK_ONLY_GATES", ())
     monkeypatch.setattr(stages, "check_severity", lambda *_: {})

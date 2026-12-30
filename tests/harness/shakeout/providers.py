@@ -5,8 +5,8 @@
 # purpose: Fault-injection members for classified provider failures and redaction.
 # relates: [clutch/config.py, clutch/journal.py, clutch/providers.py, clutch/seams.py, tests/harness/shakeout/bench.py, tests/harness/shakeout/run.py]
 # owner: engine
-# verified: d7719818
-# hash: c3d7508ea846573d83219dca9d436802095ea0e251db1d278f9f9df9c6880eea
+# verified: a380b1b8
+# hash: eb6a70f561fc495765886d125d441225d19c63d85f136428afe3c04f6d0b1c25
 
 import json
 from collections.abc import Callable, Mapping, Sequence
@@ -133,7 +133,7 @@ async def _planted_secret(bench: Bench) -> Observation:
     _use_provider(bench, _provider_config(bench, auth="SHAKEOUT_SECRET"), process, env)
     report = await bench.drain()
 
-    record = (bench.repo / "tickets" / stem / "run.md").read_text()
+    record = bench.fs.outbox[f"tickets/{stem}/run.md"].decode()
     ticket_files = [path for path in (bench.repo / "tickets").rglob("*") if path.is_file()]
     journal = "\n".join(path.read_text() for path in bench.journal.dir.glob("*.jsonl"))
     assert stem in report.merged and secret not in journal and all(secret not in path.read_text() for path in ticket_files)

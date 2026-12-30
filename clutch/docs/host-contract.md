@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: bc1825a8
-hash: 97d62be8d1315fb4a7828d036d225db01a61aa122666f2c070c95096395abfe2
+verified: e6fac1ac
+hash: 09113fc50f6dccde8164d3ca4aaa2c70609bfeed4a52d3b6e86902f44efbdf24
 -->
 # Host contract
 
@@ -384,6 +384,10 @@ Severity belongs to the runner, with all engine codes hard at merge unless
 `review.gate_severity` overrides them.
 
 `review.diff_budget_inserted` caps inserted lines to keep the rendered review prompt within its bound, so raise it only for hosts whose reviewers handle larger diffs.
+
+Stages exchange `run.md`, `checks.json`, registered reports and `review.md` under
+`tickets/<stem>/` in the ticket worktree. These files remain uncommitted and disappear
+when the engine removes the worktree. Check and Review journal their evidence.
 
 Check first runs `review.autofix` entries in order on existing changed files outside `tickets/`
 that match the entry's required nonempty `files` allowlist of fnmatch patterns, appending those

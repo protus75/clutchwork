@@ -43,16 +43,10 @@ from clutch.status import (
     triage_admission,
 )
 from clutch.tickets import (
-    CHECKS_FILE,
-    DIAGNOSIS_FILE,
-    REVIEW_FILE,
-    RUN_FILE,
-    TICKET_FILE,
     Frontmatter,
     TicketInvalid,
     _graph,
     _porcelain,
-    artifact_path,
     in_fence,
     order,
     parse_ticket,
@@ -1019,10 +1013,8 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
             path = f"tickets/retro/{run_seq:06d}.md" if run_seq is not None else None
             step["path"] = path if path and (ctx.root / path).is_file() else None
         elif stem := step.get("stem"):
-            name = {"implement": RUN_FILE, "check": CHECKS_FILE, "review": REVIEW_FILE, "diagnose": DIAGNOSIS_FILE}.get(surface, TICKET_FILE)
-            path = Path(artifact_path(stem, name))
-            fallback = Path(ticket_path(stem))
-            step["path"] = str(path) if (ctx.root / path).is_file() else str(fallback) if (ctx.root / fallback).is_file() else None
+            path = Path(ticket_path(stem))
+            step["path"] = str(path) if (ctx.root / path).is_file() else None
         step["timeDisplay"] = clock(step["ts"])
         step["dateDisplay"] = local(step["ts"]).strftime("%x, %X")
         step["help"] = f"step.{STEP_KINDS[step['kind']]}"

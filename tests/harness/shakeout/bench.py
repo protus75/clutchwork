@@ -3,10 +3,10 @@
 # schema: clutch.meta/1.0
 # kind: fixture
 # purpose: Disposable production composition for the shakeout battery: a git-backed bench repo with fake-provider config, advancing clock, scripted LLM and drain entry.
-# relates: [clutch/__main__.py, clutch/config.py, clutch/drain.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/llm.py, clutch/providers.py]
+# relates: [clutch/__main__.py, clutch/config.py, clutch/drain.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/providers.py]
 # owner: engine
-# verified: 2a074d51
-# hash: 59fc653491406f8b02dff693e488dc5d711ac0a49c7ada382421b609cccae8b7
+# verified: a380b1b8
+# hash: 1f7124e017b22964d9228a2194fdb488fbeabb8440cd3ddd991b1035ac975e16
 
 import asyncio
 import os
@@ -45,14 +45,28 @@ class AdvancingClock:
         self.now += timedelta(seconds=seconds)
 
 
+class OutboxCapture(LocalFileSystem):
+    def __init__(self, worktrees):
+        self.worktrees = worktrees
+        self.outbox = {}
+
+    def write(self, path, data):
+        super().write(path, data)
+        if path.is_relative_to(self.worktrees):
+            parts = path.relative_to(self.worktrees).parts
+            if len(parts) >= 4 and parts[1] == "tickets" and parts[0] == parts[2]:
+                self.outbox["/".join(parts[1:])] = data
+
+
 class Bench:
     def __init__(self, root: Path, llm: LLM | None = None) -> None:
         self.repo = Path(root)
         self.repo.mkdir(parents=True)
-        self.fs = LocalFileSystem()
-        self.fs.write(self.repo / "config.yaml", _CONFIG.encode())
-        self.fs.write(self.repo / ".gitignore", b".clutch/\n")
+        fs = LocalFileSystem()
+        fs.write(self.repo / "config.yaml", _CONFIG.encode())
+        fs.write(self.repo / ".gitignore", b".clutch/\n")
         self.config = load_config(None, cwd=self.repo)
+        self.fs = OutboxCapture(self.config.worktree_root)
         self.clock = AdvancingClock()
         self._sleep_wake = asyncio.Event()
         self.process = SubprocessExec()

@@ -4,8 +4,8 @@
 # purpose: Retained admission loads the ticket from main or a lift commit, and refuses on a review SHA mismatch, a snag verdict, a missing worktree, a dirty worktree, or a moved HEAD
 # relates: [clutch/mergequeue.py, clutch/stages.py]
 # owner: engine
-# verified: 452057e3
-# hash: c3f5ca2e4e4a3fdaad718222b291e5fe4b778643a41731962f79643808222708
+# verified: e6fac1ac
+# hash: 96255705d8ba90ea5c252ca20062e10a6f7de7aaf8ab4b22374de0ceb9ccbd2c
 from types import SimpleNamespace
 
 import pytest
@@ -57,7 +57,7 @@ Needs an outside file.
 """
 
 
-def rig(tmp_path, *, verdict="approve", reviewed_sha="reviewed", lifts=()):
+def rig(tmp_path, *, verdict="approve", reviewed_sha="reviewed"):
     (tmp_path / "context.txt").write_text("context")
     worktree = tmp_path / "worktree"
     worktree.mkdir()
@@ -65,24 +65,26 @@ def rig(tmp_path, *, verdict="approve", reviewed_sha="reviewed", lifts=()):
     review = cls(
         verdict=verdict, stem="work", reviewed_sha=reviewed_sha, summary="reviewed", findings=[], spec_version="1", produced_by_spec_version=1, produced_at_sha="abc", provider=None, model=None
     )
-    state = SimpleNamespace(review=stages.render_review(review), shows=[], status="", head="head-sha", lift_review="review-sha")
+    path = worktree / "tickets/work/review.md"
+    path.parent.mkdir(parents=True)
+    path.write_text(stages.render_review(review))
+    state = SimpleNamespace(shows=[], status="", head="head-sha")
 
     def run(repo, verb, ref):
         assert verb == "show"
         state.shows.append(ref)
-        return state.review if ref.endswith("/review.md") else TICKET
+        return TICKET
 
     def rev_parse(repo, ref):
         if ref == "HEAD":
             return state.head
         if ref == "work":
             return "head-sha"
-        return state.lift_review if ref.startswith("c1:") else "review-sha"
+        raise AssertionError(ref)
 
     git = GitFake(_run=run, rev_parse=rev_parse, status_porcelain=lambda *args: state.status)
     git.state = state
-    effects = SimpleNamespace(recorded=lambda key: list(lifts))
-    ctx = SimpleNamespace(repo=tmp_path, worktree=lambda stem: worktree, git=git, driver=SimpleNamespace(effects=effects))
+    ctx = SimpleNamespace(repo=tmp_path, worktree=lambda stem: worktree, git=git)
     receipt = {"attempt": 2, "reviewed_sha": "reviewed", "review_provider": None, "review_model": None}
     return MergeQueue(ctx, escalate=lambda event: None), git, receipt, worktree
 
@@ -92,15 +94,13 @@ async def test_retained_ticket_uses_main(tmp_path):
     queue, git, receipt, _ = rig(tmp_path)
     ticket = await queue.retained_ticket("work", receipt)
     assert ticket.stem == "work"
-    assert git.state.shows == ["main:tickets/work/ticket.md", "main:tickets/work/review.md"]
+    assert git.state.shows == ["main:tickets/work/ticket.md"]
 
 
 @pytest.mark.asyncio
-async def test_retained_ticket_uses_lift_and_checks_review(tmp_path):
-    queue, git, receipt, _ = rig(tmp_path, lifts=[{"commit": "c1"}])
-    assert (await queue.retained_ticket("work", receipt)).stem == "work"
-    assert git.state.shows[0] == "c1:tickets/work/ticket.md"
-    git.state.lift_review = "different"
+async def test_retained_ticket_rejects_missing_review(tmp_path):
+    queue, _, receipt, worktree = rig(tmp_path)
+    (worktree / "tickets/work/review.md").unlink()
     with pytest.raises(ValueError, match="retained admission work is unavailable.*restore the retained committed ticket"):
         await queue.retained_ticket("work", receipt)
 
@@ -110,7 +110,7 @@ async def test_retained_ticket_uses_lift_and_checks_review(tmp_path):
 async def test_unavailable_retained_ticket(tmp_path, failure):
     queue, git, receipt, worktree = rig(tmp_path, verdict="snag" if failure == "snag" else "approve", reviewed_sha="other" if failure == "sha" else "reviewed")
     if failure == "missing":
-        worktree.rmdir()
+        worktree.rename(tmp_path / "removed")
     if failure == "dirty":
         git.state.status = " M code.py\0"
     if failure == "head":

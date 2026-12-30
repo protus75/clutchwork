@@ -4,15 +4,14 @@
 # purpose: Checks that inline merge delegates to MergeQueue admission, that safety evidence is gathered once, and that served_review refuses malformed or missing records
 # relates: [clutch/artifacts.py, clutch/journal.py, clutch/merge.py, clutch/mergequeue.py, clutch/stages.py, tests/integration/test_mergequeue.py]
 # owner: engine
-# verified: 92889fdb
-# hash: 12448cc167e31ee1ac488f80cc97906aa1662fbc659bc588c0ad5052ed3f0df9
+# verified: e6fac1ac
+# hash: 6e0c3c1ba2bfb2ee59c72613aa2a3b8784df219e28e91f5a626a4bd337cc270a
 import asyncio
 
 import pytest
 
 from clutch import merge, stages
 from clutch.artifacts import Cost, StageResult
-from clutch.journal import EventType
 from clutch.mergequeue import MergeQueue
 from tests.daemon_helpers import commit, ctx, ready  # noqa: F401
 
@@ -54,15 +53,11 @@ def test_served_review_rejects_malformed_record(ctx):
     async def scenario():
         ticket = await ready(ctx)
         path = f"tickets/{ticket.stem}/review.md"
-        ctx.fs.write(ctx.repo / path, b"```json\nnot json\n```\n")
-        await commit(ctx, ctx.repo, [path])
-        sha = await ctx.git.rev_parse(ctx.repo, "main")
-        ctx.driver.journal.append(EventType.EFFECT_COMPLETION, {"result": {"kind": "review", "paths": [path], "commit": sha}}, ticket=ticket.stem, key=f"ticket-plane/{ticket.stem}/0/review")
-        with pytest.raises(ValueError):
-            await stages.served_review(ctx, ticket.stem, 0, "reviewed")
+        ctx.fs.write(ctx.worktree(ticket.stem) / path, b"invalid")
+        assert await stages.served_review(ctx, ticket.stem, 0, "reviewed") == (None, None)
 
     asyncio.run(scenario())
 
 
-def test_served_review_without_lift_is_unattested(ctx):
+def test_served_review_without_worktree_is_unattested(ctx):
     assert asyncio.run(stages.served_review(ctx, "missing", 0, "reviewed")) == (None, None)

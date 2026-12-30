@@ -3,10 +3,10 @@
 # schema: clutch.meta/1.0
 # kind: fixture
 # purpose: Closed, disposable production provider battery.
-# relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/hostfiles.py]
+# relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py]
 # owner: engine
-# verified: bc1825a8
-# hash: 686031e59b51053eaf190de96b1a3d7e79e6df8aeb21137e56dc82446dd9b09f
+# verified: e6fac1ac
+# hash: 5ef0dcafaed002ff0def5d2c4c2db39c6644622e61ec7ac2f9939e33ce0aa96f
 
 import asyncio
 import json
@@ -29,10 +29,10 @@ from clutch.git import Git
 from clutch.journal import EventType, Journal, render_ts, run_terminals
 from clutch.lockfile import Lockfile
 from clutch.providers import PROBE_PROMPT
-from clutch.seams import LocalFileSystem, SubprocessExec
+from clutch.seams import SubprocessExec
 from clutch.tickets import validate_ticket
 from tests.dispatch_settle import dispatch_settled
-from tests.harness.daemon_soak import _Time, _turn
+from tests.harness.daemon_soak import OutboxCapture, _Time, _turn
 
 RELIABILITY_BATTERY_SPEC_VERSION = 1
 RELIABILITY_BATTERY_MEMBERS = (
@@ -144,7 +144,7 @@ class _Member:
         self.root, self.name = root, name
         self.fault = ("quota-fault", "cooling-fault", "unknown-fault")[RELIABILITY_BATTERY_MEMBERS.index(name)]
         self.time = _Time()
-        self.fs = LocalFileSystem()
+        self.fs = OutboxCapture(root)
         self.journal = Journal(root / ".clutch/state", self.time)
         self.exec = _Exec(self)
         self.env = dict(
@@ -321,7 +321,7 @@ class _Member:
 
 
 def _observe(m):
-    """Award observations only from this member's full journal and durable production harvests."""
+    """Award observations only from this member's full journal and captured worktree harvests."""
 
     def need(condition, detail):
         if not condition:
@@ -353,9 +353,6 @@ def _observe(m):
             sum(e.type == EventType.EFFECT_INTENT and e.key == call_key for e in events) == 1 and not any(e.type == EventType.EFFECT_COMPLETION and e.key == call_key for e in events),
             f"{stem}/0 failed call intent/completion contradiction",
         )
-        for kind, path in (("run-record", f"tickets/{stem}/run.md"), ("harvest", f"tickets/{stem}/attempts/0/harvest.json")):
-            custody = [e for e in events if e.type == EventType.EFFECT_COMPLETION and e.key == f"ticket-plane/{stem}/0/{kind}"]
-            need(len(custody) == 1 and custody[0].body.get("result", {}).get("paths") == [path] and custody[0].body["result"].get("commit"), f"{stem}/0 {kind} custody missing")
         need(sum(e.ticket == stem and e.body.get("to") == "running" for e in events) == 1, f"{stem}/0 running attempt missing")
         terms = run_terminals(events, stem)
         need(
@@ -365,13 +362,13 @@ def _observe(m):
             and terms[0].body.get("reason") == ("quota_exhausted" if quota else "infra_error"),
             f"{stem}/0 harvested terminal missing",
         )
-        path = m.root / f"tickets/{stem}/attempts/0/harvest.json"
-        need(path.is_file(), f"{stem}/0 harvest missing")
-        harvest = Harvest.model_validate_json(path.read_bytes())
+        data = m.fs.outbox.get(f"tickets/{stem}/attempts/0/harvest.json")
+        need(data, f"{stem}/0 harvest missing")
+        harvest = Harvest.model_validate_json(data)
         need(harvest.attempt == 0 and harvest.stage == "implement" and harvest.terminal == "infra_error" and harvest.run_record == f"tickets/{stem}/run.md", f"{stem}/0 harvest identity wrong")
         model = "codex-inherited" if provider == "codex" else "claude-pinned"
-        record = m.root / harvest.run_record
-        need(record.is_file() and f"- provider: {provider}\n- model: {model}" in record.read_text(), f"{stem}/0 served run identity missing")
+        record = m.fs.outbox.get(harvest.run_record, b"")
+        need(bool(record) and f"- provider: {provider}\n- model: {model}" in record.decode(), f"{stem}/0 served run identity missing")
         calls = [c for c in m.exec.calls if c[2] == "implement" and c[3][0] != 0]
         need(len(calls) == len(fault_stems) and calls[fault_stems.index(stem)][:2] == (provider, model), "ordered fault calls missing or inline retry")
         cap_events = [e for e in drawn if e.ticket == stem]
@@ -441,11 +438,9 @@ def _observe(m):
             need(len(completions) == 1, "recovered result/completion missing")
             body = completions[0].body
             need(all(body[k].get("provider") == "codex" and body[k].get("model") == "codex-inherited" for k in ("result", "cost")), "recovered result/completion served identity differs")
-        custody = [e for e in events if e.type == EventType.EFFECT_COMPLETION and e.key == "ticket-plane/cooling-recovery/0/run-record"]
-        need(len(custody) == 1 and custody[0].body.get("result", {}).get("paths") == ["tickets/cooling-recovery/run.md"], "recovered run record custody missing")
-        record = m.root / "tickets/cooling-recovery/run.md"
+        record = m.fs.outbox.get("tickets/cooling-recovery/run.md", b"")
         need(
-            record.is_file() and "- provider: codex\n- model: codex-inherited" in record.read_text() and [e.body["to"] for e in run_terminals(events, "cooling-recovery")] == ["merged"],
+            bool(record) and "- provider: codex\n- model: codex-inherited" in record.decode() and [e.body["to"] for e in run_terminals(events, "cooling-recovery")] == ["merged"],
             "automatic recovery run/terminal missing",
         )
     violations = audit_journal(m.journal)

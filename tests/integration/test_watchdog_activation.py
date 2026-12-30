@@ -5,8 +5,8 @@
 # purpose: Tests that the watchdog runs on every production driver surface and eval caller, with one soft-band notification, eval-owned budgets and a harvested group kill on hard timeout
 # relates: [clutch/__main__.py, clutch/driver.py, clutch/gates.py, clutch/journal.py, clutch/providers.py, clutch/requisition.py, clutch/runner.py]
 # owner: clutch/watchdog.py
-# verified: 58c46bba
-# hash: 30322396b5e3216c27b036c705df68c9b01167dc60b8d6d68a2bd503e27b20fc
+# verified: e6fac1ac
+# hash: 47aafac48497aec89412dcc990031d1dd8aa899f9f7a0b5b31cbe9cf1acb66f9
 
 import asyncio
 import json
@@ -434,11 +434,12 @@ async def test_production_hard_timeout_group_kill_is_harvested(root, monkeypatch
     harvested = []
 
     async def removed(repo, path):
-        harvest = root / "tickets/work/attempts/0/harvest.json"
-        data = json.loads(harvest.read_text())
+        harvest = ctx.worktree("work") / "tickets/work/attempts/0/harvest.json"
+        data = json.loads(ctx.fs.read_bytes(harvest))
         assert data["terminal"] == "timeout" and data["stage"] == "implement"
         assert trace[0] == "group-kill" and trace[-1] == "reaped"
-        assert await rig.checkout.git._run(root, "show", "HEAD:tickets/work/attempts/0/harvest.json") == harvest.read_text()
+        assert not any((e.key or "").startswith("ticket-plane/") and (e.key or "").endswith(("/harvest", "/harvest-rework")) for e in rig.journal.read())
+        assert not (root / "tickets/work/attempts/0/harvest.json").exists()
         assert terminals(rig, "work")[-1].body["to"] == "timeout"
         harvested.append(data)
         await remove(repo, path)

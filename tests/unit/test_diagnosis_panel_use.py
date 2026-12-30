@@ -4,8 +4,8 @@
 # purpose: Tests diagnosis with a single model and with a majority-verdict panel, covering verdict choice, cost totals, the panel_facts journal signal, dropped members and the fallback when no verdict passes the schema
 # relates: [clutch/artifacts.py, clutch/driver.py, clutch/panel.py, clutch/stages.py, tests/fakes.py, tests/unit/test_route_kinds_filter.py]
 # owner: engine
-# verified: 90b9b520
-# hash: 7abda78cb6867656dd42857743c9c906ad5d534fb0f35618878738f4f38f6d6b
+# verified: e6fac1ac
+# hash: 06722b84531de1c0f7b2ea83601dc0aea2779118ec6f5adfbd2efbe54f662c72
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -51,7 +51,6 @@ class Driver:
 def setup(tmp_path, monkeypatch):
     monkeypatch.setattr(stages, "_spec", lambda *args: SimpleNamespace(meta=SimpleNamespace(version="1.0")))
     monkeypatch.setattr(stages, "diagnose_stage", lambda *args: None)
-    monkeypatch.setattr(stages, "lift_outbox", AsyncMock())
     ticket = SimpleNamespace(stem="item", frontmatter=SimpleNamespace(kind="bug", agent_tier="medium", agent_effort="low"), expected_minutes=1)
     material = stages.DiagnosisMaterial("ticket", "failed", "check", None, None)
 

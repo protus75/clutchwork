@@ -5,8 +5,8 @@
 # purpose: Tests lock-held production restart: orphan reconciliation and harvest custody, journal-backed timer arm, fire and rearm, and startup failures that never report ready
 # relates: [clutch/__main__.py, clutch/audit.py, clutch/daemon.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/mergequeue.py]
 # owner: clutch/restart.py
-# verified: 11188936
-# hash: 60ba11667f31f40858f5f069dc5a648e08e761ddf18c7935830729b717da798c
+# verified: e6fac1ac
+# hash: e51ba4306d030216618a7ba565d03599d8a297feeaad01d1137da73c132bf775
 
 import ast
 import asyncio
@@ -25,7 +25,11 @@ from clutch.lockfile import Lockfile, LockHeld
 from clutch.restart import Restart
 from clutch.timers import Timers
 from tests.cli_helpers import root
-from tests.daemon_helpers import CoreRig, assert_startup_pause_wiring
+from tests.daemon_helpers import (
+    CoreRig,
+    assert_startup_pause_wiring,
+    captured_outbox,  # noqa: F401
+)
 from tests.loop_helpers import Time, held, orphan, repository, turn
 from tests.waiting import wait_until
 
@@ -126,7 +130,7 @@ async def test_restart_construction_is_idle(tmp_path, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_restart_reuses_orphan_reconciliation(root, monkeypatch):
+async def test_restart_reuses_orphan_reconciliation(captured_outbox, root, monkeypatch):
     rig = await repository(root, monkeypatch)
     lock = held(rig)
     trace, calls = [], []
@@ -157,9 +161,9 @@ async def test_restart_reuses_orphan_reconciliation(root, monkeypatch):
             if stem == "bad-harvest":
                 raise ValueError("scripted harvest failure")
             await original_harvest(checkout, stem, attempt)
-            artifact = root / f"tickets/{stem}/attempts/{attempt}/harvest.json"
-            assert json.loads(artifact.read_text())["terminal"] == "abandoned"
-            assert artifact.read_text() == await checkout.git._run(root, "show", f"HEAD:{artifact.relative_to(root)}")
+            artifact = checkout.config.worktree_root / stem / f"tickets/{stem}/attempts/{attempt}/harvest.json"
+            assert json.loads(checkout.fs.read_bytes(artifact))["terminal"] == "abandoned"
+            assert not (root / f"tickets/{stem}/attempts/{attempt}/harvest.json").exists()
 
         def appended(type, body, **kwargs):
             event = append(type, body, **kwargs)
@@ -221,7 +225,8 @@ async def test_restart_reuses_orphan_reconciliation(root, monkeypatch):
         await rig.checkout.git.branch_delete(root, "running")
         await orphan(rig, "running")
         assert await rig.core.sweep_orphans() == ["running"]
-        assert (root / "tickets/running/attempts/1/harvest.json").is_file()
+        assert not any((e.key or "").startswith("ticket-plane/") and (e.key or "").endswith(("/harvest", "/harvest-rework")) for e in rig.journal.read())
+        assert "tickets/running/attempts/1/harvest.json" in captured_outbox
         assert run_seq(rig.journal.read(), "running") == 2
         assert [e.body["run_seq"] for e in rig.journal.read() if e.ticket == "running" and e.body.get("kind") == reconcile.RECOVERY_ALERT] == [0, 1]
     finally:

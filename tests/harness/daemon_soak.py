@@ -3,10 +3,10 @@
 # schema: clutch.meta/1.0
 # kind: fixture
 # purpose: Deterministic production soak harness that runs serve through worker-kill recovery, conflict-resolution and semantic integration-red members across 24 simulated hours and returns a validated DaemonSoakReport
-# relates: [clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py]
+# relates: [clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/journal.py]
 # owner: engine
-# verified: 2a074d51
-# hash: a1c699e59489bf6d6047950899421734ef4cd67fc32fd24275b3884bc5065099
+# verified: e6fac1ac
+# hash: aa840e436e0ae2efd4adff2ff3017b0c61f77e45b880109a776cb9dfae9d4e75
 
 import asyncio
 import json
@@ -31,7 +31,7 @@ from clutch.llm import HANG, FakeLLM
 from clutch.mergequeue import CONFLICT_FACTS, MERGE_REGATE
 from clutch.reconcile import RECOVERY_ALERT
 from clutch.seams import LocalFileSystem, SubprocessExec
-from clutch.stages import Invoice, read_review
+from clutch.stages import ApprovedInvoice, Invoice, read_review
 from tests.spool_captures import read_capture
 
 
@@ -95,6 +95,19 @@ async def _turn() -> None:
     future = asyncio.get_running_loop().create_future()
     asyncio.get_running_loop().call_soon(future.set_result, None)
     await future
+
+
+class OutboxCapture(LocalFileSystem):
+    def __init__(self, root):
+        self.worktrees = root / ".clutch/worktrees"
+        self.outbox = {}
+
+    def write(self, path, data):
+        super().write(path, data)
+        if path.is_relative_to(self.worktrees):
+            parts = path.relative_to(self.worktrees).parts
+            if len(parts) >= 4 and parts[1] == "tickets" and parts[0] == parts[2]:
+                self.outbox["/".join(parts[1:])] = data
 
 
 class _Time:
@@ -196,7 +209,7 @@ class _Member:
     def __init__(self, root: Path, name: str):
         self.root, self.name = root, name
         self.time = _Time()
-        self.fs = LocalFileSystem()
+        self.fs = OutboxCapture(root)
         self.journal = Journal(root / ".clutch/state", self.time)
         self.exec = _Exec(self)
         self.env = {
@@ -418,7 +431,7 @@ class _Member:
         return [e for e in self.journal.read() if e.ticket == stem and e.body.get("kind") == CONFLICT_FACTS]
 
     def harvest(self, stem, sequence):
-        return Harvest.model_validate_json((self.root / f"tickets/{stem}/attempts/{sequence}/harvest.json").read_bytes())
+        return Harvest.model_validate_json(self.fs.outbox[f"tickets/{stem}/attempts/{sequence}/harvest.json"])
 
     async def exercise(self):
         await self.start()
@@ -539,7 +552,7 @@ async def _observe(member: _Member) -> DaemonSoakEntry:
             any(e.type == EventType.EFFECT_COMPLETION and e.key == f"merge/{stem}/{sequence}" and e.body.get("result", {}).get("commit") == terminal.body["commit"] for e in events),
             f"{stem}/{sequence} lacks admission completion",
         )
-        review = read_review((m.root / f"tickets/{stem}/review.md").read_text())
+        review = read_review(m.fs.outbox[f"tickets/{stem}/review.md"].decode())
         need(review.verdict == "approve" and review.reviewed_sha == terminal.body["reviewed_sha"], f"{stem}/{sequence} fresh review approval missing")
         receipts = [e for e in events if e.type == EventType.EFFECT_COMPLETION and (e.key or "").startswith(f"{MERGE_REGATE}/{stem}/{sequence}/")]
         need(bool(receipts), f"{stem}/{sequence} candidate-base receipt missing")
@@ -564,24 +577,20 @@ async def _observe(member: _Member) -> DaemonSoakEntry:
             f"{stem} Box report lacks original fault-run identity",
         )
 
-    def successful_check(stem, sequence):
-        key = f"ticket-plane/{stem}/{sequence}/checks"
-        rows = [e for e in events if e.type == EventType.EFFECT_COMPLETION and e.key == key]
-        need(len(rows) == 1, f"{stem}/{sequence} checks custody missing")
-        return rows[0].body["result"]
+    def record(stem, sequence, signal):
+        rows = [e.body for e in events if e.type == EventType.SIGNAL and e.ticket == stem and e.body.get("attempt") == sequence and e.body.get("signal") == signal]
+        need(len(rows) == 1, f"{stem}/{sequence} {signal} missing")
+        return rows[0]
 
     runs = ((("worker", 1),), (("mechanical", 0), ("unresolved", 0), ("unresolved", 1)), (("semantic", 0),))[index]
     reviews = {}
     for stem, sequence in runs:
-        custody = successful_check(stem, sequence)
-        invoice = Invoice.model_validate_json(await m.git._run(m.root, "show", f"{custody['commit']}:tickets/{stem}/checks.json"))
+        invoice = Invoice.model_validate_json(json.dumps(record(stem, sequence, "check_invoice")["invoice"]))
         need(
             invoice.stem == stem and invoice.passed and invoice.verification and all(v.argv == m.command and v.rc == 0 and not v.base_red for v in invoice.verification),
-            f"{stem}/{sequence} committed Check is not independently green",
+            f"{stem}/{sequence} journaled Check is not independently green",
         )
-        rows = [e for e in events if e.type == EventType.EFFECT_COMPLETION and e.key == f"ticket-plane/{stem}/{sequence}/review"]
-        need(len(rows) == 1, f"{stem}/{sequence} review custody missing")
-        review = read_review(await m.git._run(m.root, "show", f"{rows[0].body['result']['commit']}:tickets/{stem}/review.md"))
+        review = ApprovedInvoice.model_validate_json(json.dumps(record(stem, sequence, "review_record")["review"]))
         need(review.stem == stem and review.verdict == "approve" and review.reviewed_sha == invoice.produced_at_sha, f"{stem}/{sequence} approval does not pin checked candidate")
         reviews[stem, sequence] = review
 
@@ -654,7 +663,7 @@ async def _observe(member: _Member) -> DaemonSoakEntry:
             m.refusals and all(head == m.admission_heads.get("semantic") and result[0] == 0 and a == b == b"1\n" for head, result, a, b in m.refusals),
             "semantic refusal did not preserve unchanged green main and the red candidate",
         )
-        # Ticket-plane harvest/triage commits may move HEAD; compare the actual input tree at refusal.
+        # Triage commits may move HEAD; compare the actual input tree at refusal.
         need((m.root / "a.txt").read_text() == "0\n" and (m.root / "b.txt").read_text() == "1\n", "semantic candidate changed main")
         need(await m.git._run(m.root, "show", "semantic:a.txt") == "1\n" and await m.git._run(m.root, "show", "semantic:b.txt") == "1\n", "refused candidate evidence not retained")
         spool = capture_text(m.checkout.config.state_dir, "semantic", 0, "merge-integration/verify-01.txt")

@@ -5,20 +5,22 @@
 # purpose: Tests merge admission against a temp repo: squash with trailers, dirty-checkout and gate refusals, outbox-only admissions, the retro spec bridge, and core drift.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/box.py, clutch/checkpoint.py, clutch/config.py, clutch/driver.py]
 # owner: clutch/merge.py
-# verified: bc1825a8
-# hash: 0e973a592bcb8479907da1c0720c4aa789c0c95c9e04aa774d20d9f36e98b454
+# verified: 66ef47af
+# hash: 316386fd3a2690919440cd992df13e1e35049bc93f0fba8f7e90fda7de965ab0
 
 import asyncio
 import dataclasses
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from clutch import runner, stages
+from clutch import gates, runner, stages
 from clutch.box import BOX_DIR, Box
 from clutch.config import load_config
 from clutch.driver import Driver
+from clutch.effects import Effects
 from clutch.git import Git
 from clutch.journal import EventType, Journal
 from clutch.llm import FakeLLM
@@ -29,10 +31,10 @@ from clutch.stages import StageContext, run_stages
 from clutch.tickets import validate_ticket
 from tests.cli_helpers import root
 from tests.config_helpers import bootstrap_pipeline_keeps_inline_admission, context, repo
+from tests.fakes import FakeClock, FakeFileSystem, FakeJournal
+from tests.git_fake import GitFake
 from tests.spool_captures import list_captures
 from tests.stages_helpers import CONFIG, ENV, SAMPLE_REPORT, SNAG, SPECS, STEM, SampleReport, _report_bytes, agent, author, git, report_context, verdict
-
-pytestmark = pytest.mark.disk_io_skip
 
 
 @pytest.fixture(autouse=True)
@@ -73,6 +75,7 @@ def refused_untouched(ctx, result, main_before: str, code: str) -> None:
 
 
 @pytest.mark.parametrize("overlap", [True, False])
+@pytest.mark.disk_io_skip
 def test_merge_refuses_dirty_overlap_instead_of_raising(repo, overlap):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     rel = "clutch/thing.py" if overlap else "clutch/other.py"
@@ -91,6 +94,7 @@ def test_merge_refuses_dirty_overlap_instead_of_raising(repo, overlap):
     assert f" M {rel}" in git(repo, "status", "--porcelain").splitlines()
 
 
+@pytest.mark.disk_io_skip
 def test_merge_refuses_staged_path_outside_diff(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     (repo / "clutch/other.py").write_text("staged operator edit\n")
@@ -104,6 +108,7 @@ def test_merge_refuses_staged_path_outside_diff(repo):
     assert "M  clutch/other.py" in git(repo, "status", "--porcelain").splitlines()
 
 
+@pytest.mark.disk_io_skip
 def test_a_passing_ticket_squash_merges_with_trailers_and_journals_merged(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     head = git(repo, "rev-parse", STEM).strip()
@@ -118,7 +123,7 @@ def test_a_passing_ticket_squash_merges_with_trailers_and_journals_merged(repo):
     assert message.splitlines()[0] == f"clutch({STEM}): {GOAL}"
     trailers = git(repo, "log", "-1", "--format=%(trailers:only,unfold)", "main").split("\n")
     assert f"clutch-ticket: {STEM}" in trailers and f"clutch-reviewed-sha: {head}" in trailers
-    # One commit per ticket, code only: the ticket plane rode its own lane.
+    # The squash contains only the reviewed code.
     assert git(repo, "show", "--name-only", "--format=", "main").split() == ["clutch/thing.py"]
     assert (repo / "clutch" / "thing.py").read_text() == "ok\n"
 
@@ -130,14 +135,17 @@ def test_a_passing_ticket_squash_merges_with_trailers_and_journals_merged(repo):
 
 
 @pytest.mark.parametrize("verb", ["bind", "run", "drain"])
+@pytest.mark.disk_io_skip
 def test_bootstrap_pipeline_keeps_inline_admission(repo, monkeypatch, verb):
     bootstrap_pipeline_keeps_inline_admission(repo, monkeypatch, verb)
 
 
+@pytest.mark.disk_io_skip
 def test_foreground_admission_never_supervised_holds(repo, monkeypatch):
     test_bootstrap_pipeline_keeps_inline_admission(repo, monkeypatch, "run")
 
 
+@pytest.mark.disk_io_skip
 def test_daemon_prechecks_precede_offer(repo, monkeypatch):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
 
@@ -175,6 +183,7 @@ def test_daemon_prechecks_precede_offer(repo, monkeypatch):
     asyncio.run(scenario())
 
 
+@pytest.mark.disk_io_skip
 def test_admission_mode_is_explicit(repo, monkeypatch):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     queue = MergeQueue(ctx, escalate=lambda _: None)
@@ -207,6 +216,7 @@ def test_admission_mode_is_explicit(repo, monkeypatch):
         lock.release()
 
 
+@pytest.mark.disk_io_skip
 def test_approval_carries_across_a_clean_rebase_onto_a_moved_main(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     head = git(repo, "rev-parse", STEM).strip()
@@ -221,24 +231,7 @@ def test_approval_carries_across_a_clean_rebase_onto_a_moved_main(repo):
     assert git(repo, "show", "--name-only", "--format=", "main").split() == ["clutch/thing.py"]
 
 
-def test_a_rerun_worktree_with_lifted_tracked_copies_is_restored_and_merges(repo):
-    # A prior run already lifted run.md / checks.json / review.md to main, so this run's worktree is born
-    # tracking them; the new lift unlinks them there, and an un-restored tree would refuse the rebase.
-    author(repo)
-    for name in ("run.md", "checks.json", "review.md"):
-        (repo / "tickets" / STEM / name).write_text("prior run\n")
-    git(repo, "add", "tickets")
-    git(repo, "commit", "-m", f"clutch({STEM}): prior run")
-    ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()], authored=True)
-    assert "D tickets/" in git(ctx.worktree(STEM), "status", "--porcelain")
-
-    result = admit(ctx, ticket, attempt)
-
-    assert result.outcome == "ok", result.findings
-    assert git(repo, "show", "--name-only", "--format=", "main").split() == ["clutch/thing.py"]
-    assert "prior run" not in (repo / "tickets" / STEM / "review.md").read_text()
-
-
+@pytest.mark.disk_io_skip
 def test_a_failing_hard_gate_blocks_admission(repo):
     # Verification goes red on the rebased candidate but stays green on the merge base.
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
@@ -252,6 +245,7 @@ def test_a_failing_hard_gate_blocks_admission(repo):
     refused_untouched(ctx, result, before, "verification")
 
 
+@pytest.mark.disk_io_skip
 def test_base_red_verification_does_not_refuse_merge_regating(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     ticket = dataclasses.replace(ticket, verification=(("grep", "-q", "absent", "clutch/thing.py"),))
@@ -268,6 +262,7 @@ def test_base_red_verification_does_not_refuse_merge_regating(repo):
     assert not (ctx.config.worktree_root / ".base" / STEM).exists()
 
 
+@pytest.mark.disk_io_skip
 def test_an_approval_pinned_to_an_older_head_blocks_admission(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     (ctx.worktree(STEM) / "clutch" / "thing.py").write_text("ok but changed after review\n")
@@ -280,6 +275,7 @@ def test_an_approval_pinned_to_an_older_head_blocks_admission(repo):
     assert "the approval pins" in result.findings[0].message
 
 
+@pytest.mark.disk_io_skip
 def test_a_snag_verdict_is_no_approval(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict("snag", [SNAG])], approve=False)
     before = git(repo, "rev-parse", "main").strip()
@@ -290,6 +286,7 @@ def test_a_snag_verdict_is_no_approval(repo):
     assert "not approve" in result.findings[0].message
 
 
+@pytest.mark.disk_io_skip
 def test_a_branch_committing_ticket_plane_files_is_refused_with_the_outbox_road(tmp_path):
     candidate = Candidate(stem=STEM, reviewed_sha="abc", ticket_text="", review_text=None, changed_files=["clutch/thing.py", f"tickets/{STEM}/notes.md"])
 
@@ -297,9 +294,10 @@ def test_a_branch_committing_ticket_plane_files_is_refused_with_the_outbox_road(
 
     [finding] = report.findings
     assert report.verdict == "fail" and finding.path == f"tickets/{STEM}/notes.md"
-    assert "driver lifts them" in finding.paved_road
+    assert "leave outbox files uncommitted in the worktree outbox" in finding.paved_road
 
 
+@pytest.mark.disk_io_skip
 def test_a_main_ticket_edit_failing_the_schema_blocks_admission(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     path = repo / "tickets" / STEM / "ticket.md"
@@ -312,6 +310,7 @@ def test_a_main_ticket_edit_failing_the_schema_blocks_admission(repo):
     refused_untouched(ctx, result, before, "ticket_schema")
 
 
+@pytest.mark.disk_io_skip
 def test_a_conflicted_rebase_is_aborted_and_refused(repo):
     ctx, ticket, attempt = reviewed(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     head = git(repo, "rev-parse", STEM).strip()
@@ -327,6 +326,7 @@ def test_a_conflicted_rebase_is_aborted_and_refused(repo):
     assert not (repo / ".git" / "worktrees" / STEM / "rebase-merge").exists()
 
 
+@pytest.mark.disk_io_skip
 def test_pipeline_requires_supplied_control(repo):
     from clutch import merge as owner
     from clutch.__main__ import build_control
@@ -344,8 +344,9 @@ def test_pipeline_requires_supplied_control(repo):
     assert ctx.driver.journal.read() == []
 
 
+@pytest.mark.disk_io_skip
 def test_outbox_only_admission_records_null_commit_and_retires(root, monkeypatch):
-    """Inline CLI and real serve composition share the writer, lift and retirement contract."""
+    """Inline CLI and real serve composition share the writer, report validation and retirement contract."""
     import shlex
 
     from clutch import merge as owner
@@ -354,7 +355,6 @@ def test_outbox_only_admission_records_null_commit_and_retires(root, monkeypatch
     from clutch.checkpoint import _merged
     from clutch.effects import Effects
     from clutch.rework import settled_dependencies
-    from clutch.stages import lift_outbox
     from tests.integration.serve_rig import admission_ticket, finish, request, start_admission, until
     from tests.loop_helpers import admission_graph
 
@@ -376,13 +376,7 @@ def test_outbox_only_admission_records_null_commit_and_retires(root, monkeypatch
     async def writer(ctx, ticket, reviewed, *, attempt):
         before = await ctx.git.rev_parse(root, "main")
         tree = await ctx.git.rev_parse(root, "main^{tree}")
-        checks_key = f"ticket-plane/{ticket.stem}/{attempt}/checks"
-        [lift] = [e for e in ctx.driver.journal.read() if e.type == EventType.EFFECT_COMPLETION and e.key == checks_key]
-        ctx.fs.write(ctx.worktree(ticket.stem) / f"tickets/{ticket.stem}/{SAMPLE_REPORT}", _report_bytes().replace('"abc"', '"replayed"').encode())
-        history = ctx.driver.journal.read()
-        ctx.driver.effects = Effects(ctx.driver.journal)
-        assert await lift_outbox(ctx, ticket.stem, "checks", attempt=attempt) == lift.body["result"]["commit"]
-        assert ctx.driver.journal.read() == history
+        SampleReport.model_validate_json((ctx.worktree(ticket.stem) / f"tickets/{ticket.stem}/{SAMPLE_REPORT}").read_bytes())
         result = await original_writer(ctx, ticket, reviewed, attempt=attempt)
         assert await ctx.git.rev_parse(root, "main") == before
         assert await ctx.git.rev_parse(root, "main^{tree}") == tree
@@ -398,11 +392,7 @@ def test_outbox_only_admission_records_null_commit_and_retires(root, monkeypatch
         assert terminal.ticket == ticket.stem and terminal.key is None
         assert terminal.body == {"to": "merged", "commit": None, "reviewed_sha": admission.reviewed_sha}
         events = ctx.driver.journal.read()
-        [checks] = [e for e in events if e.type == EventType.EFFECT_COMPLETION and e.key == f"ticket-plane/{ticket.stem}/{attempt}/checks"]
-        rel = f"tickets/{ticket.stem}/{SAMPLE_REPORT}"
-        assert rel in checks.body["result"]["paths"]
-        blob = await ctx.git._run(root, "show", f"{checks.body['result']['commit']}:{rel}")
-        SampleReport.model_validate_json(blob)
+        assert not any((e.key or "").startswith(f"ticket-plane/{ticket.stem}/{attempt}/") for e in events)
         [completion] = [e for e in events if e.type == EventType.EFFECT_COMPLETION and e.key == f"merge/{ticket.stem}/{attempt}"]
         assert completion.body == {"result": {"commit": None}}
         assert audit_journal(ctx.driver.journal) == []
@@ -414,7 +404,6 @@ def test_outbox_only_admission_records_null_commit_and_retires(root, monkeypatch
         assert "clutch-ticket:" not in await ctx.git._run(root, "log", "--format=%B", "main")
         ctx.driver.effects = Effects(ctx.driver.journal)
         before = await ctx.git.rev_parse(root, "main")
-        assert await lift_outbox(ctx, ticket.stem, "checks", attempt=attempt) is None
         replay = await original_writer(ctx, ticket, admission.reviewed_sha, attempt=attempt)
         assert replay == admission and await ctx.git.rev_parse(root, "main") == before
         assert ctx.driver.journal.read() == events
@@ -473,54 +462,14 @@ def test_outbox_only_admission_records_null_commit_and_retires(root, monkeypatch
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["inline", "queue"])
-@pytest.mark.parametrize(
-    "failure", ["absent", "wrong-run", "wrong-stem", "foreign-path", "unknown", "records-only", "missing-committed", "invalid-committed", "invalid-schema", "red", "invalid-regate", "missing-regate"]
-)
-async def test_outbox_only_merge_regate_requires_lift_custody(repo, monkeypatch, mode, failure):
-
+@pytest.mark.parametrize("failure", ["invalid-schema", "red", "invalid-regate", "missing-regate"])
+@pytest.mark.disk_io_skip
+async def test_outbox_only_merge_regate_requires_valid_report(repo, monkeypatch, mode, failure):
     ctx, ticket = await report_context(repo)
     run = await run_stages(ctx, ticket)
     assert run.results["review"].outcome == "ok"
     attempt = run.attempt
-    key = f"ticket-plane/{STEM}/{attempt}/checks"
-    read = ctx.driver.journal.read
-    if failure in {"absent", "wrong-stem", "foreign-path", "unknown", "records-only"}:
-
-        def evidence_read():
-            events = []
-            for event in read():
-                if event.type == EventType.EFFECT_COMPLETION and event.key == key:
-                    if failure == "absent":
-                        continue
-                    if failure == "wrong-stem":
-                        event = dataclasses.replace(event, ticket="foreign")
-                    else:
-                        paths = (
-                            [f"tickets/foreign/{SAMPLE_REPORT}"]
-                            if failure == "foreign-path"
-                            else [f"tickets/{STEM}/{p}" for p in ("run.md", "checks.json", "review.md")]
-                            if failure == "records-only"
-                            else [f"tickets/{STEM}/unknown.json"]
-                        )
-                        result = {**event.body["result"], "paths": paths}
-                        event = dataclasses.replace(event, body={"result": result})
-                events.append(event)
-            return events
-
-        monkeypatch.setattr(ctx.driver.journal, "read", evidence_read)
-    elif failure == "wrong-run":
-        attempt += 1
-    elif failure in {"missing-committed", "invalid-committed"}:
-        rel = f"tickets/{STEM}/{SAMPLE_REPORT}"
-        if failure == "missing-committed":
-            (repo / rel).unlink()
-        else:
-            ctx.fs.write(repo / rel, b'{"invalid":true}')
-        await ctx.git.add(repo, [rel])
-        await ctx.git.commit(repo, "committed custody refusal fixture")
-        # A valid dirty checkout copy cannot substitute for the committed blob.
-        ctx.fs.write(repo / rel, _report_bytes().encode())
-    elif failure == "red":
+    if failure == "red":
         ticket = dataclasses.replace(ticket, verification=(*ticket.verification, ("false",)))
     elif failure == "invalid-regate":
         ctx.fs.write(repo / "source.json", b'{"invalid":true}')
@@ -531,7 +480,6 @@ async def test_outbox_only_merge_regate_requires_lift_custody(repo, monkeypatch,
         from clutch.stages import KNOWN_ARTIFACTS
 
         monkeypatch.setitem(KNOWN_ARTIFACTS, SAMPLE_REPORT, Finding)
-        ticket = dataclasses.replace(ticket, verification=(("true",),))
     else:
         ticket = dataclasses.replace(ticket, verification=(("true", f"--out=tickets/{STEM}/{SAMPLE_REPORT}"),))
     before = await ctx.git.rev_parse(repo, "main")
@@ -549,6 +497,7 @@ async def test_outbox_only_merge_regate_requires_lift_custody(repo, monkeypatch,
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mode", ["inline", "queue"])
 @pytest.mark.parametrize("case", ["committed-tickets", "dirty-tracked", "dirty-untracked", "code-and-report", "stale-approval", "missing-approval"])
+@pytest.mark.disk_io_skip
 async def test_outbox_only_exception_preserves_code_lane_safety(repo, mode, case):
     from clutch.stages import read_review, render_review
 
@@ -569,7 +518,7 @@ async def test_outbox_only_exception_preserves_code_lane_safety(repo, mode, case
         if case == "dirty-tracked":
             code = "post_rebase_regate"
     elif case.endswith("approval"):
-        path = repo / f"tickets/{STEM}/review.md"
+        path = ctx.worktree(STEM) / f"tickets/{STEM}/review.md"
         if case == "missing-approval":
             path.unlink()
         else:
@@ -599,6 +548,7 @@ async def test_outbox_only_exception_preserves_code_lane_safety(repo, mode, case
     [(mode, case) for mode in ("inline", "queue") for case in ("missing", "conflicting", "malformed", "valid", "no-spec", "unrelated", "failed", "tree-mismatch")]
     + [("boundary", case) for case in ("missing", "conflicting", "malformed")],
 )
+@pytest.mark.disk_io_skip
 async def test_retro_prompt_spec_merge_requires_unique_bridge(repo, monkeypatch, mode, case):
     from clutch.effects import Effects
     from clutch.merge import write_squash
@@ -638,7 +588,7 @@ async def test_retro_prompt_spec_merge_requires_unique_bridge(repo, monkeypatch,
     if case == "conflicting":
         journal.append(EventType.SIGNAL, {**body, "box_id": "box-000002-abcdef12"}, ticket=STEM, key=f"retro-ticket/{STEM}")
     if case == "failed":
-        (repo / f"tickets/{STEM}/review.md").unlink()
+        (ctx.worktree(STEM) / f"tickets/{STEM}/review.md").unlink()
     if case in {"missing", "conflicting", "malformed"}:
         ctx.config.review.gate_severity = {"ticket_schema": "soft"}
     if case == "tree-mismatch":
@@ -700,3 +650,48 @@ async def test_retro_prompt_spec_merge_requires_unique_bridge(repo, monkeypatch,
         before = journal.read()
         assert (await write_squash(ctx, ticket, reviewed_sha, attempt=run.attempt)).commit == sha
         assert journal.read() == before
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("missing_review", [False, True])
+async def test_rerun_admission_uses_untracked_worktree_outbox(monkeypatch, missing_review):
+    fs, journal = FakeFileSystem(), FakeJournal()
+    work = Path("work")
+    folder = f"tickets/{STEM}"
+    outbox = work / folder
+    ticket = SimpleNamespace(stem=STEM, scope_fence=["thing.py"], sections={"Goal / Why": GOAL}, frontmatter=SimpleNamespace(kind="feature", source="human", gate_bypass=[]))
+    monkeypatch.setattr("clutch.merge.validate_ticket", lambda *args: ticket)
+    fs.write(Path("main") / folder / "ticket.md", b"ticket")
+    approval = stages.ApprovedInvoice(
+        verdict="approve", stem=STEM, reviewed_sha="fresh", summary="ready", findings=[], spec_version="1", produced_by_spec_version=1, produced_at_sha="fresh", provider=None, model=None
+    )
+    current = {"run.md": "".join(f"## {section}\n{'ok' if section == 'Outcome' else 'none'}\n" for section in stages.RUN_RECORD_SECTIONS).encode(), "checks.json": b"fresh"}
+    if not missing_review:
+        current["review.md"] = stages.render_review(approval).encode()
+
+    for name, data in current.items():
+        fs.write(outbox / name, data)
+
+    # Only ticket.md is tracked. Restoring tickets leaves the rerun outputs alone.
+    fs.write(outbox / "ticket.md", b"local edit")
+    git = GitFake(
+        rev_parse="fresh",
+        diff_names=lambda repo, base, head: ["thing.py"] if head == STEM else [],
+        restore=lambda *args, **kwargs: fs.write(outbox / "ticket.md", b"ticket"),
+        merge_squash="squash",
+    )
+    config = SimpleNamespace(review=SimpleNamespace(diff_budget_inserted=100, mechanical=[]), state_dir=Path("state"))
+    driver = SimpleNamespace(clock=FakeClock(), journal=journal, effects=Effects(journal), severity=gates.merge_severity(None))
+    ctx = SimpleNamespace(fs=fs, repo=Path("main"), worktree=lambda _: work, driver=driver, git=git, config=config)
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "read_text", lambda path: fs.read_bytes(path).decode())
+        patch.setattr(Path, "is_file", lambda path: path in fs.files)
+        result = await MergeQueue(ctx, escalate=lambda _: None)._admit(ticket, 1, conflict_ladder=False, receipt=False, tree_check=False, strategy_scope=False, conflict_facts=False)
+    # Admission must refuse a missing approval and squash the approved rerun exactly once.
+    if missing_review:
+        assert [finding.message for finding in result.findings] == ["no review.md in worktree outbox"]
+    else:
+        assert result.outcome == "ok" and result.artifact.commit == "squash", result.findings
+    # A lift would add a separate commit. Skipping restore would leave the edited ticket.
+    assert [name for name, _, _ in git.calls if name in ("commit", "merge_squash")] == ([] if missing_review else ["merge_squash"])
+    assert {path.name: data for path, data in fs.files.items() if path.parent == outbox} == {"ticket.md": b"ticket", **current}

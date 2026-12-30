@@ -5,8 +5,8 @@
 # purpose: Test the reliability battery's closed report schema, its planted provider-fault members, its member-local evidence requirements, and cleanup of owned lifetimes
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/git.py, clutch/journal.py, clutch/runner.py, clutch/seams.py, clutch/specs/__init__.py]
 # owner: tests/harness/reliability_battery.py
-# verified: d32c32ad
-# hash: be73298ce14bdbd60fca765a2579ba2da4cfbb665926e5b2755ef3bf64077144
+# verified: e6fac1ac
+# hash: 239123048a9a35683fab48a325eddf5b0f207a1dc543c3989cd0af9aedf68644
 
 import asyncio
 import copy
@@ -178,7 +178,7 @@ async def test_reliability_battery_requires_member_local_evidence(tmp_path, monk
         if e.type in {EventType.TIMER_ARMED, EventType.TIMER_FIRED, EventType.STATE_TRANSITION}
         or e.body.get("signal") == "provider_call_outcome"
         or e.type == EventType.EFFECT_COMPLETION
-        and (e.key.endswith("/harvest") or e.key.endswith("/run-record") or e.key.startswith("llm/"))
+        and e.key.startswith("llm/")
         or e.type == EventType.EFFECT_INTENT
         and e.key.startswith("llm/")
         or (e.type == EventType.CAP_CONSUMED and e.body.get("ticket_sha") != "seed")
@@ -201,10 +201,7 @@ async def test_reliability_battery_requires_member_local_evidence(tmp_path, monk
         elif event.type == EventType.CAP_CONSUMED:
             body["cap"] = "retry"
         elif event.type == EventType.EFFECT_COMPLETION:
-            if event.key.startswith("llm/"):
-                body["result"]["provider"] = "foreign"
-            else:
-                body["result"]["paths"] = ["tickets/foreign/run.md"]
+            body["result"]["provider"] = "foreign"
         else:
             body = None
         changed = replace(event, body=body) if body is not None else replace(event, key="foreign/key")
@@ -215,16 +212,16 @@ async def test_reliability_battery_requires_member_local_evidence(tmp_path, monk
         except battery.BatteryRefused:
             pass
     monkeypatch.setattr(m.journal, "read", lambda: history)
-    for path in list((m.root / "tickets").rglob("harvest.json")) + list((m.root / "tickets").rglob("run.md")):
-        original = path.read_bytes()
-        path.unlink()
+    for path, original in list(m.fs.outbox.items()):
+        if not path.endswith(("/harvest.json", "/run.md")):
+            continue
+        del m.fs.outbox[path]
         with pytest.raises(battery.BatteryRefused):
             battery._observe(m)
-        m.fs.write(path, original)
-        m.fs.write(path, original.replace(b"codex", b"alien").replace(b"claude", b"alien"))
+        m.fs.outbox[path] = original.replace(b"codex", b"alien").replace(b"claude", b"alien")
         with pytest.raises((battery.BatteryRefused, ValidationError)):
             battery._observe(m)
-        m.fs.write(path, original)
+        m.fs.outbox[path] = original
     foreign = replace(history[0], ticket="foreign-fault")
     monkeypatch.setattr(m.journal, "read", lambda: [foreign, *history[1:]])
     with pytest.raises(battery.BatteryRefused, match="cross-member"):

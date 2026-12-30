@@ -5,8 +5,8 @@
 # purpose: Integration tests for merge queue admission using real disposable git repos: ordering, safety and integration checks, conflict strategies, squash, holds and resume.
 # relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/driver.py, clutch/git.py, clutch/journal.py]
 # owner: clutch/mergequeue.py
-# verified: 2a074d51
-# hash: fb81ab68da7e1a92f6c36d08d8c40c9861970ab1cfbca35a99751f5835e251eb
+# verified: e6fac1ac
+# hash: 3db0ed2495ccf8efa18fe215f3ec97cf51a60b265b236f2fc979c2f0d85a8927
 
 import ast
 import asyncio
@@ -162,7 +162,7 @@ def test_serial_priority_age_order(ctx, monkeypatch):
 
 def test_restore_rebase_safety_integration_order(ctx, monkeypatch):
     async def scenario():
-        ticket = await ready(ctx, lifted=True)
+        ticket = await ready(ctx)
         ctx.fs.write(ctx.repo / "clutch/other.py", b"moved\n")
         await commit(ctx, ctx.repo, ["clutch/other.py"], "main moves")
         events = []
@@ -174,7 +174,7 @@ def test_restore_rebase_safety_integration_order(ctx, monkeypatch):
                 if _name == "restore":
                     assert kw["source"] == ticket.stem
                 if _name == "rebase_stop_at_conflict":
-                    assert await ctx.git.status_porcelain(ctx.worktree(ticket.stem)) == ""
+                    assert await stages.dirty_code(ctx, ticket.stem) == []
                 return await _original(*args, **kw)
 
             monkeypatch.setattr(ctx.git, name, record)
@@ -206,12 +206,12 @@ def test_safety_failure_skips_integration(ctx, monkeypatch, failure):
             await commit(ctx, ctx.worktree(ticket.stem), [path])
             await approve(ctx, ticket)
         elif failure == "run_record":
-            (ctx.repo / "tickets" / ticket.stem / "run.md").unlink()
-            await commit(ctx, ctx.repo, [f"tickets/{ticket.stem}/run.md"])
-        elif failure in {"correctness_review", "ticket_schema"}:
-            name = "review.md" if failure == "correctness_review" else "ticket.md"
-            ctx.fs.write(ctx.repo / "tickets" / ticket.stem / name, b"invalid")
-            await commit(ctx, ctx.repo, [f"tickets/{ticket.stem}/{name}"])
+            (ctx.worktree(ticket.stem) / "tickets" / ticket.stem / "run.md").unlink()
+        elif failure == "correctness_review":
+            ctx.fs.write(ctx.worktree(ticket.stem) / "tickets" / ticket.stem / "review.md", b"invalid")
+        elif failure == "ticket_schema":
+            ctx.fs.write(ctx.repo / "tickets" / ticket.stem / "ticket.md", b"invalid")
+            await commit(ctx, ctx.repo, [f"tickets/{ticket.stem}/ticket.md"])
         else:
             ctx.fs.write(ctx.repo / "clutch/other.py", b"main moved\n")
             await commit(ctx, ctx.repo, ["clutch/other.py"])
@@ -465,16 +465,14 @@ def test_clean_rebase_carries_pinned_approval(ctx, approval):
     async def scenario():
         ticket = await ready(ctx)
         original = await ctx.git.rev_parse(ctx.repo, ticket.stem)
-        path = ctx.repo / "tickets" / ticket.stem / "review.md"
+        path = ctx.worktree(ticket.stem) / "tickets" / ticket.stem / "review.md"
         if approval == "wrong":
             await approve(ctx, ticket, sha="wrong")
         elif approval == "missing":
             path.unlink()
-            await commit(ctx, ctx.repo, [str(path.relative_to(ctx.repo))])
         elif approval != "valid":
             text = path.read_text().replace('"verdict": "approve"', '"verdict": "snag"') if approval == "snag" else "bad"
             ctx.fs.write(path, text.encode())
-            await commit(ctx, ctx.repo, [str(path.relative_to(ctx.repo))])
         ctx.fs.write(ctx.repo / "clutch/other.py", b"moved\n")
         await commit(ctx, ctx.repo, ["clutch/other.py"])
         before = await ctx.git.rev_parse(ctx.repo, "main")
@@ -489,7 +487,7 @@ def test_clean_rebase_carries_pinned_approval(ctx, approval):
 
 def test_squash_tree_trailers_and_retirement(ctx, monkeypatch):
     async def scenario():
-        ticket = await ready(ctx, lifted=True)
+        ticket = await ready(ctx)
         reviewed = await ctx.git.rev_parse(ctx.repo, ticket.stem)
         trees = []
         original = ctx.git.rev_parse
@@ -658,7 +656,7 @@ def test_strategy_ownership_and_matching_fail_closed(ctx, failure):
         assert await ctx.git.rev_parse(ctx.repo, "main") == before
         assert await ctx.git.rev_parse(ctx.repo, ticket.stem) == reviewed
         assert await ctx.git.conflicted_paths(ctx.worktree(ticket.stem)) == []
-        assert await ctx.git.status_porcelain(ctx.worktree(ticket.stem)) == ""
+        assert await stages.dirty_code(ctx, ticket.stem) == []
 
     run(scenario())
 
@@ -723,7 +721,7 @@ def test_unresolved_conflict_returns_rerun_after_abort(ctx, failure):
         assert [f.path for f in result.findings if f.code == "merge_conflict_rerun"] == [path]
         assert await ctx.git.rev_parse(ctx.repo, "main") == before
         assert await ctx.git.rev_parse(ctx.repo, ticket.stem) == reviewed
-        assert await ctx.git.status_porcelain(ctx.worktree(ticket.stem)) == ""
+        assert await stages.dirty_code(ctx, ticket.stem) == []
         assert facts(ctx)[0].body["resolving_rung"] == "rerun"
         assert not any(e.type == EventType.STATE_TRANSITION for e in ctx.driver.journal.read())
 
@@ -787,7 +785,7 @@ def test_admission_exception_and_cancellation_abort_and_release(ctx, monkeypatch
         assert queue.active is None and not queue._slot.locked()
         assert await ctx.git.rev_parse(ctx.repo, ticket.stem) == reviewed
         assert await ctx.git.rev_parse(ctx.repo, "main") == before
-        assert await ctx.git.status_porcelain(ctx.worktree(ticket.stem)) == ""
+        assert await stages.dirty_code(ctx, ticket.stem) == []
         # Both failure paths release the writer for the next real candidate.
         monkeypatch.setattr(ctx.exec_, "run", original)
         next_ticket = await ready(ctx, "next", changes={"clutch/new.py": "ok"}, fence=("clutch/new.py",))

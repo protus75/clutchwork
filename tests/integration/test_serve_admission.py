@@ -5,8 +5,8 @@
 # purpose: Tests serve merge admission: queue routing, rebase and regate, red-streak and tree-mismatch holds, cleanup, refusals and conflict reruns
 # relates: [clutch/audit.py, clutch/caps.py, clutch/control.py, clutch/daemon.py, clutch/journal.py, clutch/lockfile.py, clutch/merge.py, clutch/mergequeue.py]
 # owner: clutch/mergequeue.py
-# verified: 4309497d
-# hash: 43beea91d589cb55995218865cc1e8465c49f673bc0d2fe6b78ea8259f653bbc
+# verified: e6fac1ac
+# hash: dd4fff7e00996c420da37e86c7daef5871826c8b431917885060bf9610648ab8
 
 import asyncio
 import json
@@ -21,6 +21,7 @@ from clutch.lockfile import Lockfile
 from clutch.merge import Admission
 from clutch.mergequeue import CONFLICT_FACTS, RED_STREAK, TREE_MISMATCH, MergeQueue, TreeMismatch
 from tests.cli_helpers import ENV, root
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.integration.serve_rig import admission_ticket, finish, request, retro_scenario, script, start_admission, trip, until, write
 from tests.loop_helpers import UpgradeChild, admission_config, admission_graph, enable_upgrade, graph, terminals, text, turn
 from tests.spool_captures import list_captures, read_capture
@@ -85,13 +86,14 @@ async def test_serve_admission_rebases_regates_and_retires(root, monkeypatch):
     async def moved(rig, ctx, ticket, attempt):
         if ticket.stem == "work":
             rig.pinned = await ctx.git.rev_parse(root, ticket.stem)
-            assert "D tickets/" in await ctx.git.status_porcelain(ctx.worktree(ticket.stem))
+            assert stages.read_review(ctx.fs.read_bytes(ctx.worktree(ticket.stem) / "tickets/work/review.md").decode()).reviewed_sha == rig.pinned
+            assert not (root / "tickets/work/review.md").exists()
             rig.fs.write(root / "clutch/other.py", b"moved\n")
             await ctx.git.add(root, ["clutch/other.py"])
             await ctx.git.commit(root, "main moves after approval")
 
     rig = await admission_graph(root, monkeypatch, {"work": {"clutch/thing.py": "ok\n"}, "dependent": {"clutch/dependent.py": "ok\n"}}, endings=endings, settled=moved)
-    # The tracked ticket-plane copies come from a real failed producing run, never a ready fixture.
+    # Exercise a fresh approval after cleanup of a failed producing run.
     admission_ticket(root, "work")
     first = await start_admission(rig, monkeypatch)
     await until(rig, lambda: rig.returns == [("work", "gate_failed")])
@@ -339,7 +341,7 @@ async def test_serve_admission_holds_and_cleanup(root, monkeypatch, case):
         assert json.loads((rig.checkout.config.state_dir / "control/active.json").read_text()) is None
         workspace = rig.checkout.config.worktree_root / "work"
         assert workspace.exists() and not await rig.checkout.git.conflicted_paths(workspace)
-        assert await rig.checkout.git.status_porcelain(workspace) == ""
+        assert await stages.dirty_code(queue.ctx, "work") == []
         assert audit_journal(rig.journal) == []
         if case == "tree-mismatch":
             assert len(terminals(rig, "work")) == 1 and terminals(rig, "work")[0].body["to"] == "merged"
@@ -361,7 +363,7 @@ async def test_serve_admission_holds_and_cleanup(root, monkeypatch, case):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("failure", ["precheck", "safety", "integration", "host-red"])
-async def test_serve_admission_refusal_keeps_main_green(root, monkeypatch, failure):
+async def test_serve_admission_refusal_keeps_main_green(captured_outbox, root, monkeypatch, failure):
     command = ["python3", "-c", "from pathlib import Path; import sys; sys.exit(int('red' in Path('clutch/thing.py').read_text() and Path('clutch/other.py').exists()))"]
 
     async def settled(rig, ctx, ticket, attempt):
@@ -437,7 +439,8 @@ async def test_serve_admission_refusal_keeps_main_green(root, monkeypatch, failu
         assert all(f.paved_road for f in failure_args["findings"])
         assert ("work" in offers) == (failure != "precheck")
         assert len(terminals(rig, "work")) == 1
-        assert (root / "tickets/work/attempts/0/harvest.json").is_file()
+        assert not any((e.key or "").startswith("ticket-plane/") and (e.key or "").endswith(("/harvest", "/harvest-rework")) for e in rig.journal.read())
+        assert "tickets/work/attempts/0/harvest.json" in captured_outbox
         names = [name for _, name in list_captures(rig.checkout.config.state_dir, "work", 0)]
         assert ("merge-integration/verify-01.txt" in names) == (failure in {"integration", "host-red"})
         if failure == "host-red":
@@ -502,7 +505,7 @@ async def test_serve_conflict_rerun_runs_after_admission_unwinds(root, monkeypat
         assert (root / "clutch/generated.txt").read_text() == "base\nmain\n"
         assert await ctx.git.rev_parse(root, ticket.stem) == rig.pinned
         assert not await ctx.git.conflicted_paths(ctx.worktree(ticket.stem))
-        assert await ctx.git.status_porcelain(ctx.worktree(ticket.stem)) == ""
+        assert await stages.dirty_code(ctx, ticket.stem) == []
         chronology.append("rerun")
         return await consume(writer, ticket, result, **kwargs)
 

@@ -9,8 +9,8 @@ re-scan, the journal cap fold, the ceilings -- is the production path.
 # purpose: End-to-end tests of the drain verb: ordering, parking and re-offers, the retry budget, mid-drain re-scan and intake, ceilings, pause and stop control, retros, rework, and Reject-queue holds
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/drain.py]
 # owner: engine
-# verified: bc1825a8
-# hash: 22d809e506d41e878bf7afa520a9d4aa67f32ba7cb5a161d27265b1e8fcdf635
+# verified: e6fac1ac
+# hash: 7a20e4165d3134a94366c64c9f042536896ea75145b7a04334934e89c4afa0ee
 
 import asyncio
 import json
@@ -30,6 +30,7 @@ from clutch.lockfile import Lockfile, LockHeld
 from clutch.seams import LocalFileSystem, SubprocessExec
 from tests.cli_helpers import CONFIG, ENV, PLAN, git_out, ticket, with_retro_driver, write
 from tests.config_helpers import repo as admission_repo
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.drain_helpers import START, Clock, Script, commit_ticket, confirmed, drain, journal, make_root, mechanical_first, offer_events, pause_checkout, retry_draws, root, tos
 from tests.loop_helpers import repo as rework_repo
 
@@ -592,7 +593,7 @@ def test_rework_split_preserves_dispatch_terminal_invariant(rework_repo, monkeyp
 
 
 @pytest.mark.parametrize("action", ["split", "update", "escalate", "exhausted", "refusal", "publication", "missing"])
-def test_render_over_bound_dispatches_rework_without_diagnosis(rework_repo, monkeypatch, action):
+def test_render_over_bound_dispatches_rework_without_diagnosis(captured_outbox, rework_repo, monkeypatch, action):
     import json
 
     from clutch import daemon, runner
@@ -685,7 +686,7 @@ def test_render_over_bound_dispatches_rework_without_diagnosis(rework_repo, monk
         if action == "missing":
             assert llm.requests == []
         if action in {"escalate", "exhausted", "refusal", "publication"}:
-            harvest = json.loads((repo / f"tickets/{STEM}/attempts/0/harvest.json").read_text())
+            harvest = json.loads(captured_outbox[f"tickets/{STEM}/attempts/0/harvest.json"].decode())
             assert all(f["paved_road"] for f in harvest["findings"]) and len(harvest["findings"]) >= 2
 
 
@@ -1193,7 +1194,7 @@ async def _edit_after_implement(ctx, ticket, *, committed):
         await ctx.git.commit(ctx.repo, "edit ticket", only=[rel])
 
 
-def _mid_run_hold(repo, monkeypatch, *, committed, failed=False):
+def _mid_run_hold(repo, monkeypatch, captured_outbox, *, committed, failed=False):
     from clutch import runner, stages
     from clutch.llm import FakeLLM
     from clutch.status import reject_queue
@@ -1218,7 +1219,7 @@ def _mid_run_hold(repo, monkeypatch, *, committed, failed=False):
     assert reject_queue(events)[STEM] == {"to": "gate_failed", "stage": "implement" if failed else "check", "reason": "ticket_changed", "dispatch": "reject_queue", "routed": "reject_queue"}
     import json
 
-    harvest = json.loads((repo / f"tickets/{STEM}/attempts/0/harvest.json").read_text())
+    harvest = json.loads(captured_outbox[f"tickets/{STEM}/attempts/0/harvest.json"].decode())
     (finding,) = harvest["findings"]
     assert finding["code"] == "ticket_changed" and STEM in finding["message"]
     assert finding["paved_road"] == (f"review the change to tickets/{STEM}/ticket.md, then keep (`clutch ticket confirm {STEM}`) or kill (`clutch ticket reject {STEM}`)")
@@ -1239,12 +1240,12 @@ def _mid_run_hold(repo, monkeypatch, *, committed, failed=False):
     assert STEM not in reject_queue(Journal(repo / ".clutch/state", clock).read())
 
 
-def test_ticket_edit_mid_run_holds(rework_repo, monkeypatch):
-    _mid_run_hold(rework_repo, monkeypatch, committed=True)
+def test_ticket_edit_mid_run_holds(captured_outbox, rework_repo, monkeypatch):
+    _mid_run_hold(rework_repo, monkeypatch, captured_outbox, committed=True)
 
 
-def test_uncommitted_ticket_edit_mid_run_holds(rework_repo, monkeypatch):
-    _mid_run_hold(rework_repo, monkeypatch, committed=False)
+def test_uncommitted_ticket_edit_mid_run_holds(captured_outbox, rework_repo, monkeypatch):
+    _mid_run_hold(rework_repo, monkeypatch, captured_outbox, committed=False)
 
 
 def test_engine_artifacts_do_not_trigger(rework_repo):
@@ -1261,12 +1262,11 @@ def test_engine_artifacts_do_not_trigger(rework_repo):
     events = Journal(repo / ".clutch/state", clock).read()
     assert [r.surface for r in llm.requests] == ["implement", "review"]
     assert [e.body["to"] for e in events if e.type == EventType.STATE_TRANSITION][-1] == "merged"
-    lifted = [e.body["result"]["kind"] for e in events if e.type == EventType.EFFECT_COMPLETION and (e.key or "").startswith(f"ticket-plane/{STEM}/")]
-    assert "run-record" in lifted and "checks" in lifted
+    assert not any((e.key or "").startswith(f"ticket-plane/{STEM}/0/") for e in events)
 
 
-def test_ticket_edit_during_failed_implement_skips_diagnosis(rework_repo, monkeypatch):
-    _mid_run_hold(rework_repo, monkeypatch, committed=True, failed=True)
+def test_ticket_edit_during_failed_implement_skips_diagnosis(captured_outbox, rework_repo, monkeypatch):
+    _mid_run_hold(rework_repo, monkeypatch, captured_outbox, committed=True, failed=True)
 
 
 def test_runs_before_failed_ticket_does_not_block_named_ticket(tmp_path):

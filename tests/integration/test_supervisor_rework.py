@@ -1,12 +1,12 @@
-"""The production terminal path publishes reviewed edits or lifts refused proposals."""
+"""The production terminal path publishes reviewed edits or records refused proposals."""
 # clutch:meta
 # schema: clutch.meta/1.0
 # kind: test
 # purpose: Tests the supervisor rework path after a premise_failed terminal: a reviewed edit is published and kept, a refused edit is lifted to rework.md, and a spent supervise cap leaves the ticket for the operator
 # relates: [clutch/audit.py, clutch/caps.py, clutch/drain.py, clutch/journal.py, clutch/status.py, tests/approval.py]
 # owner: clutch/daemon.py
-# verified: 0a4d026b
-# hash: d865a26c031e11bc2d486c05e5dfce024975767681fbc9f591ba868a99b883bb
+# verified: e6fac1ac
+# hash: 7b7163e063321f893ab5b8b2111fd397d5c3884c8e55fda1ec0275dcd86c11a1
 
 import asyncio
 import json
@@ -19,6 +19,7 @@ from clutch.drain import awaiting_operator, parked_blob, reofferable
 from clutch.journal import EventType
 from clutch.status import reject_queue
 from tests.approval import approve
+from tests.daemon_helpers import captured_outbox  # noqa: F401
 from tests.integration.test_requisition_gate import dispatch, reply, setup
 from tests.stages_helpers import implement_reply
 
@@ -53,7 +54,7 @@ def test_premise_terminal_is_edited_reviewed_and_kept(tmp_path):
     assert reofferable(events, "gate", checkout.config.caps) is True and parked_blob(events, "gate") != sha  # Wrong: retain spent caps or unchanged content park.
 
 
-def test_refused_edit_escalates_with_rework_md(tmp_path):
+def test_refused_edit_escalates_with_rework_md(captured_outbox, tmp_path):
     root, checkout, llm, writer = setup(tmp_path, [])
     original = (root / "tickets/gate/ticket.md").read_text()
     proposal = original.replace("`thing()` returns ok.", "A different supervisor goal.")
@@ -65,8 +66,8 @@ def test_refused_edit_escalates_with_rework_md(tmp_path):
 
     async def committed():
         assert await checkout.git._run(root, "show", "HEAD:tickets/gate/ticket.md") == original  # Wrong: publish forbidden edit.
-        assert (await checkout.git._run(root, "log", "-1", "--format=%s", "--", "tickets/gate/rework.md")).strip() == "clutch(gate): rework-proposal"
-        return await checkout.git._run(root, "show", "HEAD:tickets/gate/rework.md")
+        assert not (root / "tickets/gate/rework.md").exists()
+        return captured_outbox["tickets/gate/rework.md"].decode()
 
     report = asyncio.run(committed())
     assert "supervise_edit" in report and "A different supervisor goal." in report  # Wrong: discard refused proposal.

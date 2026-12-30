@@ -5,8 +5,8 @@
 # purpose: Checks that check invoices and review records are journaled as attempt-scoped signals, that the latest rerun invoice wins, and that retro, stats and triage readers ignore ticket-plane completions.
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/gates.py, clutch/git.py, clutch/journal.py, clutch/retro.py, clutch/stages.py, clutch/stats.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: f6621ddab2d4a53ce9e1c4be767f0bab51272b620dde9e1c084c185d891eca85
+# verified: e6fac1ac
+# hash: e66915971ddc38aaefaf303d47572240a168c6d35b127a226e05e60c5f6b1c33
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,11 +14,10 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from clutch import retro, stages, stats, triage
+from clutch import retro, scorecard, stages, stats, triage
 from clutch.artifacts import Cost, ReviewVerdict, StageResult
 from clutch.config import Retro
 from clutch.gates import GateReport
-from clutch.git import GitError
 from clutch.journal import EventType
 from tests.fakes import FakeJournal
 from tests.git_fake import GitFake
@@ -39,7 +38,6 @@ def rig(tmp_path, monkeypatch):
     monkeypatch.setattr(stages, "check_candidates", AsyncMock(return_value=[]))
     monkeypatch.setattr(stages, "check_hosts", AsyncMock(return_value=([], [])))
     monkeypatch.setattr(stages, "check_severity", lambda *_: {})
-    monkeypatch.setattr(stages, "lift_outbox", AsyncMock())
 
     async def check(passed):
         command = stages.CommandResult(argv=["test"], rc=0 if passed else 1, tail="", seconds=120 if passed else 30)
@@ -65,12 +63,15 @@ async def test_check_journals_admitted_invoice(rig, passed):
     ]
 
 
-@pytest.mark.parametrize("invalid", [True, False])
-async def test_check_lift_refusal_journals_no_invoice(rig, invalid):
+async def test_invalid_report_journals_no_invoice(rig, monkeypatch):
     ctx, _, check = rig
-    stages.lift_outbox.side_effect = stages.ArtifactInvalid(ctx.repo / "report", ValueError("invalid")) if invalid else GitError(["git"], 1, "", "failed")
+    report = Mock(name="report")
+    report.name = next(iter(stages.KNOWN_ARTIFACTS))
+    report.read_bytes.return_value = b"{}"
+    report.relative_to.return_value = Path("tickets/work") / report.name
+    monkeypatch.setattr(stages, "_registered_files", lambda _: [report])
     result = await check(True)
-    # Reject retaining the green gate result or publishing before lift.
+    # A green gate result cannot bypass report validation.
     assert (result.outcome, result.artifact.passed, ctx.driver.journal.read()) == ("gate_failed", False, [])
 
 
@@ -92,6 +93,11 @@ async def test_rerun_same_attempt_uses_latest_invoice(rig):
     journal = ctx.driver.journal
     # Reject memoizing the first body, retaining the failed gate or billing both timings.
     assert [e.body["invoice"]["passed"] for e in journal.read()] == [False, True]
+    window = retro.project_window(journal.read())
+    await retro.production_evidence(window, ctx)
+    # Counting both invoices would charge the failed gate as a catch.
+    [row] = scorecard.project_scorecard(window).surfaces
+    assert (row.surface, row.evaluated_tickets, row.catches) == ("lint", 1, 0)
     surfaces, observations, verification = await projections(ctx, journal)
     assert surfaces == ["lint"]
     assert observations == [("work", "lint", "pass", False)]
@@ -104,19 +110,19 @@ async def test_review_journals_record(rig, monkeypatch):
     ctx.driver.run = AsyncMock(return_value=StageResult(outcome="ok", artifact=verdict, findings=[], cost=Cost(provider="test", model="model")))
     monkeypatch.setattr(stages, "panel_members", lambda *_: ())
     monkeypatch.setattr(stages, "review_stage", lambda *_: (None, SimpleNamespace(meta=SimpleNamespace(version="1.0"))))
+    journal = ctx.driver.journal
+    journal.append(EventType.EFFECT_COMPLETION, {"result": {"text": verdict.model_dump_json()}}, ticket="work", key="llm/work/3/review/3/1")
     await stages.review(ctx, ticket, None, attempt=3)
     written = stages.read_review(ctx.fs.write.call_args.args[1].decode())
     # Reject journaling only the model verdict without the written provenance.
-    assert [(e.type, e.ticket, e.body) for e in ctx.driver.journal.read()] == [(EventType.SIGNAL, "work", {"signal": "review_record", "attempt": 3, "review": written.model_dump(mode="json")})]
+    assert [(e.type, e.ticket, e.body) for e in journal.read()[1:]] == [(EventType.SIGNAL, "work", {"signal": "review_record", "attempt": 3, "review": written.model_dump(mode="json")})]
+    # Escape attribution must see the approval even with no Git evidence.
+    surfaces, _, _ = await projections(ctx, journal)
+    assert surfaces == ["review"]
 
 
-async def test_readers_ignore_ticket_plane_completions(rig):
-    ctx, _, check = rig
-    invoice = (await check(True)).artifact
-    commit = "a" * 40
-    ctx.git = GitFake(_run=invoice.model_dump_json(), merge_base=commit)
+async def test_readers_require_invoice_signal(rig):
+    ctx, _, _ = rig
     journal = FakeJournal()
-    journal.append(EventType.EFFECT_COMPLETION, {"result": {"commit": commit}}, ticket="work", key="ticket-plane/work/3/checks")
-    # A readable, passing legacy invoice would contribute to every projection.
     assert await projections(ctx, journal) == ([], [], {})
     assert ctx.git.calls == []

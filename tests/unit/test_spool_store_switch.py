@@ -4,12 +4,11 @@
 # purpose: Checks that Spool writes redacted, stem-validated captures into the EvidenceStore. Also checks that harvest picks error reasons and check logs and skips unreadable captures.
 # relates: [clutch/config.py, clutch/driver.py, clutch/evidence/store.py, clutch/redact.py, clutch/runner.py, clutch/seams.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: 3e3d2ff80dbec41e9d1aeda3c3f9523b3f064eb55fdcf05cfe6f99431a75c6ab
+# verified: e6fac1ac
+# hash: 1d2481fa0dc2f51d66896427dc35cd7304c6d5db547f4f06f1e4446d54c8d4aa
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 
@@ -72,7 +71,6 @@ def test_harvest_filters_and_skips_unreadable(tmp_path, monkeypatch):
         driver=SimpleNamespace(redactor=redactor, journal=SimpleNamespace(append=lambda *args, **kwargs: None)),
         git=GitFake(diff_stat="stat", diff="", rev_parse="sha"),
     )
-    monkeypatch.setattr(runner, "lift_outbox", AsyncMock())
 
     async def run(attempt):
         await runner.harvest(ctx, "ticket", attempt=attempt, stage="check", terminal="gate_failed", findings=[], results=())

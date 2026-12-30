@@ -5,8 +5,8 @@
 # purpose: Checks that idle supervision picks eligible operator lineages and runs scoped Rework once. It produces no new terminal, cleans up its worktree, and skips exclusions.
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/daemon.py, clutch/journal.py, clutch/rework.py, clutch/runner.py, clutch/supervise_idle.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: c6db08a9ab7e9c61b660e96510faaae28c3dcf7d68300fce8d4593c905f041ef
+# verified: e6fac1ac
+# hash: f18450571ad7c7b4571fa74a4ef1acd4a953396c44888166a405c3e934e81296
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -68,7 +68,6 @@ def rig(tmp_path, monkeypatch, *, history=None, reply="approve"):
     result = StageResult(outcome="gate_failed" if reply == "refuse" else "ok", artifact=ReworkReply(action="escalate", tickets=[]) if reply == "refuse" else proposal, cost=Cost(), findings=[])
     apply = AsyncMock(return_value=result)
     monkeypatch.setattr(daemon, "apply_rework", apply)
-    monkeypatch.setattr(runner, "lift_outbox", AsyncMock())
     return checkout, ctx, ticket, apply
 
 
@@ -110,8 +109,7 @@ async def test_once_without_terminal_and_cleanup(tmp_path, monkeypatch, reply):
         ),
     ]
     if reply != "approve":
-        # Wrong: lift under the earlier unscoped Rework key.
-        runner.lift_outbox.assert_awaited_once_with(ctx, "work", "rework-proposal", attempt=0, only="rework.md", key_scope="sup")
+        assert ctx.fs.write.call_args.args[0] == ctx.worktree("work") / "tickets/work/rework.md"
 
 
 @pytest.mark.asyncio

@@ -5,8 +5,8 @@
 # purpose: Discarded merge conflicts use their own accounting and operator release: rerun signals, prior-diff lift, the rerun limit that parks a ticket, and keep verdict release
 # relates: [clutch/artifacts.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/drain.py, clutch/git.py, clutch/journal.py, clutch/merge.py]
 # owner: engine
-# verified: c015c627
-# hash: 3196b0af03bcdf10e534b3479eaceaad915ed71080cfab9ab4efa602571a2c8c
+# verified: e6fac1ac
+# hash: 9f5b217298e805e6065dbcc7c85896f571d5d27eed2a64d7edb951683d906159
 
 import asyncio
 import json
@@ -17,7 +17,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from clutch import caps, daemon, drain, merge, runner
+from clutch import caps, drain, merge, runner
 from clutch.artifacts import Cost, Finding, refused
 from clutch.config import Caps
 from clutch.daemon import TicketWriter
@@ -65,22 +65,19 @@ def writer_rig(monkeypatch):
     writer = TicketWriter.__new__(TicketWriter)
     writer.ctx, writer.queue = ctx, queue
     writer.admission = SimpleNamespace(deliver=lambda *args: False)
-    lift, retire = AsyncMock(), AsyncMock()
-    monkeypatch.setattr(daemon, "lift_prior_diff", lift)
+    retire = AsyncMock()
     monkeypatch.setattr(merge, "retire", retire)
     monkeypatch.setattr(runner, "harvest_failure", AsyncMock())
     result = refused([Finding(code="merge_conflict_rerun", path="src/conflict", message="conflict", paved_road="rerun")], Cost())
-    return writer, SimpleNamespace(stem="work"), result, journal, lift, retire
+    return writer, SimpleNamespace(stem="work"), result, journal, writer.ctx.git, retire
 
 
-def test_signal_lift_retirement_and_free_reoffer(monkeypatch):
-    writer, ticket, result, journal, lift, retire = writer_rig(monkeypatch)
+def test_signal_retirement_and_free_reoffer(monkeypatch):
+    writer, ticket, result, journal, git, retire = writer_rig(monkeypatch)
     journal.append(EventType.STATE_TRANSITION, {"to": "gate_failed"}, ticket="work")
     before = caps.failed_attempts(journal.read(), "work")
     asyncio.run(writer.consume_result(ticket, result, attempt=7))
-    # Wrong attempt, stem, diff or conflict exclusions cannot pass the lift assertion.
-    assert lift.await_args.args == (writer.ctx, "work")
-    assert lift.await_args.kwargs == {"attempt": 7, "diff": "discarded diff", "conflicted": ["src/conflict"]}
+    assert git.calls == []  # No diff extraction or prior-diff commit.
     assert retire.await_args.args == (writer.ctx, "work")
     assert [e.body for e in journal.read() if e.type == EventType.SIGNAL] == [{"signal": "merge_conflict_rerun", "attempt": 7}]
     assert journal.read()[-1].body == {"to": "gate_failed", "stage": "merge", "reason": "merge_conflict_rerun", "conflict_rerun": True}
@@ -92,14 +89,14 @@ def test_signal_lift_retirement_and_free_reoffer(monkeypatch):
 
 
 def test_limit_parks_and_operator_keep_releases(monkeypatch):
-    writer, ticket, result, journal, lift, retire = writer_rig(monkeypatch)
+    writer, ticket, result, journal, git, retire = writer_rig(monkeypatch)
     for _ in range(4):
         journal.append(EventType.STATE_TRANSITION, {"to": "gate_failed"}, ticket="work")
     for n in range(3):
         asyncio.run(writer.consume_result(ticket, result, attempt=n))
-    # An off-by-one limit gives three signals, lifts or no park.
+    # An off-by-one limit gives three signals or no park.
     assert [e.body for e in journal.read() if e.type == EventType.SIGNAL] == [{"signal": "merge_conflict_rerun", "attempt": 0}, {"signal": "merge_conflict_rerun", "attempt": 1}]
-    assert lift.await_count == 2 and retire.await_count == 3
+    assert git.calls == [] and retire.await_count == 3
     assert caps.failed_attempts(journal.read(), "work") == 4
     terminal = reject_queue(journal.read())["work"]
     assert (terminal["reason"], terminal["dispatch"], terminal["routed"]) == ("merge_conflict_rerun_spent", "reject_queue", "reject_queue")

@@ -4,8 +4,8 @@
 # purpose: image_quality gate judges graphics render artifacts without writing files, writes side-by-side and heatmap previews, skips non-command modes, and runs after the render command in Check
 # relates: [clutch/images.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: 9d059de0fcd1a3d9853bc2d642d3b573ac542fbb2b371a6c9d115a84a05f0078
+# verified: e6fac1ac
+# hash: ef617b925de6b81b726129b51f4767e368749b904a320bfb44b89064242d3aff
 import asyncio
 import json
 from contextlib import nullcontext
@@ -123,13 +123,9 @@ def test_check_runs_render_before_gate(tmp_path, monkeypatch):
     async def hosts(*args):
         return [], []
 
-    async def lift(*args, **kwargs):
-        pass
-
     ctx.exec_ = SimpleNamespace(run=run)
     monkeypatch.setattr(stages, "gather_evidence", gather)
     monkeypatch.setattr(stages, "check_hosts", hosts)
-    monkeypatch.setattr(stages, "lift_outbox", lift)
     monkeypatch.setattr(stages, "CHECK_GATES", (stages.ImageQualityGate(),))
     monkeypatch.setattr(stages, "check_severity", lambda *args: None)
     result = asyncio.run(stages.check(ctx, ticket, SimpleNamespace(outcome="ok"), attempt=2))

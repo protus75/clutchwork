@@ -4,12 +4,11 @@
 # purpose: Checks that the harvest.json written for a failed attempt redacts configured secret values from the diff stat and findings
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/redact.py, clutch/runner.py]
 # owner: engine
-# verified: c015c627
-# hash: e7c6fe8e84cf7e715b67da86c363d21c0badcbf09cf4989770c88b1e3bee7098
+# verified: e6fac1ac
+# hash: e8eb7dd5f6915f861040497e1b6cf2423b24f4eb88ae073370515b9b38e26b13
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 from clutch import runner
 from clutch.artifacts import Finding, Harvest
@@ -31,8 +30,6 @@ def test_harvest_json_carries_no_configured_secret(monkeypatch):
         fs=SimpleNamespace(entries=lambda path: [], read_bytes=lambda path: b"", size=lambda path: 0, write=lambda path, data: writes.append((path, data))),
         driver=SimpleNamespace(redactor=Redactor({"FAKE_KEY": SECRET})),
     )
-    lift = AsyncMock()
-    monkeypatch.setattr(runner, "lift_outbox", lift)
     finding = Finding(code="scope_fence", path=f"clutch/{SECRET}.py", message=f"clutch/{SECRET}.py is outside the fence", paved_road="Revert the path")
 
     asyncio.run(runner.harvest(ctx, "example", attempt=0, stage="check", terminal="gate_failed", findings=[finding], results=()))
@@ -47,4 +44,3 @@ def test_harvest_json_carries_no_configured_secret(monkeypatch):
     assert "[REDACTED:FAKE_KEY]" in artifact.findings[0].message
     assert artifact.findings[0].code == "scope_fence"
     assert artifact.terminal == "gate_failed"
-    lift.assert_awaited_once_with(ctx, "example", "harvest", attempt=0, only="attempts/0/harvest.json")

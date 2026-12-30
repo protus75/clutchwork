@@ -5,8 +5,8 @@
 # purpose: Tests `box triage` and `box dismiss` through the CLI with a scripted provider: verdict records, stale and reopened verdicts, report ingestion, lock contention and escape attribution
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/effects.py, clutch/git.py, clutch/inbox.py, clutch/journal.py, clutch/llm.py]
 # owner: clutch/triage.py
-# verified: 2b6ddfa9
-# hash: 38ed385ca5fecd6377243c765d547c0e4861d7c28d1b023045076adbff5405c8
+# verified: e6fac1ac
+# hash: f486318e8eadc90374fcde56a19b996e9866f5185cfbb9646a05e9852aa526fe
 
 import asyncio
 import json
@@ -334,10 +334,7 @@ def test_resolved_bug_escape_attribution(tmp_path):
         c, writer, box, checked, admitted = await escape_rig(tmp_path)
         # Later signals and mutable copies cannot replace admission custody.
         later = checked.model_copy(update={"produced_at_sha": "later", "reports": []})
-        path = "tickets/candidate/checks.json"
-        c.fs.write(c.repo / path, later.model_dump_json().encode())
-        await c.git.add(c.repo, [path])
-        await c.git.commit(c.repo, "later attempt", only=[path])
+        c.fs.write(writer.ctx.worktree("candidate") / "tickets/candidate/checks.json", later.model_dump_json().encode())
         c.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0, "invoice": later.model_dump(mode="json")}, ticket="candidate")
         c, message, llm = await escape_report(c, commit=admitted.commit, paths=["clutch/thing.py"])
         [effect] = attribution(c)

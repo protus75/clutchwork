@@ -4,8 +4,8 @@
 # purpose: test scan owners
 # relates: []
 # owner: engine
-# verified: 96e46658
-# hash: f18b26fd8651d139697ff4f15ad8891dbd8f3cef4d24b5a066a3aa8277d51e74
+# verified: e6fac1ac
+# hash: ca9a490acf0aa4054f084c1616d03009f093795b5f6401f4fb5d19b4f591292a
 import ast
 from pathlib import Path
 
@@ -30,7 +30,7 @@ def ticket_equality(node, attr):
 def violations(path, source):
     tree = ast.parse(source)
     errors = []
-    owners = {"stages.py": {"served_review"}, "mergequeue.py": {"retained_ticket", "_finish"}, "merge.py": {"lifted_report_paths"}, "runner.py": {"apply_admission"}}
+    owners = {"stages.py": {"served_review"}, "mergequeue.py": {"retained_ticket", "_finish"}, "runner.py": {"apply_admission"}}
     for node in ast.walk(tree):
         if (
             path.name not in {"journal.py", "status.py"}

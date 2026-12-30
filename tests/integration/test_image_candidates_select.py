@@ -4,8 +4,8 @@
 # purpose: Tests graphics Check candidate selection: visual review picks and commits a winner, a tie or a missing baseline parks the ticket as undecided, effect keys name the winner, and forbidden paths are refused
 # relates: [clutch/caps.py, clutch/config.py, clutch/drain.py, clutch/driver.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/policy.py]
 # owner: engine
-# verified: 2a074d51
-# hash: fc04495978cca5c22258cee7e8e7bdea564e7649d761f67b810a32e52d0ec58d
+# verified: e6fac1ac
+# hash: 2338445472e9ea6cfffef1a28971598b8152f4f34eb57a99fd3f5a70d2c5a985
 import asyncio
 import json
 from dataclasses import replace
@@ -76,7 +76,7 @@ def rig(repo, replies, *, baseline=True):
         image[25:55, 25:55] = np.random.default_rng(k + 20).integers(0, 256, (30, 30, 3), dtype=np.uint8)
         Image.fromarray(image).save(candidates / f"cand-{k}.png")
     Image.new("RGB", (128, 128), "red").save(candidates / "cand-2.png")
-    record = repo / "tickets" / STEM / "run.md"
+    record = ctx.worktree(STEM) / "tickets" / STEM / "run.md"
     record.write_text("".join(f"## {section}\n\n{('ok' if section == 'Outcome' else 'none')}\n\n" for section in stages.RUN_RECORD_SECTIONS))
     slip = PackingSlip(produced_by_spec_version=2, produced_at_sha=git(repo, "rev-parse", STEM).strip(), stem=STEM, branch=STEM, outcome="ok", summary="generated", run_record=str(record))
     return ctx, ticket, slip, candidates

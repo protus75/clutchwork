@@ -5,8 +5,8 @@
 # purpose: Tests surface scorecard catches, escapes, rates, prune candidates and totals over real check invoices and the production retro composition.
 # relates: [clutch/artifacts.py, clutch/driver.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/retro.py, clutch/scorecard.py, clutch/stages.py]
 # owner: clutch/scorecard.py
-# verified: 2b6ddfa9
-# hash: 5495dea7c65e17d1a7f32568a2096f374bfed6cb3325a6c3007a499232adcea3
+# verified: e6fac1ac
+# hash: e76b4415cb82ffa94d35940146638fe1634d341b256e476f14d53c15989a332a
 
 import asyncio
 import json
@@ -121,9 +121,8 @@ def test_scorecard_uses_completed_check_evidence(tmp_path):
     completions = [e for e in c.journal.read() if e.body.get("signal") == "check_invoice"]
     duplicate = completions[-1]
     c.journal.append(duplicate.type, duplicate.body, ticket=duplicate.ticket, key=duplicate.key)
-    c.journal.append(EventType.EFFECT_INTENT, {}, ticket="unfinished", key="ticket-plane/unfinished/0/checks")
     # A mutable invoice is never substituted for the journaled invoice.
-    c.fs.write(c.repo / "tickets/first/checks.json", b"not an invoice")
+    c.fs.write(writer.ctx.worktree("first") / "tickets/first/checks.json", b"not an invoice")
     window = project_window(c.journal.read())
     evidence = asyncio.run(production_evidence(window, c))
     expected = [(inv.stem, r.code, r.verdict, r.code in inv.bypassed) for inv in (first, second) for r in inv.reports]

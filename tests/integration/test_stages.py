@@ -3,15 +3,14 @@
 # schema: clutch.meta/1.0
 # kind: test
 # purpose: Tests Implement -> Check -> Review stage transitions with the scripted fake LLM, including gates, outbox lifts, base-red verification and registered report artifacts
-# relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/driver.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/llm.py]
+# relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/driver.py, clutch/git.py, clutch/journal.py, clutch/llm.py]
 # owner: clutch/stages.py
-# verified: 2a074d51
-# hash: 605c4e19b76d2c8d1b88d96a0ef91b8229a00d310d0722492feb27a2ab941e6d
+# verified: e6fac1ac
+# hash: 8ae0b606a16074f6b12709673a35e050f961ac2fe32561287fa01a9a16d39017
 
 import asyncio
 import json
 import os
-import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -48,7 +47,6 @@ from tests.config_fixture import build_config
 from tests.spool_captures import list_captures, read_capture
 from tests.stages_helpers import (
     CONFIG,
-    ENV,
     SAMPLE_REPORT,
     SECRET,
     SNAG,
@@ -119,18 +117,15 @@ def _write_outbox_report(path: str, body: str):
     return act
 
 
-def test_verification_report_lifts_only_in_checks_commit(repo, monkeypatch):
+def test_verification_report_stays_in_worktree(repo, monkeypatch):
     (repo / "source.json").write_text(_report_bytes())
     git(repo, "add", "source.json")
     git(repo, "commit", "-m", "source")
     _report_ticket(monkeypatch, f"cp source.json tickets/{STEM}/{SAMPLE_REPORT}")
     result, _, _ = run(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
     assert outcomes(result)["check"] == "ok"
-    assert (repo / "tickets" / STEM / SAMPLE_REPORT).is_file()
-    run_commit = git(repo, "log", "--format=%H", "--grep", f"clutch({STEM}): run-record").splitlines()[0]
-    assert SAMPLE_REPORT not in git(repo, "show", "--format=", "--name-only", run_commit)
-    checks_commit = git(repo, "log", "--format=%H", "--grep", f"clutch({STEM}): checks").splitlines()[0]
-    assert SAMPLE_REPORT in git(repo, "show", "--format=", "--name-only", checks_commit)
+    assert (load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / SAMPLE_REPORT).read_text() == _report_bytes()
+    assert not (repo / "tickets" / STEM / SAMPLE_REPORT).exists()
 
 
 def test_invalid_report_fails_check_without_lifting_checks_or_report(repo, monkeypatch):
@@ -153,7 +148,6 @@ def test_implement_report_is_not_lifted_and_stale_report_is_purged(repo, path, b
     assert outcomes(result)["check"] == "ok"
     assert not list((repo / "tickets" / STEM).rglob(SAMPLE_REPORT))
     assert not list((config.worktree_root / STEM / "tickets" / STEM).rglob(SAMPLE_REPORT))
-    assert SAMPLE_REPORT not in git(repo, "show", "--format=", "--name-only", "main~2")
 
 
 @pytest.mark.parametrize("flag", ["--out", "--out="])
@@ -181,17 +175,15 @@ def test_implement_check_review_all_ok_with_artifacts_and_provenance(repo):
     assert isinstance(review, ApprovedInvoice) and review.reviewed_sha == head and review.spec_version == "1.9"
     assert (review.provider, review.model) == ("fake", "fake")
 
-    # One ticket-plane commit per stage terminal, on main, never on the branch.
-    assert subjects(repo)[-3:] == [f"clutch({STEM}): run-record", f"clutch({STEM}): checks", f"clutch({STEM}): review"]
-    canonical = repo / "tickets" / STEM
-    assert read_review((canonical / "review.md").read_text()) == review
-    assert Invoice.model_validate_json((canonical / "checks.json").read_text()) == invoice
-    run_md = (canonical / "run.md").read_text()
+    assert not set(subjects(repo)).intersection(f"clutch({STEM}): {kind}" for kind in ("run-record", "checks", "review"))
+    outbox = config.worktree_root / STEM / "tickets" / STEM
+    assert read_review((outbox / "review.md").read_text()) == review
+    assert Invoice.model_validate_json((outbox / "checks.json").read_text()) == invoice
+    run_md = (outbox / "run.md").read_text()
     version = load_spec((SPECS / "implement.md").read_text()).meta.version
     assert "## Outcome\n\nok\n" in run_md and f"- provider: fake\n- model: fake\n- spec: implement {version}" in run_md
     assert git(repo, "diff", "--name-only", f"main...{STEM}").split() == ["clutch/thing.py"]
-    outbox = config.worktree_root / STEM / "tickets" / STEM
-    assert sorted(p.name for p in outbox.iterdir()) == ["ticket.md"]  # lifted and unlinked
+    assert sorted(p.name for p in (repo / "tickets" / STEM).iterdir()) == ["ticket.md"]
 
     implement_req, review_req = llm.requests
     assert implement_req.surface == "implement" and implement_req.worktree == config.worktree_root / STEM
@@ -222,7 +214,7 @@ def test_non_seeding_ticket_ignores_an_untracked_foreign_ticket(repo):
 
 def test_old_checks_json_with_seed_reviews_still_parses(repo):
     run(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
-    old = json.loads((repo / "tickets" / STEM / "checks.json").read_text())
+    old = json.loads((load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "checks.json").read_text())
     old["seeds"] = [{"stem": "phase-seed", "ticket_sha": "abc123", "verdict": "snag", "findings": [], "mechanical": "ticket lint failed"}]
 
     parsed = Invoice.model_validate_json(json.dumps(old))
@@ -234,7 +226,7 @@ def test_old_checks_json_with_seed_reviews_still_parses(repo):
 
 def test_old_checks_json_without_seeds_still_parses(repo):
     result, _, _ = run(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
-    old = json.loads((repo / "tickets" / STEM / "checks.json").read_text())
+    old = json.loads((load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "checks.json").read_text())
     del old["seeds"]
 
     parsed = Invoice.model_validate(old)
@@ -246,13 +238,13 @@ def test_old_checks_json_without_verification_still_feeds_prior_findings(repo):
     (repo / "clutch" / "thing.py").write_text("ok base\n")
     git(repo, "commit", "-am", "green base")
     result, _, _ = run(repo, [agent({"clutch/thing.py": "nope\n"})])
-    path = repo / "tickets" / STEM / "checks.json"
+    path = load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "checks.json"
     old = json.loads(path.read_text())
     del old["verification"]
     path.write_text(json.dumps(old))
 
     assert Invoice.model_validate_json(path.read_text()).verification == []
-    assert [f.code for f in _prior_findings(SimpleNamespace(repo=repo), STEM, "check")] == ["verification"]
+    assert [f.code for f in _prior_findings(SimpleNamespace(repo=load_config(None, cwd=repo).worktree_root / STEM), STEM, "check")] == ["verification"]
 
 
 def test_premise_failed_stops_after_implement_with_its_run_record(repo):
@@ -262,7 +254,7 @@ def test_premise_failed_stops_after_implement_with_its_run_record(repo):
 
     assert outcomes(result) == {"implement": "premise_failed"}
     assert [f.message for f in result.last[1].findings] == ["contradicts X"]
-    assert "## Outcome\n\npremise_failed\n" in (repo / "tickets" / STEM / "run.md").read_text()
+    assert "## Outcome\n\npremise_failed\n" in (load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "run.md").read_text()
     assert len(llm.requests) == 1
 
 
@@ -282,7 +274,7 @@ def test_check_fails_closed_on_an_out_of_fence_edit_and_never_reaches_review(rep
     assert outcomes(result) == {"implement": "ok", "check": "gate_failed"}
     assert [(f.code, f.path) for f in result.last[1].findings] == [("scope_fence", "clutch/other.py")]
     assert not result.last[1].artifact.passed
-    assert json.loads((repo / "tickets" / STEM / "checks.json").read_text())["passed"] is False
+    assert json.loads((load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "checks.json").read_text())["passed"] is False
     assert len(llm.requests) == 1  # review never called
 
 
@@ -313,7 +305,7 @@ def test_base_red_command_is_recorded_and_filed_without_failing_check(repo, monk
     result, _, config = run(repo, [agent({"clutch/thing.py": "changed\n"}), verdict()])
 
     assert outcomes(result)["check"] == "ok"
-    invoice = Invoice.model_validate_json((repo / "tickets" / STEM / "checks.json").read_text())
+    invoice = Invoice.model_validate_json((load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "checks.json").read_text())
     assert len(invoice.verification) == 2
     assert invoice.verification[0].base_red is True and invoice.verification[0].rc == 1
     assert invoice.verification[1].base_red is False and invoice.verification[1].rc == 0
@@ -331,7 +323,7 @@ def test_red_command_naming_a_branch_added_file_is_not_base_red(repo, monkeypatc
 
     assert outcomes(result)["check"] == "gate_failed"
     assert any(f.code == "verification" and "grep -q ok clutch/added.py" in f.message for f in result.last[1].findings)
-    invoice = Invoice.model_validate_json((repo / "tickets" / STEM / "checks.json").read_text())
+    invoice = Invoice.model_validate_json((load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "checks.json").read_text())
     assert invoice.verification[1].base_red is False and invoice.verification[1].rc == 1
     assert invoice.verification[0].rc == 0
     assert Box(config.state_dir / BOX_DIR, LocalFileSystem()).messages() == []
@@ -361,7 +353,7 @@ def test_review_snag_is_gate_failed_with_a_snag_list(repo):
 
     assert outcomes(result) == {"implement": "ok", "check": "ok", "review": "gate_failed"}
     assert [f.message for f in result.last[1].findings] == ["wrong word"]
-    pinned = read_review((repo / "tickets" / STEM / "review.md").read_text())
+    pinned = read_review((load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "review.md").read_text())
     assert isinstance(pinned, SnagList) and pinned.reviewed_sha == git(repo, "rev-parse", STEM).strip()
 
 
@@ -421,8 +413,8 @@ def test_gather_safety_evidence_runs_no_verification(repo, monkeypatch):
     ticket = validate_ticket(STEM, (repo / "tickets" / STEM / "ticket.md").read_text(), repo)
 
     async def scenario():
-        ctx.fs.write(repo / "tickets" / STEM / "run.md", b"lifted run record")
         await ctx.git.worktree_add(repo, ctx.worktree(STEM), STEM, "main")
+        ctx.fs.write(ctx.worktree(STEM) / "tickets" / STEM / "run.md", b"worktree run record")
         (ctx.worktree(STEM) / "clutch/thing.py").write_text("ok\n")
         await ctx.git.add(ctx.worktree(STEM), ["clutch/thing.py"])
         await ctx.git.commit(ctx.worktree(STEM), "work")
@@ -436,7 +428,7 @@ def test_gather_safety_evidence_runs_no_verification(repo, monkeypatch):
         monkeypatch.setattr(ctx.exec_, "run", recording)
         safety = await stages.gather_safety_evidence(ctx, ticket, "ok")
         assert safety.verification == []
-        assert safety.run_record == "lifted run record" and safety.inserted_lines > 0
+        assert safety.run_record == "worktree run record" and safety.inserted_lines > 0
         assert all(argv[0] == "git" and "worktree" not in argv for argv, _ in calls)
         full = await stages.gather_evidence(ctx, ticket, "ok", attempt=0)
         assert full.model_copy(update={"verification": []}) == safety
@@ -519,25 +511,20 @@ async def test_outbox_only_check_accepts_registered_report(repo, nested):
     assert run.results["check"].artifact.changed_files == []
     assert run.results["review"].artifact.reviewed_sha == run.results["implement"].artifact.produced_at_sha
     completions = [e for e in ctx.driver.journal.read() if e.type == EventType.EFFECT_COMPLETION]
-    [checks] = [e for e in completions if e.key == f"ticket-plane/{STEM}/0/checks"]
     rel = f"tickets/{STEM}/{name}"
-    assert checks.body["result"]["paths"] == [f"tickets/{STEM}/checks.json", rel]
-    assert checks.body["result"]["kind"] == "checks"
-    data = await ctx.git._run(repo, "show", f"{checks.body['result']['commit']}:{rel}")
-    assert SampleReport.model_validate_json(data).model_dump_json() == _report_bytes()
-    assert all(rel not in e.body["result"].get("paths", []) for e in completions if e is not checks)
-    assert not (ctx.worktree(STEM) / rel).exists()
+    assert not any((e.key or "").startswith(f"ticket-plane/{STEM}/0/") for e in completions)
+    assert SampleReport.model_validate_json((ctx.worktree(STEM) / rel).read_bytes()).model_dump_json() == _report_bytes()
+    assert not (repo / rel).exists()
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("case", ["none", "records", "unknown", "foreign", "malformed", "implement", "inherited", "equal-copy", "dirty-tracked", "dirty-untracked"])
+@pytest.mark.parametrize("case", ["none", "records", "unknown", "foreign", "malformed", "implement", "inherited", "dirty-tracked", "dirty-untracked"])
 async def test_outbox_only_check_requires_current_report(repo, case):
     commands = {
         "records": f"cp source.json tickets/{STEM}/review.md",
         "unknown": f"cp source.json tickets/{STEM}/unknown.json",
         "foreign": f"mkdir -p tickets/foreign\ncp source.json tickets/foreign/{SAMPLE_REPORT}",
         "malformed": f"cp source.json tickets/{STEM}/{SAMPLE_REPORT}",
-        "equal-copy": f"cp source.json tickets/{STEM}/{SAMPLE_REPORT}",
         "dirty-tracked": f"cp source.json tickets/{STEM}/{SAMPLE_REPORT}",
         "dirty-untracked": f"cp source.json tickets/{STEM}/{SAMPLE_REPORT}",
     }
@@ -551,7 +538,7 @@ async def test_outbox_only_check_requires_current_report(repo, case):
         return implement_reply()
 
     ctx, ticket = await report_context(repo, verification=commands.get(case, "true"), script=[act], source='{"invalid":true}' if case == "malformed" else None)
-    if case in {"inherited", "equal-copy"}:
+    if case == "inherited":
         rel = f"tickets/{STEM}/{SAMPLE_REPORT}"
         ctx.fs.write(repo / rel, _report_bytes().encode())
         await ctx.git.add(repo, [rel])
@@ -566,9 +553,8 @@ async def test_outbox_only_check_requires_current_report(repo, case):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("failure", ["red", "missing", "invalid", "lift"])
+@pytest.mark.parametrize("failure", ["red", "missing", "invalid"])
 async def test_outbox_only_check_failure_never_admits(repo, monkeypatch, failure):
-    from clutch.git import GitError
     from clutch.journal import EventType
 
     commands = f"cp source.json tickets/{STEM}/{SAMPLE_REPORT}"
@@ -577,15 +563,6 @@ async def test_outbox_only_check_failure_never_admits(repo, monkeypatch, failure
     elif failure == "missing":
         commands = f"true --out=tickets/{STEM}/{SAMPLE_REPORT}"
     ctx, ticket = await report_context(repo, verification=commands, script=[agent({})], source='{"invalid":true}' if failure == "invalid" else None)
-    if failure == "lift":
-        commit = ctx.git.commit
-
-        async def failing(root, message, **kwargs):
-            if message == f"clutch({STEM}): checks":
-                raise GitError(["git", "commit"], 1, "", "injected checks failure")
-            return await commit(root, message, **kwargs)
-
-        monkeypatch.setattr(ctx.git, "commit", failing)
     run = await run_stages(ctx, ticket)
     assert outcomes(run) == {"implement": "ok", "check": "gate_failed"}
     assert not run.last[1].artifact.passed
@@ -594,16 +571,15 @@ async def test_outbox_only_check_failure_never_admits(repo, monkeypatch, failure
     assert not any(e.type == EventType.STATE_TRANSITION and e.body.get("to") == "merged" for e in events)
     assert not any((e.key or "").startswith("merge/") for e in events)
 
-    if failure in {"invalid", "lift"}:
-        assert not any(e.type == EventType.EFFECT_COMPLETION and e.key == f"ticket-plane/{STEM}/0/checks" for e in events)
+    if failure == "invalid":
+        assert not any(e.body.get("signal") == "check_invoice" for e in events)
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("case", ["valid", "purge", "missing", "invalid", "machinery"])
-async def test_review_baseline_report_registered_checks_lift(repo, tmp_path, case):
+async def test_review_baseline_report_registered_in_worktree(repo, tmp_path, case):
     from clutch import stages
     from clutch.artifacts import REVIEW_BASELINE_REPORT, ReviewBaselineReport
-    from clutch.journal import EventType
     from eval import harness
     from tests.integration.test_eval_harness import report_fixture
 
@@ -638,18 +614,10 @@ async def test_review_baseline_report_registered_checks_lift(repo, tmp_path, cas
     result = await run_stages(ctx, ticket)
     expected = "gate_failed" if case in {"missing", "invalid", "machinery"} else "ok"
     assert result.results["check"].outcome == expected
-    events = ctx.driver.journal.read()
-    lifts = [e for e in events if e.type == EventType.EFFECT_COMPLETION and target in e.body.get("result", {}).get("paths", [])]
+    assert not (repo / target).exists()
     if expected == "ok":
-        [lift] = lifts
-        assert lift.key == f"ticket-plane/{STEM}/0/checks"
-        assert lift.body["result"]["kind"] == "checks"
-        data = await ctx.git._run(repo, "show", f"{lift.body['result']['commit']}:{target}")
-        assert ReviewBaselineReport.model_validate_json(data) == report
-        assert not (ctx.worktree(STEM) / target).exists()
-    else:
-        assert not lifts and not (repo / target).exists()
-    if captured:
+        assert ReviewBaselineReport.model_validate_json((ctx.worktree(STEM) / target).read_bytes()) == report
+    elif captured:
         assert not captured[0].exists()
 
 
@@ -701,58 +669,8 @@ def test_verification_records_each_command_seconds(repo, monkeypatch):
 
     monkeypatch.setattr(Driver, "from_config", classmethod(configured))
     run(repo, [agent({"clutch/thing.py": "ok\n"}), verdict()])
-    invoice = Invoice.model_validate_json((repo / "tickets" / STEM / "checks.json").read_text())
+    invoice = Invoice.model_validate_json((load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "checks.json").read_text())
     assert [result.seconds for result in invoice.verification] == [13.0, 29.0]
-
-
-@pytest.mark.asyncio
-async def test_outbox_lift_ignores_stray_file(repo):
-    from clutch.stages import lift_outbox
-    from tests.config_helpers import context
-
-    author(repo)
-    ctx = context(repo, [])
-    await ctx.git.worktree_add(repo, ctx.worktree(STEM), STEM, "main")
-    outbox = ctx.worktree(STEM) / "tickets" / STEM
-    (outbox / "run.md").write_text("run record\n")
-    (outbox / "notes.txt").write_text("stray notes\n")
-    commit = await lift_outbox(ctx, STEM, "run-record", attempt=0)
-    assert git(repo, "show", "--format=", "--name-only", commit).split() == [f"tickets/{STEM}/run.md"]
-    assert not (repo / "tickets" / STEM / "notes.txt").exists()
-
-
-@pytest.mark.asyncio
-async def test_outbox_lift_skips_symlink(repo, tmp_path):
-    from clutch.stages import lift_outbox
-    from tests.config_helpers import context
-
-    author(repo)
-    ctx = context(repo, [])
-    await ctx.git.worktree_add(repo, ctx.worktree(STEM), STEM, "main")
-    target = tmp_path / "secret"
-    target.write_text("unique-provider-secret-for-lift\n")
-    (ctx.worktree(STEM) / "tickets" / STEM / "run.md").symlink_to(target)
-    head = git(repo, "rev-parse", "main")
-    assert await lift_outbox(ctx, STEM, "run-record", attempt=0) is None
-    assert git(repo, "rev-parse", "main") == head
-    assert subprocess.run(["git", "-C", str(repo), "grep", "-F", "unique-provider-secret-for-lift", "main"], env=ENV, capture_output=True).returncode == 1
-    assert not (repo / "tickets" / STEM / "run.md").exists()
-
-
-@pytest.mark.asyncio
-async def test_outbox_lift_rejects_oversize(repo):
-    from clutch.stages import LIFT_MAX_BYTES, ArtifactInvalid, lift_outbox
-    from tests.config_helpers import context
-
-    author(repo)
-    ctx = context(repo, [])
-    await ctx.git.worktree_add(repo, ctx.worktree(STEM), STEM, "main")
-    (ctx.worktree(STEM) / "tickets" / STEM / "run.md").write_bytes(b"x" * (LIFT_MAX_BYTES + 1))
-    head = git(repo, "rev-parse", "main")
-    with pytest.raises(ArtifactInvalid, match=f"artifact is {LIFT_MAX_BYTES + 1} bytes, over the {LIFT_MAX_BYTES}-byte lift limit"):
-        await lift_outbox(ctx, STEM, "run-record", attempt=0)
-    assert git(repo, "rev-parse", "main") == head
-    assert not (repo / "tickets" / STEM / "run.md").exists()
 
 
 def test_incomplete_stops_after_implement_with_its_run_record(repo):
@@ -760,5 +678,5 @@ def test_incomplete_stops_after_implement_with_its_run_record(repo):
 
     assert outcomes(result) == {"implement": "incomplete"}  # Mapping it to another outcome loses the terminal.
     assert result.last[1].findings == []  # A stopping reply must not invent a defect.
-    assert "## Outcome\n\nincomplete\n" in (repo / "tickets" / STEM / "run.md").read_text()  # The record must retain the outcome.
+    assert "## Outcome\n\nincomplete\n" in (load_config(None, cwd=repo).worktree_root / STEM / "tickets" / STEM / "run.md").read_text()  # The record must retain the outcome.
     assert len(llm.requests) == 1  # Continuing to Check or Review makes another call.

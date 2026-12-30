@@ -4,8 +4,8 @@
 # purpose: Check-stage metadata refresh: fills and commits stale or missing meta blocks, reports malformed blocks, ignores unrelated files, and applies meta_drift severity
 # relates: [clutch/gates.py, clutch/meta.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: 538ee665a9779628edcf9af70fd2a8ea6f4e7a513d77e4d3a61e6f42c234ca7a
+# verified: e6fac1ac
+# hash: e08933760e9efda509146e92308ac0a20866ed5f7bf5b67eb8c1e7a6e6624e6f
 import asyncio
 from contextlib import nullcontext
 from datetime import datetime, timezone
@@ -101,7 +101,6 @@ def test_check_outcome(tmp_path, monkeypatch, setting, outcome, verdict):
     item = stages.Evidence(stem="work", head_sha="abc", claimed="ok", scope_fence=[], changed_files=["docs/new.md"], inserted_lines=0, verification=[], run_record=None)
     monkeypatch.setattr(stages, "gather_evidence", AsyncMock(return_value=item))
     monkeypatch.setattr(stages, "check_hosts", AsyncMock(return_value=([], [])))
-    monkeypatch.setattr(stages, "lift_outbox", AsyncMock())
     monkeypatch.setattr(stages, "CHECK_GATES", ())
     result = asyncio.run(stages.check(ctx, ticket, SimpleNamespace(outcome="ok"), attempt=1))
     reports = [r for r in result.artifact.reports if r.code == "meta_drift"]

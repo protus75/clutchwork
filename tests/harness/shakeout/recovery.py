@@ -5,8 +5,8 @@
 # purpose: Fault-injection member for reconcile-on-entry recovery.
 # relates: [clutch/journal.py, tests/harness/shakeout/bench.py, tests/harness/shakeout/run.py, tests/harness/shakeout/stages.py]
 # owner: engine
-# verified: d7719818
-# hash: c2d690034d319499ce9430b381bd821e39156154a15d835a596c7798609df348
+# verified: a380b1b8
+# hash: d6c1ded261053808e7818036d88aa72439679ac5918085ca22086ba606bbd19a
 
 import json
 
@@ -48,10 +48,10 @@ async def _engine_death_mid_call(bench: Bench) -> Observation:
     events = bench.journal.read()
     terminals = [event.body["to"] for event in events if event.type == EventType.STATE_TRANSITION and event.ticket == stem and event.body.get("to") != "running"]
     fresh_intent = next(event.key for event in events if event.type == EventType.EFFECT_INTENT and event.ticket == stem and event.key != dead_intent)
-    harvest = bench.repo / "tickets" / stem / "attempts" / "0" / "harvest.json"
+    harvest = bench.fs.outbox[f"tickets/{stem}/attempts/0/harvest.json"]
 
     assert terminals == ["abandoned", "merged"]
-    assert harvest.is_file() and json.loads(harvest.read_text())["terminal"] == "abandoned"
+    assert json.loads(harvest)["terminal"] == "abandoned"
     assert fresh_intent != dead_intent and stem in report.merged and not path.exists()
     return Observation("orphan_harvested_and_rerun_with_fresh_key", f"{stem}/1")
 

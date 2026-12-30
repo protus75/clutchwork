@@ -5,8 +5,8 @@
 # purpose: Shakeout fault-injection members for the shared LLM-stage driver: invalid Implement output that exhausts re-prompts, and a hung call killed at its stuck budget
 # relates: [clutch/journal.py, clutch/llm.py, tests/harness/shakeout/bench.py, tests/harness/shakeout/run.py, tests/harness/shakeout/stages.py]
 # owner: engine
-# verified: 58c46bba
-# hash: 790c973c3cd406149951c4340a84f3b0e4a98786f9bf92865aa1005899902bcf
+# verified: a380b1b8
+# hash: ecf9f6d058e8a58d4d47a9ea691b84159fb7234b18b7f70b0f8fe50b55d13a1a
 
 import json
 
@@ -76,7 +76,7 @@ async def _stuck_budget_kill(bench: Bench) -> Observation:
     report = await bench.drain()
 
     terminal = _terminals(bench, stem)[0]
-    harvest = json.loads((bench.repo / "tickets" / stem / "attempts" / "0" / "harvest.json").read_text())
+    harvest = json.loads(bench.fs.outbox[f"tickets/{stem}/attempts/0/harvest.json"])
     infra = [event for event in _first_attempt_events(bench, stem) if event.type == EventType.CAP_CONSUMED and event.ticket == stem and event.body.get("cap") == "infra"]
     assert bench.llm.aborted == 1
     assert bench.clock.now.year == 2026 and bench.clock.now.minute == 20, bench.clock.now
