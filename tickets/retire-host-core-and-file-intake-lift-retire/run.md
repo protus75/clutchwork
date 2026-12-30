@@ -1,10 +1,10 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-All three verification commands exited successfully with 271 passed and 616 skipped. The targeted diagnosis suite skipped all 17 tests, so I separately exercised the trimming test with an in-memory invocation stub and the production lesson parser, confirming all six assertions detect incorrect results. Lint and formatting passed.
+All three Verification commands exited successfully in sequence, with 263 unit tests passed, 8 integration tests passed and 616 integration tests skipped by disk_io_skip. The skipped readers remain incompatible with lift retirement. No additional changes were made to the existing commits.
 
 ## Dead ends
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-30 minutes expected, approximately 2 minutes for the retry correction and verification.
+The ticket budget was 30 minutes. Retry inspection and verification took under five minutes.
 
