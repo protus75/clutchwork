@@ -4,11 +4,11 @@ premise_failed
 
 ## Surprises / judgment calls
 
-The existing runner settles an already_satisfied ticket after successful Check without Review or a merge, but the specified PipelineOutcome cannot represent that result. No files were changed or committed.
+Verified that lint_memory returns no Ticket for malformed Markdown, while StateDB.upsert_ticket requires kind and priority even when no source row exists.
 
 ## Dead ends
 
-Mapping already_satisfied to merged would falsely report a merge, while mapping it to a failure would contradict the existing settlement contract.
+The existing AuthorReply and ticket storage APIs supply neither the new callback signatures nor a canonical revision JSON layout. Inventing those contracts would violate the implementation instructions.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-The contract conflict was identified during initial inspection, within the 20-minute budget.
+Stopped during contract validation, before the 20-minute implementation estimate.
 
