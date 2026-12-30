@@ -38,6 +38,8 @@ Dispatch = Literal["retry", "escalate", "reject_queue", "spec_gap_hold"]
 SIGNAL_NAMES: frozenset[str] = frozenset(
     {
         "author_invoked",
+        "check_invoice",
+        "review_record",
         "checkpoint_push_failed",
         "estimate_calibration",
         "control_decision",

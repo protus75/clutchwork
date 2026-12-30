@@ -5,8 +5,8 @@
 # purpose: Tests that the host-loop report schema is closed and that real supervised serve runs on disposable hosts produce green merge, regression and escape evidence
 # relates: [clutch/audit.py, clutch/seams.py, tests/harness/host_loop.py]
 # owner: engine
-# verified: d32c32ad
-# hash: ca22b4b5599a5c85738b3537cc7c950ca97a5be136324b8ac284828cdc543b61
+# verified: 2b6ddfa9
+# hash: 2089874e31853f555718ac405e8ade5d49c01833143e4fd11a62386fb6c1f945
 
 import asyncio
 import copy
@@ -173,6 +173,6 @@ def test_host_loop_requires_member_auditor_green(production, monkeypatch):
             asyncio.run(member.observe())
     with monkeypatch.context() as patch:
         read = member.journal.read
-        patch.setattr(member.journal, "read", lambda: [e for e in read() if e.key != "ticket-plane/merge-add/0/checks"])
+        patch.setattr(member.journal, "read", lambda: [e for e in read() if e.body.get("signal") != "check_invoice"])
         with pytest.raises(host_loop.LoopRefused, match="missing unique production evidence"):
             asyncio.run(member.observe())

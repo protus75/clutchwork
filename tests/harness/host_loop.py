@@ -5,8 +5,8 @@
 # purpose: Harness that runs a supervised clutch serve subprocess on disposable fixture hosts and turns merge, regression and escape evidence into a closed HostLoopReport.
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/box.py, clutch/config.py, clutch/control.py, clutch/git.py, clutch/journal.py, clutch/stages.py]
 # owner: engine
-# verified: 2a074d51
-# hash: 0afe9f94d19d0666d38b77ff976eadd9dadd49da649a078a26e6e50780fa5307
+# verified: 2b6ddfa9
+# hash: 370f65c78aac67f12eeaa9bc9c33496dfce1ea9c22d97009f9f0448731397e34
 
 import asyncio
 import json
@@ -24,7 +24,7 @@ from clutch.config import load_config
 from clutch.control import AdmissionRequest, ControlRequest, decisions, publish_request, read_active
 from clutch.git import Git
 from clutch.journal import TERMINAL_STATES, EventType, Journal
-from clutch.stages import Invoice, read_review
+from clutch.stages import ApprovedInvoice, Invoice
 from hosts.fixture import scaffold
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -251,11 +251,15 @@ class FixtureLoop:
 
         admission = completion(f"merge/{stem}/0")
         self.need(admission["commit"] == terminal.body["commit"], "merge completion disagrees with terminal")
-        checks = completion(f"ticket-plane/{stem}/0/checks")
-        invoice = Invoice.model_validate_json(await self.git._run(self.root, "show", f"{checks['commit']}:tickets/{stem}/checks.json"))
-        self.need(invoice.passed and invoice.verification and all(v.rc == 0 for v in invoice.verification), "committed Check is not green")
-        review_lift = completion(f"ticket-plane/{stem}/0/review")
-        review = read_review(await self.git._run(self.root, "show", f"{review_lift['commit']}:tickets/{stem}/review.md"))
+
+        def record(name):
+            rows = [e.body for e in events if e.type == EventType.SIGNAL and e.ticket == stem and e.body.get("signal") == name and e.body.get("attempt") == 0]
+            self.need(len(rows) == 1, f"missing unique production evidence {name}")
+            return rows[0]
+
+        invoice = Invoice.model_validate_json(json.dumps(record("check_invoice")["invoice"]))
+        self.need(invoice.passed and invoice.verification and all(v.rc == 0 for v in invoice.verification), "journaled Check is not green")
+        review = ApprovedInvoice.model_validate_json(json.dumps(record("review_record")["review"]))
         self.need(review.verdict == "approve" and review.reviewed_sha == terminal.body["reviewed_sha"] == invoice.produced_at_sha, "checked/reviewed identity mismatch")
         rows = await self.git.first_parent_squashes(self.root, terminal.body["commit"])
         self.need(len(rows) == 1 and rows[0]["ticket"] == stem and rows[0]["reviewed_sha"] == review.reviewed_sha, "squash trailer evidence missing")

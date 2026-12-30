@@ -11,8 +11,8 @@ plan change first (the owning section names the set), then a deliberate edit her
 # purpose: Pins every closed vocabulary, enumerated set and shipped engine constant by exact value, and checks the seams refuse values outside those sets
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/author.py, clutch/baseline.py, clutch/box.py, clutch/caps.py, clutch/checkpoint.py, clutch/config.py]
 # owner: engine
-# verified: 4309497d
-# hash: 3c5e72048f36e8d72f28f9f7ff6251aace764015694dfc21feb8be52d334cb0f
+# verified: 2b6ddfa9
+# hash: 807e9959512e927d4b6d68a34b5600866c9331fd43bd5f0f73458943774f986e
 
 import typing
 from typing import get_args
@@ -198,6 +198,8 @@ def test_journal_closed_sets_and_constants():
     assert journal.SIGNAL_NAMES == frozenset(
         {
             "author_invoked",
+            "check_invoice",
+            "review_record",
             "checkpoint_push_failed",
             "estimate_calibration",
             "control_decision",

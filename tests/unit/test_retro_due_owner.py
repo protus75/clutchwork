@@ -4,8 +4,8 @@
 # purpose: Unit tests that retro due_trigger decides whether a retro is due before production evidence loads, covering not-due skips, forced runs, merge thresholds and override invoices that cannot trigger
 # relates: [clutch/config.py, clutch/journal.py, clutch/retro.py]
 # owner: clutch/retro.py
-# verified: 2182d51e
-# hash: 04647fc2a5025b9a0cd89494a9397d208611c74f76182e4e5555ec7c22892e26
+# verified: 2b6ddfa9
+# hash: 9a963dff2c5acad7d96801574c9d1ed3bf240bbabc2712332fe745ffd7bb505b
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -58,11 +58,11 @@ def test_override_invoices_do_not_trigger_or_load_evidence(monkeypatch):
         events.extend(
             [
                 SimpleNamespace(
-                    type=EventType.EFFECT_COMPLETION,
-                    body={"result": {"commit": f"sha-{n}"}, "bypassed": ["scope_fence"]},
+                    type=EventType.SIGNAL,
+                    body={"signal": "check_invoice", "attempt": 0, "invoice": {"bypassed": ["scope_fence"]}},
                     ticket=event.ticket,
                     ts=event.ts,
-                    key=f"ticket-plane/{event.ticket}/0/checks",
+                    key=None,
                 ),
                 event,
             ]

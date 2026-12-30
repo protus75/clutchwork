@@ -5,8 +5,8 @@
 # purpose: Integration tests for the retro window projection, trigger thresholds, production evidence, receipt commits and replay, failure suppression, tombstone digests, and test timing and coverage aggregation.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/daemon.py, clutch/driver.py, clutch/effects.py, clutch/gates.py, clutch/journal.py]
 # owner: clutch/retro.py
-# verified: a6bd6060
-# hash: dedee465944bfb49270ad1066c184131d632aa523da904c0e03c4e15bf3273d3
+# verified: 2b6ddfa9
+# hash: 1210bb040f1e49e508b6f8354ece3c06a8c67f1e8496bbfa6c407099600aff2a
 
 import asyncio
 import json
@@ -146,16 +146,9 @@ def test_retro_trigger_boundaries(tmp_path, kind):
         elif kind == "override":
             from clutch.stages import Invoice
 
-            path = f"tickets/{stem}/checks.json"
             invoice = Invoice(produced_by_spec_version=1, produced_at_sha="branch", stem=stem, passed=True, changed_files=[], inserted_lines=0, bypassed=["scope_fence"], reports=[])
 
-            async def publish():
-                c.fs.write(c.repo / path, invoice.model_dump_json().encode())
-                await c.git.add(c.repo, [path])
-                await c.git.commit(c.repo, "checks", only=[path])
-                return {"commit": await c.git.rev_parse(c.repo, "HEAD")}
-
-            asyncio.run(writer.stages.driver.effects.run(publish, key=f"ticket-plane/{stem}/0/checks", ticket=stem))
+            c.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0, "invoice": invoice.model_dump(mode="json")}, ticket=stem)
             merged(j, stem)
 
     def due():
@@ -484,15 +477,8 @@ def measurement_invoices(tmp_path, *, switches=True):
             coverage=TestCoverage(percent=percent + 3, files={"a.py": percent}),
         )
         invoice = Invoice(produced_by_spec_version=1, produced_at_sha="branch", stem=stem, passed=True, changed_files=[], inserted_lines=0, bypassed=[], reports=[report])
-        path = f"tickets/{stem}/checks.json"
 
-        async def publish():
-            c.fs.write(c.repo / path, invoice.model_dump_json().encode())
-            await c.git.add(c.repo, [path])
-            await c.git.commit(c.repo, "checks", only=[path])
-            return {"commit": await c.git.rev_parse(c.repo, "HEAD")}
-
-        asyncio.run(writer.stages.driver.effects.run(publish, key=f"ticket-plane/{stem}/0/checks", ticket=stem))
+        c.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0, "invoice": invoice.model_dump(mode="json")}, ticket=stem)
     return asyncio.run(production_evidence(project_window(c.journal.read()), c))
 
 

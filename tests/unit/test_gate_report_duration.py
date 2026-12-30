@@ -5,8 +5,8 @@
 # purpose: Unit tests that per-gate duration_s is measured per gate, stays optional in invoice serialization, is preserved for host commands in Check, and folds into retro scorecard total hours and p50 columns.
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/gates.py, clutch/journal.py, clutch/retro.py, clutch/scorecard.py, clutch/stages.py]
 # owner: engine
-# verified: 2d82f82d
-# hash: 57df545d6e284e7faa238ec9e715618f65dfebcd64ed7b063e53e554d3c63103
+# verified: 2b6ddfa9
+# hash: e575ff9c38ab140974088c946a83c93cc7f83cb94b82e55be4a785f0755f9245
 
 import asyncio
 import json
@@ -58,7 +58,7 @@ def test_check_invoice_preserves_host_command_seconds(monkeypatch, tmp_path):
     def clock():
         return datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(seconds=next(ticks))
 
-    driver = SimpleNamespace(clock=clock, provider_wait=lambda *_: 0, spool=Mock(), redactor=SimpleNamespace(scrub=lambda s: s))
+    driver = SimpleNamespace(clock=clock, journal=Mock(), provider_wait=lambda *_: 0, spool=Mock(), redactor=SimpleNamespace(scrub=lambda s: s))
     config = SimpleNamespace(review=SimpleNamespace(autofix=[]), meta=SimpleNamespace(paths=[]))
     ctx = SimpleNamespace(driver=driver, config=config, fs=Mock(), worktree=lambda _: tmp_path, env={}, exec_=SimpleNamespace(run=AsyncMock(return_value=(0, "ok", ""))))
     ticket = SimpleNamespace(stem="work", stuck_minutes=3, verification=[], frontmatter=SimpleNamespace(kind="feature", gate_bypass=[]))
@@ -81,16 +81,14 @@ def test_check_invoice_preserves_host_command_seconds(monkeypatch, tmp_path):
 @pytest.mark.parametrize(("seconds", "hours", "p50"), [((60.0, 120.0, 180.0), 0.1, 120.0), ((0.0, 30.0, 150.0), 0.05, 30.0)])
 def test_completed_check_durations_and_rendering(seconds, hours, p50):
     invoices = [invoice([GateReport(code="timed", verdict="pass", duration_s=seconds), GateReport(code="old", verdict="pass")]) for seconds in seconds]
-    events = [Event(1, EventType.EFFECT_COMPLETION, "2026-01-01T00:00:00+00:00", "work", f"ticket-plane/work/{i}/checks", {"result": {"commit": str(i)}}) for i in range(3)]
-    # A duplicate completion must not charge the last gate twice.
+    events = [
+        Event(1, EventType.SIGNAL, "2026-01-01T00:00:00+00:00", "work", None, {"signal": "check_invoice", "attempt": i, "invoice": item.model_dump(mode="json")}) for i, item in enumerate(invoices)
+    ]
+    # A duplicate signal must not charge the last gate twice.
     window = project_window([*events, events[-1]])
-
-    async def read(_repo, *args):
-        return invoices[int(args[-1].split(":")[0])].model_dump_json()
-
-    checkout = SimpleNamespace(config=SimpleNamespace(retro=Retro()), git=GitFake(_run=read), repo="unused")
+    checkout = SimpleNamespace(config=SimpleNamespace(retro=Retro()), git=GitFake())
     evidence = asyncio.run(production_evidence(window, checkout))
-    # Ignore duration entries not backed by a completion in this window.
+    # Ignore duration entries not backed by a signal in this window.
     window.check_durations["unfinished"] = (("timed", 999.0),)
     card = project_scorecard(window)
     # Reject dropped collection, cross-gate folding, duplicate billing, wrong units/median,

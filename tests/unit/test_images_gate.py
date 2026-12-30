@@ -4,8 +4,8 @@
 # purpose: image_quality gate judges graphics render artifacts without writing files, writes side-by-side and heatmap previews, skips non-command modes, and runs after the render command in Check
 # relates: [clutch/images.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: d80fccb7
-# hash: 044f1f603f36eddf62d82b9c7f883e30d01ef5a16ea3d2a257cd2365d58e16e9
+# verified: 2b6ddfa9
+# hash: 9d059de0fcd1a3d9853bc2d642d3b573ac542fbb2b371a6c9d115a84a05f0078
 import asyncio
 import json
 from contextlib import nullcontext
@@ -18,6 +18,7 @@ from PIL import Image
 
 from clutch import images, stages
 from clutch.seams import LocalFileSystem
+from tests.fakes import FakeJournal
 
 
 def evidence(**updates):
@@ -91,6 +92,7 @@ def test_check_runs_render_before_gate(tmp_path, monkeypatch):
     render = stages.render_scratch_dir(tmp_path, "work", 2)
     item = evidence(is_graphics=True, render_dir=str(render), render={"artifact": ["out.png"]})
     driver = SimpleNamespace(
+        journal=FakeJournal(),
         clock=lambda: datetime(2020, 1, 1, tzinfo=timezone.utc),
         spool=SimpleNamespace(root=tmp_path / "spool", write=Mock()),
         redactor=SimpleNamespace(scrub=lambda text: text),

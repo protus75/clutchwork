@@ -200,11 +200,17 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
         if data["end"]:
             sample(data["surface"], data["start"], data["end"])
     commands = defaultdict(list)
-    for e in selected:
-        if e.type == EventType.EFFECT_COMPLETION and re.fullmatch(r"ticket-plane/[^/]+/\d+/checks", e.key or "") and e.key in checks:
-            for result in checks[e.key].verification:
-                if result.seconds is not None:
-                    commands[" ".join(result.argv)].append(result.seconds / 60)
+    latest = {}
+    attempts_in_window = {}
+    for event in selected:
+        if event.type == EventType.SIGNAL and event.body.get("signal") == "check_invoice":
+            key = (event.ticket, event.body["attempt"])
+            if key in checks:
+                attempts_in_window[key] = latest[event.ticket] = checks[key]
+    for invoice in attempts_in_window.values():
+        for result in invoice.verification:
+            if result.seconds is not None:
+                commands[" ".join(result.argv)].append(result.seconds / 60)
     cycles = {}
     for kind in (*KINDS, "unknown", "all"):
         stems = [s for s in settled if kind == "all" or kinds.get(s, "unknown") == kind]
@@ -263,10 +269,6 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
     for name, values in merge_minutes.items():
         summary = _summary(values) if values else {"n": 0, "p50": None, "p90": None}
         merge_split[name] = {"n": summary["n"], "total_hours": sum(values, 0.0) / 60, "p50": summary["p50"], "p90": summary["p90"]}
-    latest = {}
-    for event in selected:
-        if event.type == EventType.EFFECT_COMPLETION and re.fullmatch(r"ticket-plane/[^/]+/\d+/checks", event.key or "") and event.key in checks:
-            latest[event.ticket] = checks[event.key]
     implements = defaultdict(list)
     for surface, stem, attempt, begin, end, _ in stage_intervals(stage_events):
         if start <= begin <= end <= now:
@@ -302,7 +304,7 @@ def project_stats(events, kinds, checks, *, now, window, stage_events=()):
                 continue
             verdict = verdicts.get(stem)
             incomplete["by_verdict"][verdict if verdict in incomplete["by_verdict"] else "none"] += 1
-            invoice = checks.get(f"ticket-plane/{stem}/{attempt}/checks")
+            invoice = attempts_in_window.get((stem, attempt))
             fast = invoice is not None and not invoice.changed_files and any(minutes < 1 for minutes in implements[stem, attempt])
             incomplete["by_cause"]["fast_quit" if fast else "timeout_or_cap"] += 1
     return {
@@ -381,7 +383,7 @@ def stats_tree(stats):
 
 async def collect_stats(checkout, events, now, window):
     from clutch.stages import read_invoice
-    from clutch.tickets import CHECKS_FILE, artifact_path, read_tolerant, ticket_path
+    from clutch.tickets import read_tolerant, ticket_path
 
     start = window_start(events, now, window)
     kinds = {}
@@ -392,11 +394,12 @@ async def collect_stats(checkout, events, now, window):
                 kinds[stem] = kind
         except OSError, UnicodeError:
             pass
-    checks = {}
-    for e in events:
-        if e.type == EventType.EFFECT_COMPLETION and e.ticket and re.fullmatch(r"ticket-plane/[^/]+/\d+/checks", e.key or "") and start <= datetime.fromisoformat(e.ts) <= now:
-            text = await checkout.git._run(checkout.repo, "show", f"{e.body['result']['commit']}:{artifact_path(e.ticket, CHECKS_FILE)}")
-            checks[e.key] = read_invoice(text)
+    records = {
+        (e.ticket, e.body["attempt"]): e.body["invoice"]
+        for e in events
+        if e.type == EventType.SIGNAL and e.ticket and e.body.get("signal") == "check_invoice" and start <= datetime.fromisoformat(e.ts) <= now
+    }
+    checks = {key: read_invoice(json.dumps(body)) for key, body in records.items()}
     log = engine_log_path(checkout.config.state_dir)
     stage_events = []
     for index in range(BACKUPS, -1, -1):

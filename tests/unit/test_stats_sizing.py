@@ -1,12 +1,12 @@
-"""Sizing uses committed invoices, recorded stages and existing attempt/check samples."""
+"""Sizing uses journaled invoices, recorded stages and existing attempt/check samples."""
 # clutch:meta
 # schema: clutch.meta/1.0
 # kind: test
 # purpose: Tests the sizing section of `clutch view stats`. It checks the diff-size bucket edges, first-pass yield, attempt means, implement and check/merge timing medians, AI share, how incomplete implements are broken down by verdict and cause, the empty shape, the tree and help text, and that collection keeps one invoice per attempt.
 # relates: [clutch/help.py, clutch/journal.py, clutch/stages.py, clutch/stats.py]
 # owner: engine
-# verified: 1efbee98
-# hash: b25123ba99d02821e56a310abe820951f7e23ec0bb9440ffda6640afa4dcf05e
+# verified: 2b6ddfa9
+# hash: 96aca99661ee160eb13fc35071db607a48e95e2a045b4eb19c04be23cf26b45f
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -32,7 +32,7 @@ def event(minute, stem, body, *, typ=EventType.STATE_TRANSITION, key=None):
 
 
 def checked(minute, stem, attempt=0):
-    return event(minute, stem, {}, typ=EventType.EFFECT_COMPLETION, key=f"ticket-plane/{stem}/{attempt}/checks")
+    return event(minute, stem, {"signal": "check_invoice", "attempt": attempt}, typ=EventType.SIGNAL)
 
 
 def invoice(stem, lines, changed_files=("code.py",)):
@@ -50,7 +50,7 @@ def project(events=(), checks=None, records=()):
 @pytest.mark.parametrize("lines,bucket", [(0, "0-50"), (50, "0-50"), (51, "51-150"), (150, "51-150"), (151, "151-350"), (350, "151-350"), (351, "351-700"), (700, "351-700"), (701, "701+")])
 def test_inclusive_size_edges(lines, bucket):
     report = checked(2, "one")
-    result = project([report], {report.key: invoice("one", lines)})
+    result = project([report], {(report.ticket, report.body["attempt"]): invoice("one", lines)})
     # Shifted boundaries, using changed-file count, or duplicating a ticket changes this map.
     assert {name: row["tickets"] for name, row in result["buckets"].items()} == {name: int(name == bucket) for name in BUCKETS}
 
@@ -62,7 +62,7 @@ def test_merged_yield_and_attempt_mean():
             events.extend([event(attempt * 10, stem, {"to": "running"}), event(attempt * 10 + 5, stem, {"to": "merged" if attempt == attempts - 1 else "incomplete", "stage": "review"})])
         report = checked(30, stem)
         events.append(report)
-        checks[report.key] = invoice(stem, 100)
+        checks[(report.ticket, report.body["attempt"])] = invoice(stem, 100)
     result = project(sorted(events, key=lambda e: e.ts), checks)["buckets"]
     # Counting only one attempt per ticket or averaging unrounded/over all buckets differs.
     assert (result["51-150"]["tickets"], result["51-150"]["first_pass_yield"], result["51-150"]["attempts_mean"]) == (3, 0.667, 1.667)
@@ -81,7 +81,7 @@ def test_stage_and_attempt_timing():
         event(10, "one", {"to": "merged"}),
     ]
     records = pair("implement", "one", 0, 2) + pair("merge", "one", 9, 10)
-    row = project(events, {report.key: invoice("one", 75)}, records)["buckets"]["51-150"]
+    row = project(events, {(report.ticket, report.body["attempt"]): invoice("one", 75)}, records)["buckets"]["51-150"]
     # Seconds-as-minutes, attempt-minus-AI gates (8), journal merge (2), or separate medians differ.
     assert (row["implement_minutes_p50"], row["check_merge_minutes_p50"], row["ai_share"]) == (2.0, 4.0, 0.2)
 
@@ -97,7 +97,7 @@ def test_bucket_ai_share_is_ratio_of_sums_and_gate_pairs_precede_median():
             event(ai + check, stem, {}, typ=EventType.EFFECT_INTENT, key=f"llm/{stem}/0/review/0/1"),
             event(duration, stem, {"to": "merged"}),
         ]
-        checks[report.key] = invoice(stem, 100)
+        checks[(report.ticket, report.body["attempt"])] = invoice(stem, 100)
         records += pair("implement", stem, 0, ai) + pair("merge", stem, duration - merge, duration)
     row = project(sorted(events, key=lambda e: e.ts), checks, records)["buckets"]["51-150"]
     # Averaging ticket shares gives .25; pooling check and merge separately gives 2.5.
@@ -109,13 +109,13 @@ def test_incomplete_latest_verdict_and_attempt_specific_diff():
     for stem, changed in (("split", ()), ("none", ("code.py",))):
         report = checked(1, stem)
         events += [event(0, stem, {"to": "running"}), report, event(2, stem, {"to": "incomplete", "stage": "implement"})]
-        checks[report.key] = invoice(stem, 0, changed)
+        checks[(report.ticket, report.body["attempt"])] = invoice(stem, 0, changed)
         records += pair("implement", stem, 0, 0.75)
     events += [event(3, "split", {"signal": "diagnosis", "verdict": "retry"}, typ=EventType.SIGNAL), event(4, "split", {"signal": "diagnosis", "verdict": "split"}, typ=EventType.SIGNAL)]
     # A later attempt's non-empty diff must not replace attempt zero's empty invoice for fast-quit.
     later = checked(5, "split", 1)
     events.append(later)
-    checks[later.key] = invoice("split", 75)
+    checks[(later.ticket, later.body["attempt"])] = invoice("split", 75)
     result = project(sorted(events, key=lambda e: e.ts), checks, records)
     # First diagnosis, all verdict signals, latest diff or duration-only classification each differs.
     assert result["incomplete_implement"] == {"by_verdict": {"split": 1, "retry": 0, "escalate": 0, "none": 1}, "by_cause": {"fast_quit": 1, "timeout_or_cap": 1}}
@@ -125,7 +125,7 @@ def test_incomplete_latest_verdict_and_attempt_specific_diff():
 def test_incomplete_requires_short_interval_empty_invoice_and_implement_terminal(minutes, has_check, stage, verdict):
     report = checked(1, "one")
     events = [event(0, "one", {"to": "running"}), report, event(2, "one", {"to": "incomplete", "stage": stage}), event(3, "one", {"signal": "diagnosis", "verdict": verdict}, typ=EventType.SIGNAL)]
-    result = project(events, {report.key: invoice("one", 0, ())} if has_check else {}, pair("implement", "one", 0, minutes))
+    result = project(events, {(report.ticket, report.body["attempt"]): invoice("one", 0, ())} if has_check else {}, pair("implement", "one", 0, minutes))
     count = int(stage == "implement")
     # <=60s, assuming a missing invoice is empty, or including review failures changes the breakdown.
     assert result["incomplete_implement"] == {
@@ -136,7 +136,7 @@ def test_incomplete_requires_short_interval_empty_invoice_and_implement_terminal
 
 def test_latest_in_window_invoice_wins_and_missing_reports_are_excluded():
     reports = [checked(-8 * 24 * 60, "old"), checked(1, "one"), checked(2, "one", 1), checked(61, "one", 2)]
-    checks = {e.key: invoice(e.ticket, size) for e, size in zip(reports, (701, 50, 351, 701), strict=True)}
+    checks = {(e.ticket, e.body["attempt"]): invoice(e.ticket, size) for e, size in zip(reports, (701, 50, 351, 701), strict=True)}
     events = reports + [event(3, "missing", {"to": "merged"})]
     result = project(sorted(events, key=lambda e: e.ts), checks)
     # First-report, all-report, future-report and out-of-window-report classification each differs.
@@ -161,11 +161,8 @@ def test_empty_shape_tree_and_help():
 async def test_collect_preserves_each_attempt_invoice(monkeypatch):
     reports = [checked(1, "one"), checked(5, "one", 1)]
     events = [event(0, "one", {"to": "running"}), reports[0], event(2, "one", {"to": "incomplete", "stage": "implement"}), reports[1]]
-    for index, report in enumerate(reports):
-        report.body["result"] = {"commit": f"commit-{index}"}
-    invoices = [invoice("one", 0, ()), invoice("one", 701)]
-    payloads = iter(i.model_dump_json() for i in invoices)
-    git = GitFake(_run=lambda *args: next(payloads))
+    for report, item in zip(reports, [invoice("one", 0, ()), invoice("one", 701)], strict=True):
+        report.body["invoice"] = item.model_dump(mode="json")
     records = pair("implement", "one", 0, 0.75)
 
     def read_bytes(path):
@@ -174,7 +171,7 @@ async def test_collect_preserves_each_attempt_invoice(monkeypatch):
         raise FileNotFoundError(path)
 
     monkeypatch.setattr(Path, "read_text", lambda path: "---\nkind: feature\n---\n")
-    checkout = SimpleNamespace(repo=Path("repo"), config=SimpleNamespace(state_dir=Path("state")), git=git, fs=SimpleNamespace(read_bytes=read_bytes))
+    checkout = SimpleNamespace(repo=Path("repo"), config=SimpleNamespace(state_dir=Path("state")), git=GitFake(), fs=SimpleNamespace(read_bytes=read_bytes))
     result = await collect_stats(checkout, events, NOW, "7d")
     # Keeping only the last invoice loses the fast-quit evidence for attempt zero.
     assert (result["sizing"]["buckets"]["701+"]["tickets"], result["sizing"]["incomplete_implement"]["by_cause"]) == (1, {"fast_quit": 1, "timeout_or_cap": 0})

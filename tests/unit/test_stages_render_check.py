@@ -4,8 +4,8 @@
 # purpose: Graphics command-mode render in Check: render protocol decoding, artifact content validation, scratch copy, bad artifact paths, skips for other kinds and modes, and the render finding wired into Check
 # relates: [clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: d80fccb7
-# hash: 49171f1894575d51d375610dbbe2f37f49587cb186964dbe828ad7057d2b3bfc
+# verified: 2b6ddfa9
+# hash: 11d39b16fbf24cce845c586683288978c72701aa0acd091d55ca5d5e217be2f1
 import asyncio
 import json
 from contextlib import nullcontext
@@ -17,6 +17,7 @@ import pytest
 
 from clutch import stages
 from clutch.seams import LocalFileSystem
+from tests.fakes import FakeJournal
 from tests.spool_captures import list_captures
 
 
@@ -65,6 +66,7 @@ def setup(monkeypatch, tmp_path, paths, *, kind="graphics", mode="command", rc=0
         return rc, json.dumps({"render_result": "ok", "artifacts": paths}), "diagnostic stderr"
 
     driver = SimpleNamespace(
+        journal=FakeJournal(),
         clock=lambda: datetime(2020, 1, 1, tzinfo=timezone.utc),
         spool=SimpleNamespace(root=tmp_path / "spool", write=Mock()),
         redactor=SimpleNamespace(scrub=lambda text: text),

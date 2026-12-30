@@ -4,8 +4,8 @@
 # purpose: Tests the stats projection (windows, stage durations, cycles, ladder, verification timings), the `view stats` JSON and tree output, and refusal of a bad window.
 # relates: [clutch/__main__.py, clutch/journal.py, clutch/stats.py, tests/integration/test_cli.py, tests/integration/test_drain.py]
 # owner: clutch/stats.py
-# verified: 904fc5b7
-# hash: 9b6608b734836e01ea4b8fc960a794537f71b292b739d8bedb90a39f386f727f
+# verified: 2b6ddfa9
+# hash: dab0d214d4d2b4cafebe4f54f578c2c98e4196499687696a29ee0156b49291c5
 import json
 from datetime import timedelta
 from types import SimpleNamespace
@@ -42,12 +42,10 @@ def test_projection_windows_durations_cycles_and_invoices(tmp_path):
     emit(1, EventType.STATE_TRANSITION, {"to": "merged"}, "two")
     emit(1, EventType.STATE_TRANSITION, {"to": "running"}, "three")
     emit(1, EventType.STATE_TRANSITION, {"to": "merged"}, "three")
-    emit(1, EventType.EFFECT_COMPLETION, {}, key="ticket-plane/one/0/checks")
-    emit(1, EventType.EFFECT_COMPLETION, {}, key="ticket-plane/two/0/checks")
+    for stem in ("one", "two"):
+        emit(1, EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0}, stem)
     checks = {
-        f"ticket-plane/{stem}/0/checks": SimpleNamespace(
-            inserted_lines=75, changed_files=["code.py"], verification=[SimpleNamespace(argv=["test", "suite"], seconds=seconds), SimpleNamespace(argv=["old"], seconds=None)]
-        )
+        (stem, 0): SimpleNamespace(inserted_lines=75, changed_files=["code.py"], verification=[SimpleNamespace(argv=["test", "suite"], seconds=seconds), SimpleNamespace(argv=["old"], seconds=None)])
         for stem, seconds in (("one", 60.0), ("two", 180.0))
     }
     result = project_stats(journal.read(), {"one": "feature", "two": "bug", "three": "bug"}, checks, now=clock(), window="7d")

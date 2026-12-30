@@ -19,7 +19,7 @@ from clutch.gates import GateReport
 from clutch.git import GitError
 from clutch.journal import Event, EventType, total_spend
 from clutch.specs import RENDER_BOUND_CHARS, REQ_RENDER_HEADROOM, RenderOverBound, load_spec, render
-from clutch.tickets import CHECKS_FILE, artifact_path, read_tolerant, ticket_path
+from clutch.tickets import read_tolerant, ticket_path
 
 CONFLICT_PATH_MIN = 2
 CONFLICT_PATH_TOP = 10
@@ -212,7 +212,7 @@ def due_trigger(window: Window, settings: RetroSettings, *, forced: bool) -> str
 
 
 async def production_evidence(window, checkout):
-    """Completed Check invoices belong to the ticket-plane commit recorded by their effect."""
+    """Fold the last admitted Check signal per ticket and attempt in journal order."""
     from clutch.stages import read_invoice
 
     evidence = measurements(window)
@@ -220,41 +220,39 @@ async def production_evidence(window, checkout):
         evidence["tests"] = {}
     if checkout.config.retro.coverage:
         evidence["coverage"] = {}
-    checks, counted, invoices, observations = {}, set(), {}, []
-    for event in window.events:
+    latest = {(e.ticket, e.body["attempt"]): i for i, e in enumerate(window.events) if e.type == EventType.SIGNAL and e.body.get("signal") == "check_invoice"}
+    indices = set(latest.values())
+    checks, invoices, observations = {}, {}, []
+    for index, event in enumerate(window.events):
         stem = event.ticket
-        if event.type == EventType.EFFECT_COMPLETION and (event.key or "").startswith(f"ticket-plane/{stem}/") and (event.key or "").endswith("/checks"):
-            checks[stem] = event
-            if event.key not in invoices:
-                commit = event.body["result"]["commit"]
-                text = await checkout.git._run(checkout.repo, "show", f"{commit}:{artifact_path(stem, CHECKS_FILE)}")
-                invoice = read_invoice(text)
-                invoices[event.key] = invoice
-                observations.extend((invoice.stem, report.code, report.verdict, report.code in invoice.bypassed) for report in invoice.reports)
-                for report in invoice.reports:
-                    if checkout.config.retro.test_timing and report.timing is not None:
-                        timing = report.timing
-                        summary = evidence["tests"].setdefault(report.code, {"runs": [], "slow": {}})
-                        summary["runs"].append({"ticket": invoice.stem, "seconds": timing.seconds, "passed": timing.passed, "failed": timing.failed, "skipped": timing.skipped})
-                        for nodeid, seconds in timing.slow.items():
-                            row = summary["slow"].setdefault(nodeid, {"max_seconds": seconds, "runs": 0})
-                            row["max_seconds"] = max(row["max_seconds"], seconds)
-                            row["runs"] += 1
-                    if checkout.config.retro.coverage and report.coverage is not None:
-                        coverage = report.coverage
-                        summary = evidence["coverage"].setdefault(report.code, {"percent": coverage.percent, "files": {}})
-                        summary["percent"] = coverage.percent
-                        for path, percent in coverage.files.items():
-                            row = summary["files"].setdefault(path, {"latest": percent, "min": percent, "runs": 0})
-                            row["latest"] = percent
-                            row["min"] = min(row["min"], percent)
-                            row["runs"] += 1
+        if index in indices:
+            invoice = read_invoice(json.dumps(event.body["invoice"]))
+            checks[stem] = invoice
+            invoices[index] = invoice
+            observations.extend((invoice.stem, report.code, report.verdict, report.code in invoice.bypassed) for report in invoice.reports)
+            for report in invoice.reports:
+                if checkout.config.retro.test_timing and report.timing is not None:
+                    timing = report.timing
+                    summary = evidence["tests"].setdefault(report.code, {"runs": [], "slow": {}})
+                    summary["runs"].append({"ticket": invoice.stem, "seconds": timing.seconds, "passed": timing.passed, "failed": timing.failed, "skipped": timing.skipped})
+                    for nodeid, seconds in timing.slow.items():
+                        row = summary["slow"].setdefault(nodeid, {"max_seconds": seconds, "runs": 0})
+                        row["max_seconds"] = max(row["max_seconds"], seconds)
+                        row["runs"] += 1
+                if checkout.config.retro.coverage and report.coverage is not None:
+                    coverage = report.coverage
+                    summary = evidence["coverage"].setdefault(report.code, {"percent": coverage.percent, "files": {}})
+                    summary["percent"] = coverage.percent
+                    for path, percent in coverage.files.items():
+                        row = summary["files"].setdefault(path, {"latest": percent, "min": percent, "runs": 0})
+                        row["latest"] = percent
+                        row["min"] = min(row["min"], percent)
+                        row["runs"] += 1
         if event.type != EventType.STATE_TRANSITION or event.body.get("to") != "merged":
             continue
         check = checks.pop(stem, None)
-        if check is not None and check.key not in counted:
-            counted.add(check.key)
-            evidence["spikes"]["override"] += bool(invoices[check.key].bypassed)
+        if check is not None:
+            evidence["spikes"]["override"] += bool(check.bypassed)
     for row in evidence["elapsed_seconds"]:
         predicted = None
         if row["commit"] is not None:

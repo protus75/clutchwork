@@ -5,8 +5,8 @@
 # purpose: Tests `box triage` and `box dismiss` through the CLI with a scripted provider: verdict records, stale and reopened verdicts, report ingestion, lock contention and escape attribution
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/effects.py, clutch/git.py, clutch/inbox.py, clutch/journal.py, clutch/llm.py]
 # owner: clutch/triage.py
-# verified: 837c828e
-# hash: 75af71c55058d9f0135cf29d314285ac8b3756ba11261032521a3088c5447844
+# verified: 2b6ddfa9
+# hash: 38ed385ca5fecd6377243c765d547c0e4861d7c28d1b023045076adbff5405c8
 
 import asyncio
 import json
@@ -332,13 +332,13 @@ def test_resolved_bug_escape_attribution(tmp_path):
 
     async def scenario():
         c, writer, box, checked, admitted = await escape_rig(tmp_path)
-        # Later evidence, unfinished lifts, and mutable copies cannot replace admission custody.
-        c.journal.append(EventType.EFFECT_INTENT, {"result": {"commit": "missing"}}, ticket="candidate", key="ticket-plane/candidate/0/checks")
+        # Later signals and mutable copies cannot replace admission custody.
+        later = checked.model_copy(update={"produced_at_sha": "later", "reports": []})
         path = "tickets/candidate/checks.json"
-        c.fs.write(c.repo / path, checked.model_copy(update={"produced_at_sha": "later", "reports": []}).model_dump_json().encode())
+        c.fs.write(c.repo / path, later.model_dump_json().encode())
         await c.git.add(c.repo, [path])
         await c.git.commit(c.repo, "later attempt", only=[path])
-        c.journal.append(EventType.EFFECT_COMPLETION, {"result": {"commit": await c.git.rev_parse(c.repo, "HEAD")}}, ticket="candidate", key="ticket-plane/candidate/1/checks")
+        c.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0, "invoice": later.model_dump(mode="json")}, ticket="candidate")
         c, message, llm = await escape_report(c, commit=admitted.commit, paths=["clutch/thing.py"])
         [effect] = attribution(c)
         assert triage.ESCAPE_ATTRIBUTION == "escape-attribution"
@@ -372,8 +372,8 @@ def test_resolved_bug_escape_attribution(tmp_path):
         assert "Bounded-range" in bounded["confidence_note"] and "without path narrowing" in bounded["confidence_note"]
         candidate = result_match[0]
         history = c.journal.read()
-        # A trailer pair alone is not evidence, and an unfinished or later lift cannot prove a pass.
-        missing = [e for e in history if e.type != EventType.EFFECT_COMPLETION or not ((e.key or "").startswith("ticket-plane/candidate/0/") or (e.key or "").startswith("llm/candidate/"))]
+        # A trailer pair alone cannot prove a pass.
+        missing = [e for e in history if e.body.get("signal") not in {"check_invoice", "review_record"}]
         assert await triage._passed_surfaces(c, candidate, missing) == []
         assert await triage._passed_surfaces(c, {**candidate, "reviewed_sha": "f" * 40}, history) == []
         unproven = {**candidate, "commit": await c.git.rev_parse(c.repo, "HEAD")}

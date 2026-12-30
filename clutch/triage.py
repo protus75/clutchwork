@@ -23,7 +23,7 @@ from clutch.seams import ExecutableNotFound
 from clutch.specs import load_spec, render
 from clutch.stages import _panel_combine, findings_text
 from clutch.status import dismiss_admission, last_states, triage_admission
-from clutch.tickets import CHECKS_FILE, REVIEW_FILE, artifact_path, ticket_path
+from clutch.tickets import ticket_path
 
 TRIAGE_STUCK_S = 600.0
 ESCAPE_ATTRIBUTION = "escape-attribution"
@@ -123,7 +123,7 @@ async def _passed_surfaces(checkout, candidate, history):
     """Pin Check and Review to the completed admission, including clean-rebase carry."""
     from clutch.artifacts import ReviewVerdict
     from clutch.driver import unwrap_fence
-    from clutch.stages import ApprovedInvoice, read_invoice, read_review
+    from clutch.stages import _REVIEW, ApprovedInvoice, read_invoice
 
     stem, sha = candidate["ticket"], candidate["reviewed_sha"]
     admission = next(
@@ -142,31 +142,20 @@ async def _passed_surfaces(checkout, candidate, history):
     before = history[:admission]
     attempt = history[admission].key.split("/")[-1]
     surfaces = set()
-    for kind in ("checks", "review"):
-        key = f"ticket-plane/{stem}/{attempt}/{kind}"
-        lift = next((e for e in reversed(before) if e.type == EventType.EFFECT_COMPLETION and e.ticket == stem and e.key == key), None)
-        if lift is None:
-            continue
-        commit = lift.body["result"]["commit"]
-        if re.fullmatch(r"[0-9a-f]{40}", commit) is None:
-            raise ValueError("invalid completed evidence commit")
-        if await checkout.git.merge_base(checkout.repo, commit, candidate["commit"]) != commit:
-            continue
-        path = artifact_path(stem, CHECKS_FILE if kind == "checks" else REVIEW_FILE)
-        text = await checkout.git._run(checkout.repo, "show", f"{commit}:{path}")
-        if kind == "checks":
-            invoice = read_invoice(text)
-            if invoice.stem == stem and invoice.produced_at_sha == sha and invoice.passed:
-                surfaces.update(r.code for r in invoice.reports if r.verdict == "pass" and r.code not in invoice.bypassed)
-        else:
-            review = read_review(text)
-            if not isinstance(review, ApprovedInvoice) or review.stem != stem or review.reviewed_sha != sha or review.produced_at_sha != sha:
-                continue
-            calls = [
-                e
-                for e in before[: before.index(lift)]
-                if e.type == EventType.EFFECT_COMPLETION and e.ticket == stem and re.fullmatch(rf"llm/{re.escape(stem)}/[0-9]+/review/{attempt}/[0-9]+", e.key or "")
-            ]
+    records = {
+        e.body["signal"]: (i, e.body)
+        for i, e in enumerate(before)
+        if e.type == EventType.SIGNAL and e.ticket == stem and e.body.get("attempt") == int(attempt) and e.body.get("signal") in {"check_invoice", "review_record"}
+    }
+    if "check_invoice" in records:
+        invoice = read_invoice(json.dumps(records["check_invoice"][1]["invoice"]))
+        if invoice.stem == stem and invoice.produced_at_sha == sha and invoice.passed:
+            surfaces.update(r.code for r in invoice.reports if r.verdict == "pass" and r.code not in invoice.bypassed)
+    if "review_record" in records:
+        index, body = records["review_record"]
+        review = _REVIEW.validate_json(json.dumps(body["review"]))
+        if isinstance(review, ApprovedInvoice) and review.stem == stem and review.reviewed_sha == sha and review.produced_at_sha == sha:
+            calls = [e for e in before[:index] if e.type == EventType.EFFECT_COMPLETION and e.ticket == stem and re.fullmatch(rf"llm/{re.escape(stem)}/[0-9]+/review/{attempt}/[0-9]+", e.key or "")]
             if calls:
                 verdict = ReviewVerdict.model_validate_json(unwrap_fence(calls[-1].body["result"]["text"]))
                 if verdict.verdict == "approve":

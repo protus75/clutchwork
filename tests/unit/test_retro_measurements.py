@@ -5,8 +5,8 @@
 # purpose: Verifies retro production_evidence aggregates test timing and coverage from check invoices in memory and honors the retro on/off switches
 # relates: [clutch/config.py, clutch/gates.py, clutch/journal.py, clutch/retro.py, clutch/stages.py]
 # owner: engine
-# verified: df236100
-# hash: 62f0e21d7cd7168f2a63792f367beb8984d4da00950bd4b79f5727ffb835d455
+# verified: 2b6ddfa9
+# hash: 68e939b3dadd360de36572f70ff36c3d0cd38895ea2c7a37116c73a0a7b36660
 
 import asyncio
 from types import SimpleNamespace
@@ -29,12 +29,8 @@ def invoice(stem, seconds, percent):
 
 
 def evidence(invoices, settings=Retro()):
-    events = [Event(1, EventType.EFFECT_COMPLETION, "2026-01-01T00:00:00+00:00", item.stem, f"ticket-plane/{item.stem}/0/checks", {"result": {"commit": item.stem}}) for item in invoices]
-
-    async def run(repo, *args):
-        return next(item.model_dump_json() for item in invoices if args[-1].startswith(item.stem + ":"))
-
-    checkout = SimpleNamespace(config=SimpleNamespace(retro=settings), git=GitFake(_run=run), repo="unused")
+    events = [Event(1, EventType.SIGNAL, "2026-01-01T00:00:00+00:00", item.stem, None, {"signal": "check_invoice", "attempt": 0, "invoice": item.model_dump(mode="json")}) for item in invoices]
+    checkout = SimpleNamespace(config=SimpleNamespace(retro=settings), git=GitFake())
     return asyncio.run(production_evidence(project_window(events), checkout))
 
 

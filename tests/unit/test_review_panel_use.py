@@ -4,8 +4,8 @@
 # purpose: Tests the review stage with a single model and with a findings-union panel, covering verdict and finding merges, cost totals, the panel_facts journal signal, dropped members, non-ok results and effect keys
 # relates: [clutch/artifacts.py, clutch/driver.py, clutch/llm.py, clutch/panel.py, clutch/providers.py, clutch/redact.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 90b9b520
-# hash: bb96d3be32ffc0726145d235ce87636e882c103adb6154dba8ffed0201fbc4c7
+# verified: 2b6ddfa9
+# hash: b08040d4a6cafed51565aed3203367e7b99a72fb00a4dda3ccf47a421bdb8e54
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
@@ -108,7 +108,8 @@ async def test_single(setup, size):
     assert result == StageResult("gate_failed", artifact, [finding()], Cost(tokens=10, seconds=2, attempts=1, usd=0.5, provider="codex", model="a"))
     assert [x[0] for x in driver.calls] == ["run"]
     assert driver.log.events == []
-    assert driver.journal.events == []
+    (record,) = driver.journal.events
+    assert (record.type, record.ticket, record.body) == ("signal", "item", {"signal": "review_record", "attempt": 1, "review": artifact.model_dump(mode="json")})
     assert (
         output(ctx)
         == """# Review: snag
@@ -164,7 +165,8 @@ async def test_shared_kwargs_and_combination(setup):
     assert result.cost == Cost(tokens=30, seconds=5, attempts=3, usd=0.75, provider="codex", model="a")
     artifact = stages.read_review(output(ctx))
     assert (artifact.verdict, artifact.summary, artifact.findings, artifact.provider) == ("snag", "bad loop\nfine", [finding()], "codex")
-    (event,) = driver.journal.events
+    event, record = driver.journal.events
+    assert (record.type, record.ticket, record.body) == ("signal", "item", {"signal": "review_record", "attempt": 1, "review": artifact.model_dump(mode="json")})
     assert (event.type, event.ticket, event.key) == ("signal", "item", None)
     assert event.body["signal"] == "panel_facts" and event.body["surface"] == "review" and event.body["attempt"] == 1
     assert event.body["members"] == [dict(provider="codex", model="a", verdict="snag"), dict(provider="claude", model="b", verdict="approve")]

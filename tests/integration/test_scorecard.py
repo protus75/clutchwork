@@ -5,8 +5,8 @@
 # purpose: Tests surface scorecard catches, escapes, rates, prune candidates and totals over real check invoices and the production retro composition.
 # relates: [clutch/artifacts.py, clutch/driver.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/retro.py, clutch/scorecard.py, clutch/stages.py]
 # owner: clutch/scorecard.py
-# verified: 136b9c3e
-# hash: 8dca15630dfbb7f809c00bd9c4c89a3cd9da0ff45aabffd25999a72942fc5406
+# verified: 2b6ddfa9
+# hash: 5495dea7c65e17d1a7f32568a2096f374bfed6cb3325a6c3007a499232adcea3
 
 import asyncio
 import json
@@ -82,9 +82,9 @@ def test_escape_counts_once_per_report_ticket_surface(tmp_path):
     escape(c.journal, "two", [match, {**match, "ticket": "another"}])
     escape(c.journal, "unattributed", [])
     c.journal.append(EventType.EFFECT_INTENT, duplicate.body, ticket="repair", key="escape-attribution/unfinished")
-    c.journal.append(EventType.EFFECT_COMPLETION, {"result": {}}, ticket="current", key="ticket-plane/current/0/checks")
+    c.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0}, ticket="current")
     window = project_window(c.journal.read())
-    window.completed_checks["ticket-plane/current/0/checks"] = (("current", "failed", "fail", False), ("current", "bypassed", "fail", True), ("current", "unknown", "pass", False))
+    window.completed_checks[len(window.events) - 1] = (("current", "failed", "fail", False), ("current", "bypassed", "fail", True), ("current", "unknown", "pass", False))
     card = project_scorecard(window)
     result = rows(card)
     assert set(result) == {"review", "verification", "failed", "bypassed", "unknown"}
@@ -99,11 +99,11 @@ def test_escape_counts_once_per_report_ticket_surface(tmp_path):
 def test_escape_rates_and_pruning(tmp_path):
     c, _, _, _ = rig(tmp_path)
     for n in range(25):
-        c.journal.append(EventType.EFFECT_COMPLETION, {"result": {}}, ticket=f"ticket-{n}", key=f"ticket-plane/ticket-{n}/0/checks")
+        c.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0}, ticket=f"ticket-{n}")
     escape(c.journal, "one", [{"ticket": "ticket-0", "commit": "a" * 40, "reviewed_sha": "b" * 40, "surfaces": ["z", "historical"]}])
     window = project_window(c.journal.read())
-    for event in window.events[:-1]:
-        window.completed_checks[event.key] = ((event.ticket, "z", "pass", False), (event.ticket, "clean", "pass", False))
+    for n, event in enumerate(window.events[:-1]):
+        window.completed_checks[n] = ((event.ticket, "z", "pass", False), (event.ticket, "clean", "pass", False))
     result = rows(project_scorecard(window))
     assert result["z"].escapes == 1 and result["z"].escape_rate == 1 / 25
     assert not result["z"].prune_candidate and result["clean"].prune_candidate
@@ -118,11 +118,11 @@ def test_scorecard_uses_completed_check_evidence(tmp_path):
     first = asyncio.run(invoice(c, writer, "first", bypass=True))
     second = asyncio.run(invoice(c, writer, "second"))
     assert old.reports and first.passed and not second.passed
-    completions = [e for e in c.journal.read() if (e.key or "").endswith("/checks") and e.type == EventType.EFFECT_COMPLETION]
+    completions = [e for e in c.journal.read() if e.body.get("signal") == "check_invoice"]
     duplicate = completions[-1]
     c.journal.append(duplicate.type, duplicate.body, ticket=duplicate.ticket, key=duplicate.key)
     c.journal.append(EventType.EFFECT_INTENT, {}, ticket="unfinished", key="ticket-plane/unfinished/0/checks")
-    # A mutable invoice is never substituted for the completed lift's committed bytes.
+    # A mutable invoice is never substituted for the journaled invoice.
     c.fs.write(c.repo / "tickets/first/checks.json", b"not an invoice")
     window = project_window(c.journal.read())
     evidence = asyncio.run(production_evidence(window, c))
@@ -190,10 +190,10 @@ def test_scorecard_rates_and_prune_threshold(tmp_path):
     assert project_scorecard(project_window([])).surfaces == ()
     # Collected observations alone are the pure projector's input, not mutable files.
     for n in range(25):
-        c.journal.append(EventType.EFFECT_COMPLETION, {"result": {}}, ticket=f"ticket-{n}", key=f"ticket-plane/ticket-{n}/0/checks")
+        c.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": 0}, ticket=f"ticket-{n}")
     window = project_window(c.journal.read())
     for n, event in enumerate(window.events):
-        window.completed_checks[event.key] = ((event.ticket, "z", "pass", False), (event.ticket, "a", "fail", True), (event.ticket, "a", "fail", True))
+        window.completed_checks[n] = ((event.ticket, "z", "pass", False), (event.ticket, "a", "fail", True), (event.ticket, "a", "fail", True))
     first = project_window(window.events[:24])
     first.completed_checks.update(window.completed_checks)
     assert not any(row.prune_candidate for row in project_scorecard(first).surfaces)
@@ -211,7 +211,7 @@ def test_scorecard_rates_and_prune_threshold(tmp_path):
     with pytest.raises(TypeError):
         result.signal_counts["rework"] = 99
     event = window.events[-1]
-    window.completed_checks[event.key] += ((event.ticket, "z", "fail", False),)
+    window.completed_checks[len(window.events) - 1] += ((event.ticket, "z", "fail", False),)
     merged(c.journal, event.ticket)
     caught = project_window(c.journal.read())
     caught.completed_checks.update(window.completed_checks)

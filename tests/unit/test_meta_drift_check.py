@@ -4,8 +4,8 @@
 # purpose: Check-stage metadata refresh: fills and commits stale or missing meta blocks, reports malformed blocks, ignores unrelated files, and applies meta_drift severity
 # relates: [clutch/gates.py, clutch/meta.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: d80fccb7
-# hash: 5cac397031a7cc90d9b6434f8761765093d309c5bb4245f7fa1b0929520c5340
+# verified: 2b6ddfa9
+# hash: 538ee665a9779628edcf9af70fd2a8ea6f4e7a513d77e4d3a61e6f42c234ca7a
 import asyncio
 from contextlib import nullcontext
 from datetime import datetime, timezone
@@ -17,6 +17,7 @@ import pytest
 from clutch import meta, metafill, stages
 from clutch.gates import merge_severity
 from clutch.seams import LocalFileSystem
+from tests.fakes import FakeJournal
 from tests.git_fake import GitFake
 
 
@@ -89,7 +90,7 @@ def test_check_outcome(tmp_path, monkeypatch, setting, outcome, verdict):
     monkeypatch.setattr("clutch.specs.load_spec", lambda text: text)
     monkeypatch.setattr(metafill, "make_ask", lambda *args: AsyncMock(return_value=None))
     ctx.driver = SimpleNamespace(
-        journal=SimpleNamespace(read=lambda: []),
+        journal=FakeJournal(),
         clock=lambda: datetime(2020, 1, 1, tzinfo=timezone.utc),
         provider_wait=lambda *args: 0,
         stage=lambda **kwargs: nullcontext(SimpleNamespace(end=lambda outcome: None)),

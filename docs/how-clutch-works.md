@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: bc1825a8
-hash: bec124c51d2555757a40296e4b7d7533295ba35fd7ccfb3105dd701f37ee85b5
+verified: 2b6ddfa9
+hash: 99cd75f8fa7760763bc6e2d251561d62d4ef02a2ae0fa7b5bf1c339c73da711d
 -->
 # How ClutchWork works
 
@@ -279,7 +279,9 @@ the Suggestion Box as a `suggestion`.
    pre-existing failure, excluded from the verdict and filed once to the Suggestion Box. A command naming a branch-only path is never base-red.
 5. Runs the render command for graphics `command` tickets, then the engine Check gates (section 5.1).
 6. Runs triggered host checks in config order, attributing failures also red at base to main.
-7. Writes and lifts `checks.json`.
+7. Writes and lifts `checks.json`. After a successful lift, Check journals a `check_invoice` signal for either outcome. A refused lift produces no signal. Review journals `review_record` after its lift returns.
+
+Escape attribution uses the latest Check and Review signals for the admitted attempt before merge admission. Retro and stats use the latest Check signal per ticket and attempt in their windows. The scorecard counts gate observations and durations at the position of that latest signal in the retro window. These readers ignore historical lift commits for Check and Review evidence.
 
 A hard gate failure ends the attempt `gate_failed`. Soft failures are recorded and the run
 continues. `already_satisfied` stops here: there is no diff to review.

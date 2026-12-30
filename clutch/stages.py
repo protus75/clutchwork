@@ -1992,6 +1992,7 @@ async def _check(ctx: StageContext, ticket: Ticket, slip: PackingSlip, *, attemp
     except GitError as error:
         finding = Finding(code="verification", message=f"checks lift failed: {error}", paved_road="repair the ticket-plane Git failure and rerun Check")
         return refused([finding], Cost(seconds=active_seconds()), artifact=invoice.model_copy(update={"passed": False}))
+    ctx.driver.journal.append(EventType.SIGNAL, {"signal": "check_invoice", "attempt": attempt, "invoice": invoice.model_dump(mode="json")}, ticket=stem)
     cost = Cost(seconds=active_seconds())
     if not passed:
         hard = [f for r in gated.hard_failures for f in r.findings]
@@ -2087,6 +2088,7 @@ async def review(ctx: StageContext, ticket: Ticket, invoice: Invoice, *, attempt
     )
     ctx.fs.write(ctx.worktree(stem) / artifact_path(stem, REVIEW_FILE), render_review(artifact).encode())
     await lift_outbox(ctx, stem, "review", attempt=attempt)
+    ctx.driver.journal.append(EventType.SIGNAL, {"signal": "review_record", "attempt": attempt, "review": artifact.model_dump(mode="json")}, ticket=stem)
     if verdict.verdict == "approve":
         return _short(result, "ok", [], artifact)
     return _short(result, "gate_failed", list(verdict.findings), artifact)

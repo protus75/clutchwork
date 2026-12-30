@@ -97,16 +97,6 @@ def project_scorecard(window: Window) -> Scorecard:
                 for match in result["matches"]:
                     for surface in match["surfaces"]:
                         escapes.setdefault(surface, set()).add((result["box_id"], match["ticket"]))
-            for code, seconds in window.check_durations.get(event.key, ()):
-                if seconds is not None:
-                    durations.setdefault(code, []).append(seconds)
-            used = set()
-            for ticket, code, verdict, bypassed in window.completed_checks.get(event.key, ()):
-                observe(code, ticket, verdict == "fail", bypassed)
-                used_bypasses[ticket, code] = bypassed
-                if bypassed and (ticket, code) not in used:
-                    bypasses[code] += 1
-                    used.add((ticket, code))
             parts = (event.key or "").split("/")
             slot = member_index(event.key)
             if slot is not None and parts[3] == "review" and stem and isinstance(body, dict):
@@ -131,6 +121,16 @@ def project_scorecard(window: Window) -> Scorecard:
                     continue  # Schema-invalid calls are spend, not a review verdict.
                 observe("review", stem, verdict.verdict in {"snag", "rma"})
         elif event.type == EventType.SIGNAL and stem and isinstance(body, dict):
+            for code, seconds in window.check_durations.get(index, ()):
+                if seconds is not None:
+                    durations.setdefault(code, []).append(seconds)
+            used = set()
+            for ticket, code, verdict, bypassed in window.completed_checks.get(index, ()):
+                observe(code, ticket, verdict == "fail", bypassed)
+                used_bypasses[ticket, code] = bypassed
+                if bypassed and (ticket, code) not in used:
+                    bypasses[code] += 1
+                    used.add((ticket, code))
             attempt = body.get("attempt")
             if body.get("signal") == "panel_facts" and body.get("surface") == "review" and type(attempt) is int:
                 signals_by_group.setdefault((stem, str(attempt)), []).append((index, body))

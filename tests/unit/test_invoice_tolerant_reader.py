@@ -4,8 +4,8 @@
 # purpose: Tests that read_invoice ignores unknown future fields at every nesting level but still rejects corrupt data, that direct Invoice and GateReport construction stays strict, and that the retro, stats, triage and re-entry readers keep known fields.
 # relates: [clutch/gates.py, clutch/journal.py, clutch/retro.py, clutch/stages.py, clutch/stats.py, clutch/tickets.py, clutch/triage.py]
 # owner: engine
-# verified: d7b6b045
-# hash: dfbf73506fead017ee0b0c5f03e00c5cba85c0e3be50d2934f94aa1fdbd9ae41
+# verified: 2b6ddfa9
+# hash: de7a11205e949d471a3bfea87ca5fac19c386f1d0729dcaf7e93ac20812a113e
 import asyncio
 import json
 from datetime import UTC, datetime
@@ -88,11 +88,10 @@ def test_strict_writes(invoice, writer):
 
 def test_readers(tmp_path, future, invoice):
     now = datetime(2026, 1, 2, tzinfo=UTC)
-    commit = "a" * 40
-    check = SimpleNamespace(ticket="demo", type=EventType.EFFECT_COMPLETION, key="ticket-plane/demo/1/checks", ts=now.isoformat(), body={"result": {"commit": commit}})
+    check = SimpleNamespace(ticket="demo", type=EventType.SIGNAL, key=None, ts=now.isoformat(), body={"signal": "check_invoice", "attempt": 1, "invoice": json.loads(future)})
     checkout = SimpleNamespace(
         repo=tmp_path,
-        git=GitFake(_run=future, merge_base=commit),
+        git=GitFake(),
         config=SimpleNamespace(state_dir=tmp_path, retro=SimpleNamespace(test_timing=False, coverage=False)),
         fs=SimpleNamespace(read_bytes=lambda path: b""),
     )
@@ -103,7 +102,7 @@ def test_readers(tmp_path, future, invoice):
     projection = asyncio.run(stats.collect_stats(checkout, [check], now, "1d"))
     # Reject losing command timing or reporting seconds as minutes.
     assert projection["verification"]["run tests"]["p50"] == 2.0
-    admission = SimpleNamespace(ticket="demo", type=check.type, key="merge/demo/1", body={"result": {"commit": "b" * 40}})
+    admission = SimpleNamespace(ticket="demo", type=EventType.EFFECT_COMPLETION, key="merge/demo/1", body={"result": {"commit": "b" * 40}})
     candidate = dict(ticket="demo", reviewed_sha="head", commit="b" * 40)
     # Reject including failed gates in admitted surfaces.
     assert asyncio.run(triage._passed_surfaces(checkout, candidate, [check, admission])) == ["lint"]

@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: dfcc05e6
-# hash: 8ceac83cfd0477424311816325674016858a7ecf05fef1285e1e5e71ad5cc5a5
+# verified: 2b6ddfa9
+# hash: dcf3620d3de06b98f8f9c631d62f6767c87eaeb9116eb24f47313795f8f182af
 from types import SimpleNamespace
 
 import pytest
@@ -307,6 +307,7 @@ def test_invalid_wait_and_snapshot_limit(tmp_path, monkeypatch):
 
 def test_collect_stats_filters_invoices(tmp_path, monkeypatch):
     import asyncio
+    import json
     from datetime import UTC, datetime
 
     from clutch import stages, stats
@@ -317,20 +318,20 @@ def test_collect_stats_filters_invoices(tmp_path, monkeypatch):
     ticket.parent.mkdir(parents=True)
     ticket.write_text("---\nkind: bug\n---\n")
 
-    def event(key, date, type=EventType.EFFECT_COMPLETION, stem="demo"):
-        return SimpleNamespace(ticket=stem, type=type, key=key, ts=date, body={"result": {"commit": "abc"}})
+    def event(attempt, date, type=EventType.SIGNAL, signal="check_invoice"):
+        return SimpleNamespace(ticket="demo", type=type, key=None, ts=date, body={"signal": signal, "attempt": attempt, "invoice": {"inserted_lines": attempt * 10}})
 
     events = [
-        event("ticket-plane/demo/1/checks", "2026-01-02T12:00:00+00:00"),
-        event("ticket-plane/demo/2/checks", "2025-12-01T00:00:00+00:00"),
-        event("ticket-plane/demo/3/checks", "2026-01-04T00:00:00+00:00"),
-        event("ticket-plane/demo/4/notchecks", "2026-01-02T00:00:00+00:00"),
-        event("ticket-plane/demo/5/checks", "2026-01-02T00:00:00+00:00", type=EventType.SIGNAL),
+        event(1, "2026-01-02T12:00:00+00:00"),
+        event(2, "2025-12-01T00:00:00+00:00"),
+        event(3, "2026-01-04T00:00:00+00:00"),
+        event(4, "2026-01-02T00:00:00+00:00", signal="review_record"),
+        event(5, "2026-01-02T00:00:00+00:00", type=EventType.EFFECT_COMPLETION),
     ]
 
-    calls, seen = [], []
-    git_seam = GitFake(_run=lambda *args: calls.append(args) or "invoice")
-    monkeypatch.setattr(stages, "read_invoice", lambda text: "parsed invoice")
+    seen = []
+    git_seam = GitFake()
+    monkeypatch.setattr(stages, "read_invoice", json.loads)
     monkeypatch.setattr(stats, "project_stats", lambda events, kinds, checks, **kwargs: seen.append((kinds, checks)) or "projection")
 
     def missing_log(path):
@@ -339,8 +340,8 @@ def test_collect_stats_filters_invoices(tmp_path, monkeypatch):
     checkout = SimpleNamespace(repo=tmp_path, git=git_seam, config=SimpleNamespace(state_dir=tmp_path), fs=SimpleNamespace(read_bytes=missing_log))
     result = asyncio.run(stats.collect_stats(checkout, events, now, "2d"))
     assert result == "projection"
-    assert calls == [(tmp_path, "show", "abc:tickets/demo/checks.json")]
-    assert seen == [({"demo": "bug"}, {"ticket-plane/demo/1/checks": "parsed invoice"})]
+    assert git_seam.calls == []
+    assert seen == [({"demo": "bug"}, {("demo", 1): {"inserted_lines": 10}})]
 
 
 def test_prompt_tool_renders_templates(tmp_path, monkeypatch):
