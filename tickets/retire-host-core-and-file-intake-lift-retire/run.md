@@ -4,15 +4,15 @@ ok
 
 ## Surprises / judgment calls
 
-All four sequential verification commands passed with 284 tests passed and 790 skipped under the existing disk_io_skip policy. Ruff lint and formatting passed. Prior-attempt recovery remains outside scope under box-001222.
+All four sequential verification commands exited successfully with 286 passed and 790 skipped under the repository's disk_io_skip policy. The diagnosis trimming test remained skipped. Both new in-memory regression cases ran and passed.
 
 ## Dead ends
 
-The initial date-filter fixture assigned both diagnosis calls the same date, so I corrected it to use distinct dates and confirmed the regression test detects an ignored filter.
+Excluding tracked outbox edits from Git restore would leave a dirty worktree that prevents rebase, so the implementation preserves their bytes and deletions across restore instead.
 
 ## Second problems filed
 
-- box-001234-21111cb3: docs/training-data-plan.md line 41 still describes outbox artifacts as committed on main, already tracked by box-001233-cc1857a6.
+- box-001235-2e88d8f4: docs/training-data-plan.md:41 still describes outbox artifacts as committed on main, already filed as box-001233-cc1857a6.
 
 ## Resolved engine/model
 
@@ -22,5 +22,5 @@ The initial date-filter fixture assigned both diagnosis calls the same date, so 
 
 ## Predicted vs actual
 
-Completed within the expected 30-minute budget.
+The retry completed within the 30-minute expected budget.
 
