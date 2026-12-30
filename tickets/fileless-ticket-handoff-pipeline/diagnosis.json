@@ -1,18 +1,18 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "6fb9a05003e8967bd50e240e130ec2bb6af4f8db",
+  "produced_at_sha": "c8d94b63d858cb536149da98968be4e3e026d237",
   "stem": "fileless-ticket-handoff-pipeline",
-  "attempt": 2,
-  "terminal": "premise_failed",
-  "stage": "implement",
-  "verdict": "reject",
+  "attempt": 3,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "retry",
   "lessons": [
-    "Ticket leaves the author_fn, review_fn, implement_fn, diagnose_fn and rework_fn callbacks undefined. The revision must state each one's keyword arguments, whether it is async, and its return type, including whether implement_fn may return None after a clutch_worker_handoff MCP submission.",
-    "Ticket never defines the spec_json and boundary_json layout that author_and_review and run_rework write through StateDB.upsert_ticket. The revision must say what goes in them: ticket Markdown, dependency edges, Context, boundary data and evidence blob references.",
-    "tickets.lint_memory returns (None, findings) for malformed Markdown, but StateDB.upsert_ticket needs kind and priority even with no source row. The revision must say where a malformed draft's snag write gets kind and priority, or define a refusal, and test both cases.",
-    "run_rework has no rule for revised ticket_text that fails tickets.lint_memory. The revision must say whether current_rev advances, which handoff is recorded, and which PipelineOutcome or exception stops the loop, plus a test that an invalid revision never reaches Implement.",
-    "Attempts 1 and 2 both stopped at contract validation with no diff, so retrying without these specs will fail again. Once revised, think about splitting: 9 stage functions, a StateDB extension and a real-I/O E2E test is a large single attempt."
+    "Check failed on tests/integration/test_git_fake_adoption.py. Its regex flags tests/unit/test_fileless_pipeline.py because it hand-builds a Git stand-in: a `class FakeGit`/`class Git`, `git = SimpleNamespace(`/`Mock(`, `spec=Git`, or the names `FakeGit`/`fake_git`.",
+    "In tests/unit/test_fileless_pipeline.py, drop the hand-built Git fake and use the shared `GitFake` from tests/git_fake.py. Pass per-method overrides such as `GitFake(rev_parse=..., diff_names=..., rebase=RebaseRefused(...), merge_squash=...)`. Assert on `git.calls`.",
+    "GitFake checks every argument against the real signature: worktree_add(dir, path, branch, start), worktree_remove(dir, path), branch_delete(dir, name), rebase(dir, onto), merge_squash(dir, branch, message), diff_names/diff(dir, base, stem). Fix pipeline.py if its calls don't match.",
+    "Rename any helper or variable called `fake_git` or `FakeGit` so the adoption regex no longer matches. Keep coverage of clutch/pipeline.py at or above 90% under the unit fakes. Do not edit test_git_fake_adoption.py, which is outside the fence.",
+    "Before handing off, run `./dev.py test tests/integration/test_git_fake_adoption.py` along with the three ticket `## Verification` commands. Check runs the full integration suite, not just the Verification commands."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
