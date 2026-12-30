@@ -1,14 +1,14 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-The repository's workspace plan uses Discriminating check as its deliverable column, so the parser supports that heading. The specified coverage suite omitted existing worker and upgrade tests, so focused service lifecycle tests were added to bring service.py above 90%.
+All 117 verification tests passed sequentially with 94.48% coverage. The prior implementation remains committed, and the worktree is clean.
 
 ## Dead ends
 
-Using the public roadmap reader inside the fold mutation caused nested DuckDB transactions. The implementation now shares the internal row reader between transactional commits and read-only previews.
+Changing the parser to satisfy the existing three-command assertion would violate the required fold CLI contract.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Completed within the expected 20-minute budget.
+20 minutes expected, approximately one minute spent verifying the existing implementation and reproducing the blocker.
 
