@@ -4,8 +4,8 @@
 # purpose: Pins removal of roadmap phase gates: no phase runner functions, roadmap CLI limited to author/status/merged, no acceptance LLM surface, and legacy start/gate blocks are ignored so eligible rows still get authored.
 # relates: [clutch/__main__.py, clutch/roadmap.py, clutch/specs/__init__.py, tests/unit/test_roadmap_author.py, tests/unit/test_roadmap_table.py]
 # owner: engine
-# verified: 6e56404d
-# hash: 70ccc7e80538e3320183ee9d2d6cb33205dbcfdd8dba30ea03a039081cfa75c4
+# verified: 0ae5b1a1
+# hash: 8f26ab1e0affc4b70d85787e8757d4c2e3753accdbadab631651db14a9367bd1
 import argparse
 import asyncio
 
@@ -26,7 +26,7 @@ def test_no_phase_runner(name):
 def test_roadmap_commands():
     groups = next(action for action in _parser()._actions if isinstance(action, argparse._SubParsersAction))
     commands = next(action for action in groups.choices["roadmap"]._actions if isinstance(action, argparse._SubParsersAction))
-    assert set(commands.choices) == {"author", "status", "merged"}
+    assert set(commands.choices) == {"author", "status", "merged", "fold"}
 
 
 def test_no_acceptance_surface():

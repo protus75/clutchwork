@@ -104,6 +104,14 @@ class ImpromptuAdd(BaseModel):
     runs_before: list[str] = []
 
 
+class RoadmapFold(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paths: list[str] = Field(min_length=1)
+    dry_run: bool = False
+    workspace: str | None = None
+    milestone: str | None = None
+
+
 class RoadmapRowUpsert(ImpromptuAdd):
     milestone: str
     owner: str = "roadmap"
@@ -272,6 +280,7 @@ TOOLS: dict[str, ToolSpec] = {
     "clutch_service_status": ToolSpec(ServiceStatus, ("model", "app")),
     "clutch_project_register": ToolSpec(ProjectRegister, ("model", "app")),
     "clutch_impromptu_add": ToolSpec(ImpromptuAdd, ("model", "app")),
+    "clutch_roadmap_fold": ToolSpec(RoadmapFold, ("model", "app")),
     "clutch_roadmap_row_upsert": ToolSpec(RoadmapRowUpsert, ("model", "app")),
     "clutch_row_order": ToolSpec(RowOrder, ("model", "app")),
     "clutch_worker_handoff": ToolSpec(WorkerHandoff, ("model", "app")),
@@ -512,6 +521,7 @@ class ClutchMCPServer:
             "clutch_project_register": "project.register",
             "clutch_impromptu_add": "impromptu.add",
             "clutch_roadmap_row_upsert": "roadmap.upsert",
+            "clutch_roadmap_fold": "roadmap.fold",
             "clutch_row_order": "row.order",
             "clutch_workspace_import": "workspace.import",
             "clutch_worker_handoff": "worker.handoff",

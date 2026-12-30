@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 2a074d51
-hash: b11037c08925777bab44fb98f850c01c07377d74856e90b79d95319aa1fd0472
+verified: 30698958
+hash: ba95673ad3fc695a1bf8d97305416d88669342b99885a676b3a73016a5cd25da
 -->
 # Running ClutchWork on a host
 
@@ -59,7 +59,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `meta refresh` | Yes | Insert or refresh configured file metadata without taking a lock. |
 | `meta check` | Yes | Report metadata findings without writing. |
 | `meta fill` | No | Fill metadata using a read-only model under the writer lock. |
-| `roadmap` | No | Author ready rows with `roadmap author [--ahead N]` and maintain their links. `roadmap merged` checks named stems, a release's rows, or a count of tickets merged since a tag, exits 0 when they hold and 1 otherwise, writes nothing, and works while serve runs. With `--parallel`, `roadmap merged` counts only merges whose run overlapped another run and fails when any such ticket spent its conflict-rerun limit. `roadmap status` prints, per release, the rows merged, authored, ready, and blocked, then the next rows to author and the waiting rows. It writes nothing and works while serve runs. |
+| `roadmap` | No | Use `roadmap fold [--workspace DIR] [--milestone NAME] [--dry-run] PATH [PATH ...]` to fold settled plan tables through the service or preview changes with --dry-run. Author ready rows with `roadmap author [--ahead N]` and maintain their links. `roadmap merged` checks named stems, a release's rows, or a count of tickets merged since a tag, exits 0 when they hold and 1 otherwise, writes nothing, and works while serve runs. With `--parallel`, `roadmap merged` counts only merges whose run overlapped another run and fails when any such ticket spent its conflict-rerun limit. `roadmap status` prints, per release, the rows merged, authored, ready, and blocked, then the next rows to author and the waiting rows. It writes nothing and works while serve runs. |
 | `box triage` | Yes | Make one pass over named pending box IDs, or all pending messages. |
 | `release ship` | No | Bump the minor version, commit and tag it, journal the release, optionally publish, then run packages; takes the writer lock. |
 | `release publish` | No | Run configured `release.pre_build` commands before building the release tagged at HEAD and upload only with `release.publish: true`; never bumps. |

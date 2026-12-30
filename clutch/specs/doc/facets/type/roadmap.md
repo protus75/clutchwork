@@ -29,3 +29,7 @@ For each release, section 1 must contain a row whose first cell is exactly bold 
 ## Maintenance
 
 Reconcile the latest file and current ticket and journal identities immediately before an authorized write; report intervening changes. Preserve existing row numbers, stems, authored links, merged strikes, decisions, release history and unrelated text. Assign new work unused numbers and fresh stems; preserve its dependency and release slot. Update shared budgets and files when affected, audit duplication, gaps and drift before releases, remove fixed audit findings and mark recurrences. If the evidence and file already agree, request no edit.
+
+## Multi-project workspace routing
+
+The workspace view uses nine columns in order: #, Project, Stem, Owner, Kind, P, Depends on, Runs before, Content. Route by registered Project slug. Use `<project>:<stem>` for cross-project Depends on and Runs before references. Trace each row to its document, heading and section hash in `doc_provenance`. Preserve stable row numbers and leave merged and in-flight rows untouched.

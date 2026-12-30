@@ -77,6 +77,8 @@ Stop `engine serve` before `engine drain` or `engine run`: each takes the writer
 
 In clutch's own repository history, measured on 2026-11-09 from `.clutch/state/box/` and the journal, 32 of 389 Suggestion Box messages (about 8%) became tickets, all as drafts. Of the 31 drafts decided, 24 were confirmed (about 77%) and 7 rejected.
 
+Use `uv run clutch roadmap fold <path...>` to fold settled Markdown tables under registered project or workspace `docs/` directories. Include a Project column for workspace plans. Add `--dry-run` to preview changes.
+
 Run `uv run clutch prompt roadmap` to print the procedure for creating or maintaining `docs/roadmap.md`. Then use `uv run clutch roadmap status` and hand off through `uv run clutch prompt plan-ticket-drain`.
 
 For example, ask your chat agent:
@@ -158,7 +160,7 @@ In any configured workspace with the plugin enabled, ask Antigravity directly or
   - `clutch-drain-loop`: supervise an active `engine drain` queue (for example, `"Supervise the Clutch queue (drain-loop)"`).
   - `clutch-plan-drain`: turn a plan or roadmap into tickets and supervise a drain.
   - `clutch-plan-serve`: plan tickets and run `docs/roadmap.md` unattended with `engine serve` (for example, `"Run docs/roadmap.md unattended with serve"`).
-- **MCP tools**: the `clutchwork` MCP server exposes tools for snapshots, status, stats, roadmap status, event waiting, evidence inspection, context/index queries, ticket authoring/linting/ordering/verdicts, Suggestion Box triage/dismissal, and engine start/control/retro.
+- **MCP tools**: the `clutchwork` MCP server exposes tools for snapshots, status, stats, roadmap status, roadmap fold (`clutch_roadmap_fold`), event waiting, evidence inspection, context/index queries, ticket authoring/linting/ordering/verdicts, Suggestion Box triage/dismissal, and engine start/control/retro.
 
 ### Upgrading and troubleshooting
 

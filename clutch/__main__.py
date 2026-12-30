@@ -850,11 +850,26 @@ def _parser() -> argparse.ArgumentParser:
     roadmap = sub.add_parser(
         "roadmap",
         help="maintain roadmap tickets",
-        description="Maintain and inspect roadmap releases and tickets. Subcommands: author, status, merged.",
-        epilog="Examples:\nclutch roadmap status\n  Show roadmap progress.\nclutch roadmap author --ahead 2\n  Author ready rows.\nclutch roadmap merged example\n  Check a ticket.",
+        description="Maintain and inspect roadmap releases and tickets. Subcommands: author, status, merged, fold.",
+        epilog="Examples:\nclutch roadmap status\n  Show roadmap progress.\nclutch roadmap author --ahead 2\n  Author ready rows.\nclutch roadmap merged example\n  Check a ticket.\nclutch roadmap fold docs/plan.md\n  Fold a settled plan.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     roadmap_sub = roadmap.add_subparsers(dest="roadmap_verb", required=True)
+    fold = _command(
+        roadmap_sub,
+        "fold",
+        summary="fold settled plans into the workspace roadmap",
+        does="Update project rows and flag affected tickets for review.",
+        reads="Plan paths, project indexes and service state.",
+        writes="Roadmap rows, dependencies, provenance, review status and workspace roadmap.md unless --dry-run.",
+        lock="No checkout lock.",
+        exits="0 on success, 2 on refusal.",
+        examples=["clutch roadmap fold docs/plan.md", "clutch roadmap fold --dry-run docs/plan.md"],
+    )
+    fold.add_argument("paths", nargs="+", metavar="PATH", help="Markdown files under project or workspace docs/")
+    fold.add_argument("--workspace", type=Path, metavar="DIR", help="workspace outside project roots")
+    fold.add_argument("--milestone", metavar="NAME", help="override plan milestones")
+    fold.add_argument("--dry-run", action="store_true", help="preview changes without writing")
     author = _command(
         roadmap_sub,
         "author",
@@ -1436,9 +1451,17 @@ def main(
     repo = Path(cwd) if cwd is not None else Path.cwd()
     env = dict(os.environ) if env is None else env
 
-    if args.verb in {"service", "project", "self"}:
+    if args.verb in {"service", "project", "self"} or (args.verb == "roadmap" and args.roadmap_verb == "fold"):
         if service_client is None:
             service_client = ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)
+        if args.verb == "roadmap":
+            try:
+                workspace = args.workspace or default_workspace_dir(env)
+                params = dict(paths=[str((repo / p).resolve()) for p in args.paths], workspace=str((repo / workspace).resolve()) if workspace else None, milestone=args.milestone, dry_run=args.dry_run)
+                print(json.dumps(asyncio.run(service_client.call("roadmap.fold", params))))
+                return 0
+            except (ServiceError, WorkspaceError, OSError) as exc:
+                return _fail("roadmap fold", str(exc))
         if args.verb == "self":
             try:
                 result = asyncio.run(

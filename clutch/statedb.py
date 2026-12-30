@@ -13,7 +13,7 @@ import duckdb
 from clutch.journal import render_ts
 from clutch.tickets import KINDS, PRIORITIES
 
-VALID_REVIEW_STATUSES = frozenset({"pending", "approve", "snag", "rma", "needs_refresh"})
+VALID_REVIEW_STATUSES = frozenset({"pending", "approve", "snag", "rma", "needs_refresh", "stale_plan"})
 VALID_TICKET_STATES = frozenset({"draft", "confirmed", "rejected", "merged", "already_satisfied", "snag", "rma", "escalated", "premise_failed", "incomplete"})
 
 SCHEMA_VERSION = 1
@@ -253,6 +253,73 @@ class StateDB:
                     row_id=row_id,
                 )
                 response.update(self._save_rows("roadmap", [row], now))
+            return response
+
+    def list_doc_provenance(self, *, row_id=None, doc_path=None):
+        return self._rows("SELECT * FROM doc_provenance WHERE (? IS NULL OR row_id=?) AND (? IS NULL OR doc_path=?) ORDER BY row_id,doc_path,heading", [row_id, row_id, doc_path, doc_path])
+
+    def preview_roadmap_fold(self, *, proposals, changed_sections):
+        with self.transaction():
+            return self._plan_fold(proposals, changed_sections)
+
+    def _plan_fold(self, proposals, changed_sections):
+        current = {(r["project_slug"], r["stem"]): r for r in self._queue_rows("roadmap")}
+        next_id = max((r["row_id"] for r in current.values()), default=0) + 1
+        tickets = self._rows("""
+            SELECT p.slug,t.stem,t.ticket_id,t.state,v.review_status,
+                   EXISTS(SELECT 1 FROM attempts a WHERE a.ticket_id=t.ticket_id AND a.status='running') AS running
+            FROM tickets t JOIN projects p ON p.id=t.project_id
+            JOIN ticket_revisions v ON v.ticket_id=t.ticket_id AND v.rev=t.current_rev
+            ORDER BY p.slug,t.stem""")
+        running = {(t["slug"], t["stem"]) for t in tickets if t["running"]}
+        merged = {k for k, r in current.items() if r["state"] in ("merged", "already_satisfied")}
+        affected = {p["row_id"] for p in self.list_doc_provenance() if p["doc_path"] in changed_sections and changed_sections[p["doc_path"]].get(p["heading"]) != p["content_hash"]}
+        result = dict(inserted=0, updated=0, unchanged=0, preserved_merged=[], preserved_in_flight=[], rows=[], provenance=[], stale_plan_tickets=[])
+        for proposal in proposals:
+            row = proposal.copy()
+            sources = row.pop("provenance")
+            key = row["project_slug"], row["stem"]
+            old = current.get(key)
+            if key in merged or key in running:
+                result["preserved_merged" if key in merged else "preserved_in_flight"].append(":".join(key))
+                continue
+            if old:
+                number = old["row_id"]
+                if any(old[k] != v for k, v in row.items()):
+                    result["updated"] += 1
+                    affected.add(number)
+                else:
+                    result["unchanged"] += 1
+            else:
+                number = next_id
+                next_id += 1
+                result["inserted"] += 1
+            row.update(row_id=number, state=old["state"] if old else "confirmed", merged_sha=old["merged_sha"] if old else None)
+            result["rows"].append(row)
+            result["provenance"].extend(dict(p, row_id=number) for p in sources)
+        for ticket in tickets:
+            key = ticket["slug"], ticket["stem"]
+            if (
+                key not in merged
+                and key not in running
+                and ticket["state"] == "confirmed"
+                and ticket["review_status"] in ("approve", "needs_refresh")
+                and current.get(key, {}).get("row_id") in affected
+            ):
+                result["stale_plan_tickets"].append(ticket["ticket_id"])
+        return result
+
+    def apply_roadmap_fold(self, *, proposals, changed_sections, request_id=None):
+        with self._mutation("roadmap.fold", request_id) as (now, response):
+            if now:
+                response.update(self._plan_fold(proposals, changed_sections))
+                self._save_rows("roadmap", response["rows"], now, importing=True)
+                for row in response["rows"]:
+                    self._conn.execute("DELETE FROM doc_provenance WHERE row_id=?", [row["row_id"]])
+                for source in response["provenance"]:
+                    self._conn.execute("INSERT INTO doc_provenance VALUES (?,?,?,?,?,?)", [uuid4().hex, source["row_id"], source["doc_path"], source["heading"], source["content_hash"], now])
+                for tid in response["stale_plan_tickets"]:
+                    self._conn.execute("UPDATE ticket_revisions SET review_status='stale_plan' WHERE ticket_id=? AND rev=(SELECT current_rev FROM tickets WHERE ticket_id=?)", [tid, tid])
             return response
 
     def order_row(self, *, queue, project=None, stem=None, row_id=None, priority=None, depends_on=None, runs_before=None, request_id=None):

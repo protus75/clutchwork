@@ -274,7 +274,7 @@ class UnifiedServe:
         project = self.db.get_project(project_id=pid)
         repo = Path(project["root_path"])
         head = await self.git.rev_parse(repo, project["default_branch"])
-        if revision["review_status"] != "needs_refresh":
+        if revision["review_status"] not in ("needs_refresh", "stale_plan"):
             if not await self._mark_if_touched(revision, repo, head):
                 return revision["review_status"] == "approve"
             revision = self.db.get_ticket_revision(ticket_id=ticket_id)
@@ -326,7 +326,7 @@ class UnifiedServe:
             tid = ticket["ticket_id"]
             if project["active"] and ticket["state"] == "confirmed" and tid not in self.flying:
                 revision = self.db.get_ticket_revision(ticket_id=tid)
-                if revision["review_status"] in ("approve", "needs_refresh"):
+                if revision["review_status"] in ("approve", "needs_refresh", "stale_plan"):
                     waiting[key] = revision
         roadmap = {(r["project_slug"], r["stem"]): r for r in queues["roadmap"] if projects[r["project_id"]]["active"] and (r["project_slug"], r["stem"]) not in settled}
         milestone = current_milestone(list(roadmap.values()))

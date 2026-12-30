@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 2a074d51
-hash: 2730653afa747df111376e2bad47e3364d1495ac78bc564578e5bfa1350ce0ff
+verified: 30698958
+hash: cb924f4827ec2447887242f59362c4ec74d2d5a472d90d5b8bfb77bf1f3799dd
 -->
 # How ClutchWork works
 
@@ -100,6 +100,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `box issue --class <class> <title> --body FILE` | no | Prints a link with title and body only, a version footer, and the Repository URL from package metadata; scrubs configured secrets when config loads. Refuses an unknown or missing class, unreadable or empty body, or a link over 3,000 bytes. Takes no lock, writes nothing, opens no browser, and submits nothing. |
 | `roadmap status` | no | Prints per-release merged, authored, ready, and blocked row counts, followed by `next:` and `waits:` lines for held rows, including declined messages, rejected stems, drafts, and spent re-files. Read-only. |
 | `roadmap merged [stem ...] [--release R [--priority P ...]] [--since TAG --at-least N [--source S] [--unattended] [--parallel]]` | no | Checks named roadmap rows and release rows for settlement, and counts distinct first-parent ticket merges since a tag with optional source and unattended filters. With `--parallel`, it counts only merges whose run overlapped another run and fails when any such ticket spent its conflict-rerun limit. Reports a draft without journal state as a draft. Prints unmet conditions or success; exits 0 when all hold, 1 otherwise, and 2 on refusal. Writes nothing. |
+| `roadmap fold [--workspace DIR] [--milestone NAME] [--dry-run] PATH [PATH ...]` | no | Fold plan tables into project rows with section hashes and dependencies. The service flags affected confirmed tickets for review and renders the workspace roadmap. A dry run only previews changes. |
 | `roadmap author [--ahead N]` | yes | Refuses a dirty roadmap, strikes merged rows and links existing tickets in individual commits, then files ready rows in release order: the current release (the next minor above the `pyproject.toml` version, `<major>.<minor+1>.0`) first, then rows that earlier releases left unfinished, then later releases, until N rows are open (default 2). Settles recorded author verdicts through triage without a triage model call and links authored tickets with `clutch(roadmap): author <stem>` commits. Reports hand-test and bug-evidence waits. |
 | `box triage [id ...]` | try | One sequential pass over named pending messages, or all pending messages; submits to a running engine for its next idle point (section 9.2). |
 | `release bump --minor\|--patch` | yes | Takes the writer lock; refuses dirty `pyproject.toml`, `uv.lock`, or `CHANGELOG.md`; previews the next version with uv and refuses an existing `v<version>` tag before writing; bumps with uv, writes a new `CHANGELOG.md` section, checks any committed Antigravity plugin bundle for edits, regenerates it using `clutch/antigravity.py::portable_bundle_files` when present, commits it with the three files as `release: <version>`, and creates an annotated tag on the returned commit sha, then journals a `release` signal. Prints `release: tagged v<version> at <commit sha>` and exits 0; publishes nothing. |

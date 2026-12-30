@@ -13,13 +13,26 @@ from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
+from clutch.fold import FoldError, fold_documents
 from clutch.journal import render_ts
 from clutch.seams import ProcessExec, spawn_detached
 from clutch.statedb import DuplicateProjectError, DuplicateRowError, RevisionConflictError, StateDB, UnknownProjectError, UnknownRowError, UnknownTicketError, default_data_dir, default_db_path
 from clutch.workspace import WorkspaceError, check_digest, default_workspace_dir, parse_impromptu, parse_roadmap, write_view
 
 ERROR_CODES = frozenset(
-    {"UNKNOWN_TICKET", "DUPLICATE_ROW", "UNKNOWN_ROW", "WORKSPACE_ERROR", "INVALID_REQUEST", "UNKNOWN_METHOD", "DUPLICATE_PROJECT", "UNKNOWN_PROJECT", "REVISION_CONFLICT", "INTERNAL_ERROR"}
+    {
+        "FOLD_ERROR",
+        "UNKNOWN_TICKET",
+        "DUPLICATE_ROW",
+        "UNKNOWN_ROW",
+        "WORKSPACE_ERROR",
+        "INVALID_REQUEST",
+        "UNKNOWN_METHOD",
+        "DUPLICATE_PROJECT",
+        "UNKNOWN_PROJECT",
+        "REVISION_CONFLICT",
+        "INTERNAL_ERROR",
+    }
 )
 
 
@@ -97,7 +110,8 @@ class ServiceLock:
 
 
 class ServiceDispatcher:
-    def __init__(self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None, workspace_dir=None):
+    def __init__(self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None, workspace_dir=None, fold_synthesizer=None):
+        self.fold_synthesizer = fold_synthesizer
         self.workspace_dir = workspace_dir
         self.db = db
         self.info = dict(status="ok", pid=pid or os.getpid(), db_path=str(db_path or db.path), socket_path=str(socket_path) if socket_path else None, started_at=render_ts(clock()), recovery=recovery)
@@ -108,6 +122,7 @@ class ServiceDispatcher:
             "roadmap.upsert": db.upsert_roadmap_row,
             "impromptu.list": db.list_impromptu_rows,
             "roadmap.list": db.list_roadmap_rows,
+            "doc_provenance.list": db.list_doc_provenance,
             "row.order": db.order_row,
             "workspace.import": db.import_queue_rows,
             "project.list": db.list_projects,
@@ -144,6 +159,8 @@ class ServiceDispatcher:
                 result = self.info
             elif method in ("impromptu.add", "roadmap.upsert", "row.order", "workspace.import", "workspace.status"):
                 result = self._workspace(method, str(identity), **params)
+            elif method == "roadmap.fold":
+                result = self._roadmap_fold(str(identity), **params)
             elif method in self.methods:
                 if method in ("project.register", "ticket.upsert", "handoff.record", "worker.handoff", "ticket.mark_merged", "verdict.apply"):
                     params = dict(params)
@@ -163,6 +180,7 @@ class ServiceDispatcher:
                 (UnknownTicketError, "UNKNOWN_TICKET"),
                 (UnknownRowError, "UNKNOWN_ROW"),
                 (WorkspaceError, "WORKSPACE_ERROR"),
+                (FoldError, "FOLD_ERROR"),
                 (UnknownProjectError, "UNKNOWN_PROJECT"),
                 (RevisionConflictError, "REVISION_CONFLICT"),
                 ((TypeError, ValueError), "INVALID_REQUEST"),
@@ -219,14 +237,28 @@ class ServiceDispatcher:
             request_id=request_id,
         )
 
-    def _workspace(self, method, identity, *, workspace=None, **params):
+    def _directory(self, workspace):
         directory = Path(workspace) if workspace else self.workspace_dir
-        if not directory and method.startswith("workspace."):
-            raise WorkspaceError("Supply a workspace directory")
         if directory:
             directory = Path(directory).resolve()
             if any(directory.is_relative_to(p["root_path"]) for p in self.db.list_projects()):
                 raise WorkspaceError("Choose a workspace outside registered projects")
+        return directory
+
+    def _roadmap_fold(self, identity, *, paths, dry_run=False, workspace=None, milestone=None, request_id=None):
+        directory = self._directory(workspace)
+        result = fold_documents(db=self.db, paths=paths, workspace_dir=directory, dry_run=dry_run, milestone=milestone, synthesize_fn=self.fold_synthesizer, request_id=request_id or identity)
+        if not dry_run and directory:
+            try:
+                result["render"] = write_view(directory, "roadmap", self.db.list_roadmap_rows())
+            except OSError as exc:
+                raise WorkspaceError(str(exc)) from exc
+        return result
+
+    def _workspace(self, method, identity, *, workspace=None, **params):
+        directory = self._directory(workspace)
+        if not directory and method.startswith("workspace."):
+            raise WorkspaceError("Supply a workspace directory")
         parsers = {"impromptu": parse_impromptu, "roadmap": parse_roadmap}
         try:
             if method == "workspace.status":
