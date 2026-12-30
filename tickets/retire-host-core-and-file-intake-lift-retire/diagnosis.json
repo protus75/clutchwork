@@ -1,23 +1,21 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "82264627cc89e47f6eaa5b0b12351629e3e0f9c0",
+  "produced_at_sha": "3ec85a56e5e090c4a6d92e4bd56eae138d2f5ed0",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "attempt": 1,
-  "terminal": "gate_failed",
-  "stage": "review",
+  "attempt": 2,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "The scope fence is incomplete. Removing the harvest, run-record, checks and review lifts breaks unfenced tests that read those artifacts from main after worktree cleanup. Definition of rejected forbids edits outside the fence, so the ticket must widen its fence before any retry.",
-    "Add tests/integration/test_daemon_composition.py to the fence. Its harvest.json reads at lines 1179 and 1192 run after runner.drive and must use the tests/daemon_helpers.py::captured_outbox fixture. CLAUDE.md allows fencing a hot test file when the change forces an edit there.",
-    "Add tests/integration/test_provider_cooldown_failover.py to the fence. Lines 125, 127, 267 and 663 read harvest.json and run.md from root after cleanup. Make them read through a captured worktree outbox and assert that no harvest lift is created.",
-    "Add tests/harness/shakeout/{stages,driver,recovery,providers,runner,drain}.py and tests/integration/test_shakeout.py to the fence, and add test_shakeout.py to Verification. Make the bench capture outbox writes like OutboxCapture in tests/harness/daemon_soak.py, or read the journaled",
-    "Before re-filing, grep tests/ for every read of tickets/<stem>/(run.md|checks.json|review.md|attempts/*/harvest.json) from ctx.repo, root or bench.repo. Fence each hit so no other unfenced reader is missed."
+    "The fence leaves out files that must change once the lift is gone. Add tests/integration/test_daemon_composition.py (lines 1179, 1192 read main-checkout harvest.json after runner.drive cleanup) and switch both reads to the captured_outbox fixture.",
+    "Add tests/integration/test_provider_cooldown_failover.py to the fence. Lines 125, 127, 267 and 663 expect harvest.json or run.md on the main checkout after worktree cleanup. Read captured worktree writes instead and assert that no harvest lift happens.",
+    "Add tests/harness/shakeout/bench.py to the fence. Capture worktree outbox writes through its LocalFileSystem seam (line 52), following tests/harness/daemon_soak.py::OutboxCapture, so members still see harvested evidence after cleanup.",
+    "Add the shakeout members that read bench.repo after drain to the fence: stages.py (107,123,143,164,212), driver.py:79, recovery.py:51, providers.py:136, drain.py:89. Switch them to the bench capture or journaled Check/Review evidence.",
+    "The in-fence work is already committed, and Verification passed with 616 integration tests skipped by disk_io_skip. Keep that work and only widen the fence. test_daemon_composition.py is a hot file, so name it in the fence explicitly, because the ticket forces an edit there."
   ],
   "mechanical": null,
-  "trimmed_lessons": [
-    3
-  ],
+  "trimmed_lessons": [],
   "spec_version": "1.11",
   "provider": "claude",
   "model": "claude-opus-5-5"
