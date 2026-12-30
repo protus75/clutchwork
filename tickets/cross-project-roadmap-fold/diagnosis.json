@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "384e1e97df8dac9a64eeb926f3f83187b4ba76ed",
+  "stem": "cross-project-roadmap-fold",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "reject",
+  "lessons": [
+    "tests/unit/test_roadmap_no_phase_gates.py:29 pins the roadmap subcommands to exactly {\"author\", \"status\", \"merged\"}. The ticket requires a `fold` subcommand under `roadmap`, so this test has to fail, and the ticket's fence forbids editing it.",
+    "Repair the ticket: add tests/unit/test_roadmap_no_phase_gates.py to `## Scope fence` and Scope in, changing the expected set at line 29 to {\"author\", \"status\", \"merged\", \"fold\"}. Add that test to `## Verification` and the acceptance criteria for item 3.",
+    "Everything else passed in Check: all three Verification commands, coverage at 94.48%, and ruff. After the fence is fixed, the next attempt only needs the one-line edit to test_roadmap_no_phase_gates.py on the failed branch.",
+    "Prevent this class of miss: when a ticket adds a CLI subcommand, search tests/ for the group's subcommand set or choices, e.g. `set(commands.choices)`, and fence every test that pins it."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
