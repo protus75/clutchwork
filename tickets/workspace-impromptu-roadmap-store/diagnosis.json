@@ -1,0 +1,24 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "92793b39c64a1a997e3dcd315ba5761cef71d4db",
+  "stem": "workspace-impromptu-roadmap-store",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "reject",
+  "lessons": [
+    "The ticket's required `dev.py` + `pyproject.toml` -> `[\"./dev.py\", \"test\"]` rule in clutch/workspace.py::detect_check_profile conflicts with tests/integration/test_engine_text_verbs.py::test_no_engine_text_names_dev_py. That test fails on any line under clutch/ containing \"dev.py\" and has no",
+    "tests/integration/test_engine_text_verbs.py is outside the scope fence. The ticket therefore can't pass Check as written, because adding a legitimate exemption for detection logic needs an edit outside the fence.",
+    "Refile it with a fix: either fence tests/integration/test_engine_text_verbs.py and add a narrow exemption for the clutch/workspace.py detection line, or change the Python profile rule so engine code no longer names dev.py.",
+    "Don't split the literal (for example \"dev\" + \".py\") to dodge the guard test. That games the gate instead of settling whether engine code may name this host-only script.",
+    "The rest of the diff passed ruff, both Verification commands (84 unit, 6 integration) and 335 other integration tests. A refiled ticket can keep the scope it has and change only the dev.py rule or the fence."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    0
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
