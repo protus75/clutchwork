@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-Repaired revisions can change their scope fence, so dispatch rechecks conflicts before starting Implement. The real Git test uses valid multi-character ticket stems while retaining the requested a.py, b.py, and c.py targets.
+Exception outcomes count attempts recorded in StateDB, so a failure before the first handoff reports zero recorded attempts.
 
 ## Dead ends
 
-Reusing run_fileless_ticket directly would repeat Author and requisition review, so execution was extracted into execute_fileless_ticket. Initial test fixtures required corrections for stem validation, mock review exhaustion, and repaired context files.
+Removing failed tasks alone would leave their tickets confirmed and eligible for redispatch, so the fix also routes exceptions through the existing terminal-state persistence path.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-The ticket estimated 20 minutes with a 40-minute stuck threshold. Implementation and verification completed within the expected budget.
+The retry completed within the 20-minute expected budget.
 
