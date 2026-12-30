@@ -1,0 +1,24 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "df9e8d792ec0dbf38bc3de41772878fc1b0f9277",
+  "stem": "mcp-and-cli-service-client",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "retry",
+  "lessons": [
+    "Check's full unit run failed 44 tests outside the Verification set, though both Verification commands passed. Before committing, run `./dev.py test tests/unit` on the branch and fix every failure the diff causes. Check measured no base failure for these tests.",
+    "Many failures are in __main__ tests (test_main_view_events_once.py, test_main_view_group.py, test_main_ticket_group.py, test_main_box_group.py, test_reject_reason_paths.py), which call main(..., env={}) with load_config patched. Keep the new service/project branch and ServiceClient setup off every",
+    "test_check_rerun_failed_only.py, test_check_time_budget.py, test_check_timing.py, test_stages_flake_coverage.py and test_check_flake_declined_release.py run check commands through child_env. Make sure dropping VIRTUAL_ENV/PYTHONPATH in clutch/providers.py does not break how those commands are built.",
+    "tests/unit/test_mcp_app_dashboard.py::test_dashboard_tools likely pins the set of app-visible tools, and the four new tools use visibility (\"model\", \"app\"). That file is outside the fence, so report premise_failed with fence_gap instead of editing it.",
+    "If any other failing test outside the fence pins a value the ticket requires you to change, do not edit it. Stop with premise_failed and fence_gap, and name the test file and the value it pins."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    1
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
