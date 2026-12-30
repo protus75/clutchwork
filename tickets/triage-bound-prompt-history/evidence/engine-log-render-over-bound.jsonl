@@ -1,0 +1,10 @@
+{"ts": "2026-12-30T17:25:53.891052+00:00", "event": "stage_start", "stem": "triage", "attempt": 195, "surface": "triage", "run_seq": 1218, "stuck_budget": 600.0}
+{"ts": "2026-12-30T17:25:53.905332+00:00", "event": "llm_call", "stem": "triage", "attempt": 195, "surface": "triage", "call_seq": 1, "call_key": "llm/triage/1218/triage/195/1"}
+{"ts": "2026-12-30T17:26:20.977176+00:00", "event": "stage_end", "stem": "triage", "attempt": 195, "surface": "triage", "outcome": "ok", "run_seq": 1218, "calls": 1}
+{"ts": "2026-12-30T17:28:28.816649+00:00", "event": "stage_start", "stem": "triage", "attempt": 195, "surface": "triage", "run_seq": 1219, "stuck_budget": 600.0}
+{"ts": "2026-12-30T17:28:28.831014+00:00", "event": "llm_call", "stem": "triage", "attempt": 195, "surface": "triage", "call_seq": 1, "call_key": "llm/triage/1219/triage/195/1"}
+{"ts": "2026-12-30T17:28:55.791388+00:00", "event": "stage_end", "stem": "triage", "attempt": 195, "surface": "triage", "outcome": "ok", "run_seq": 1219, "calls": 1}
+{"ts": "2026-12-30T17:30:29.504045+00:00", "event": "stage_start", "stem": "triage", "attempt": 195, "surface": "triage", "run_seq": 1220, "stuck_budget": 600.0}
+{"ts": "2026-12-30T17:30:35.711056+00:00", "event": "worker_failure", "error": "rendered prompt is 401178 characters, over the bound 400000"}
+{"ts": "2026-12-30T17:30:35.767460+00:00", "event": "serve_cleanup_failed", "error": "rendered prompt is 401178 characters, over the bound 400000"}
+{"ts": "2026-12-30T17:30:35.827745+00:00", "event": "engine_stop", "verb": "serve", "pid": 535352, "outcome": "error: RenderOverBound"}
