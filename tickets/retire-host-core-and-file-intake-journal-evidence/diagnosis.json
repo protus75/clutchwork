@@ -1,0 +1,22 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "377de20f83ccb909d5c713de029a28046ab3f3e1",
+  "stem": "retire-host-core-and-file-intake-journal-evidence",
+  "attempt": 0,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "reject",
+  "lessons": [
+    "The fence leaves out clutch/scorecard.py:100. The scorecard reads Check durations and observations only from effect completions, so retro changes alone leave both test_completed_check_durations_and_rendering cases empty. Add scorecard.py to the fence and Boundary contract consumers.",
+    "Add tests/unit/test_mcp_tools.py to the fence. Its test_collect_stats_filters_invoices (line 342) expects git show and a ticket-plane completion key, which contradicts the signal-only stats contract. Rewrite it with check_invoice signals, (stem, attempt) keys and zero Git reads.",
+    "Add tests/unit/test_review_panel_use.py to the fence. Two single-review cases expect an empty journal, and the panel case at line 111 expects exactly one panel_facts signal. Both must also accept the new review_record signal from run_review.",
+    "Add tests/unit/test_images_gate.py:93, tests/unit/test_stages_render_check.py:67 and tests/unit/test_meta_drift_check.py:92 to the fence. Their Check drivers have no journal or a read-only one, so give each a writable FakeJournal for the check_invoice append.",
+    "The implementer says test_vocabularies.py fails on base because roadmap_gate is in SIGNAL_NAMES but missing from the engine signal scan (box-001226-942c1f1d). Re-run the plain Verification command in a base-commit worktree. If it still fails, add a depends on that fix."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
