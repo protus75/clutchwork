@@ -1,0 +1,171 @@
+{
+  "attempt": 7,
+  "stage": "check",
+  "terminal": "gate_failed",
+  "findings": [
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_cancel_after_rebase_shields_reset failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_cancel_during_rebase_aborts_without_reset failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_completed_squash_preserves_branch[False-False] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_completed_squash_preserves_branch[False-True] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_completed_squash_preserves_branch[True-False] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_completed_squash_preserves_branch[True-True] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_dirty_overlap_restores_branch[False] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_dirty_overlap_restores_branch[True] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_held_receipt_distinguishes_reviewed_and_pre_rebase failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_host_gate_refusal_restores_branch[integration] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_host_gate_refusal_restores_branch[safety] failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_mocked_finish_return_preserves_branch failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_post_squash_tree_read_error_preserves_branch failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_refused_rebase_does_not_reset failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_reoffer_preserves_pinned_approval failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_squash_failure_restores_branch failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    },
+    {
+      "code": "unit",
+      "path": null,
+      "line": null,
+      "message": "tests/unit/test_mergequeue_reset_on_incomplete_admit.py::test_tree_mismatch_preserves_branch failed on rerun",
+      "paved_road": "fix the failing test",
+      "kind": null,
+      "unit": null
+    }
+  ],
+  "reason": null,
+  "diff_stat": " clutch/daemon.py                                   |   5 +-\n clutch/docs/host-contract.md                       |   8 +-\n clutch/docs/host-running.md                        |   6 +-\n clutch/merge.py                                    |  58 ++-----\n clutch/mergequeue.py                               |  71 +++++---\n clutch/observe.py                                  |  12 +-\n clutch/runner.py                                   |  16 +-\n clutch/stages.py                                   | 165 ++++--------------\n clutch/training.py                                 |  10 +-\n docs/how-clutch-works.md                           |  49 +++---\n tests/daemon_helpers.py                            |  37 ++++-\n tests/harness/daemon_soak.py                       |  47 +++---\n tests/harness/reliability_battery.py               |  33 ++--\n tests/harness/shakeout/bench.py                    |  26 ++-\n tests/harness/shakeout/drain.py                    |   6 +-\n tests/harness/shakeout/driver.py                   |   6 +-\n tests/harness/shakeout/providers.py                |   6 +-\n tests/harness/shakeout/recovery.py                 |   8 +-\n tests/harness/shakeout/runner.py                   |  22 ++-\n tests/harness/shakeout/stages.py                   |  15 +-\n tests/integration/test_bug_gate.py                 |  29 ++--\n tests/integration/test_check_meta_fill_stage.py    |   5 +-\n tests/integration/test_conflict_rerun_swap.py      |  12 +-\n tests/integration/test_daemon_composition.py       |  24 ++-\n tests/integration/test_daemon_soak_runner.py       |  10 +-\n tests/integration/test_diagnose.py                 |  41 ++---\n tests/integration/test_drain.py                    |  28 ++--\n tests/integration/test_harvest.py                  |  34 ++--\n tests/integration/test_harvest_cost_source.py      |  11 +-\n tests/integration/test_harvest_orphans.py          |  18 +-\n tests/integration/test_image_candidates_select.py  |   6 +-\n tests/integration/test_inbox.py                    |   6 +-\n tests/integration/test_invoice_journal.py          |  40 +++--\n tests/integration/test_kill_cli_activation.py      |  20 ++-\n tests/integration/test_kill_failure_suppression.py |  29 ++--\n tests/integration/test_ladder.py                   |  12 +-\n tests/integration/test_merge.py                    | 185 +++++++++++----------\n tests/integration/test_merge_admission_owner.py    |  15 +-\n tests/integration/test_merge_model_resolve.py      |  10 +-\n tests/integration/test_mergequeue.py               |  32 ++--\n .../integration/test_provider_cooldown_failover.py |  30 ++--\n tests/integration/test_reliability_battery.py      |  23 ++-\n tests/integration/test_restart_timers.py           |  21 ++-\n tests/integration/test_scan_owners.py              |   6 +-\n tests/integration/test_scorecard.py                |   7 +-\n tests/integration/test_second_problems.py          |  25 +--\n tests/integration/test_serve_admission.py          |  19 ++-\n tests/integration/test_stages.py                   | 156 +++++------------\n tests/integration/test_status.py                   |   9 +-\n .../test_storm_notification_activation.py          |  16 +-\n tests/integration/test_supervisor_rework.py        |  13 +-\n tests/integration/test_triage.py                   |   9 +-\n tests/integration/test_watchdog_activation.py      |  11 +-\n tests/unit/test_artifacts_harvest_cost_source.py   |   5 +-\n tests/unit/test_conflict_rerun_swap.py             |  25 ++-\n tests/unit/test_daemon_helpers.py                  |  11 +-\n tests/unit/test_diagnosis_panel_use.py             |   5 +-\n tests/unit/test_gate_report_duration.py            |   5 +-\n tests/unit/test_harvest_redaction.py               |   8 +-\n tests/unit/test_images_gate.py                     |   8 +-\n tests/unit/test_key_scope.py                       |  25 +--\n tests/unit/test_lift_decision.py                   |  33 ----\n tests/unit/test_mergequeue_retained_ticket.py      |  30 ++--\n tests/unit/test_meta_drift_check.py                |   5 +-\n tests/unit/test_outbox_lift_retired.py             | 147 ++++++++++++++++\n tests/unit/test_review_panel_use.py                |   6 +-\n tests/unit/test_runner_attempt_manifest.py         |  10 +-\n tests/unit/test_spool_store_switch.py              |   6 +-\n tests/unit/test_stages_conflict_rerun_inputs.py    |  28 +---\n tests/unit/test_stages_render_check.py             |   8 +-\n tests/unit/test_supervise_idle_point.py            |   8 +-\n tests/unit/test_supervisor_trigger.py              |  28 ++--\n tests/unit/test_training_export_kinds.py           |  44 +++--\n 73 files changed, 953 insertions(+), 1010 deletions(-)\n",
+  "stage_log_tail": "ntegration/test_merge_admission_owner.py tests/integration/test_mergequeue.py tests/integration/test_drain.py tests/integration/test_invoice_journal.py tests/integration/test_triage.py tests/integration/test_scorecard.py tests/integration/test_host_loop.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssss.ssssssssssssssssssssssssssssss.ssssssssssssssssssss [ 23%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssss.sssssssssssssssss [ 46%]\nsssssss.sssssssssssssssssssssssssssssssssssssssssssssss.ssssssssssssssss [ 69%]\nssssssssssssssssssssss.sssssssssssssssssssssssssssssssssssss.ssssss..s.. [ 92%]\nsss.sssssssssssssssssss.s                                                [100%]\n13 passed, 300 skipped in 1.96s\n\n--- stderr\n$ ./dev.py test tests/integration/test_merge_model_resolve.py tests/integration/test_second_problems.py tests/integration/test_bug_gate.py tests/integration/test_inbox.py tests/integration/test_image_candidates_select.py tests/integration/test_kill_cli_activation.py tests/integration/test_kill_failure_suppression.py tests/integration/test_ladder.py tests/integration/test_restart_timers.py tests/integration/test_serve_admission.py tests/integration/test_storm_notification_activation.py tests/integration/test_watchdog_activation.py tests/integration/test_reliability_battery.py\n[exit 0]\n--- stdout\n$ uv run pytest -q tests/integration/test_merge_model_resolve.py tests/integration/test_second_problems.py tests/integration/test_bug_gate.py tests/integration/test_inbox.py tests/integration/test_image_candidates_select.py tests/integration/test_kill_cli_activation.py tests/integration/test_kill_failure_suppression.py tests/integration/test_ladder.py tests/integration/test_restart_timers.py tests/integration/test_serve_admission.py tests/integration/test_storm_notification_activation.py tests/integration/test_watchdog_activation.py tests/integration/test_reliability_battery.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 22%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 45%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 68%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 91%]\nssssssssssssssssssssssssssss                                             [100%]\n316 skipped in 2.51s\n\n--- stderr\n$ ./dev.py test tests/integration/test_diagnose.py tests/integration/test_daemon_composition.py tests/integration/test_provider_cooldown_failover.py tests/integration/test_shakeout.py\n[exit 0]\n--- stdout\n$ uv run pytest -q tests/integration/test_diagnose.py tests/integration/test_daemon_composition.py tests/integration/test_provider_cooldown_failover.py tests/integration/test_shakeout.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 41%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 82%]\nssssssssssssssssssssssssssssss                                           [100%]\n174 skipped in 1.32s\n\n--- stderr\n{\"outcome\":\"ok\",\"summary\":\"Committed ca1e8a0f6 to preserve tracked worktree outbox changes across rebases while resolving all four merge queue regression failures.\",\"surprises\":\"All four sequential Verification commands passed with 286 passed and 790 skipped by the repository's disk I/O policy. The 12 targeted merge queue unit tests and both rerun regression cases also passed. Lint and formatting passed.\",\"second_problems\":[{\"summary\":\"docs/training-data-plan.md:41 still describes outbox artifacts as committed on main, already filed as box-001233-cc1857a6.\"}],\"dead_ends\":\"The previous ls-tree lookup consumed Git fake responses intended for main-branch comparisons, so I replaced it with scoped status_porcelain and verified that losing deleted-file preservation fails both regression cases.\",\"predicted_vs_actual\":\"Completed within the 30-minute expected budget.\",\"findings\":[]}",
+  "events_tail": "run(g.add(p,[\\\\\\\"clutch/mergequeue.py\\\\\\\",\\\\\\\"tests/integration/test_merge.py\\\\\\\"]))\\nprint(asyncio.run(g.commit(p,\\\\\\\"Preserve tracked outbox changes via scoped Git status before rebase\\\\\\\")))\\nrun(\\\\\\\"status\\\\\\\",\\\\\\\"--short\\\\\\\")\\nPY\\\"\",\"aggregated_output\":\"diff --git a/clutch/mergequeue.py b/clutch/mergequeue.py\\nindex 6b3235d28..709323573 100644\\n--- a/clutch/mergequeue.py\\n+++ b/clutch/mergequeue.py\\n@@ -397,9 +397,9 @@ class MergeQueue:\\n             reviewed = receipts[-1][\\\"reviewed_sha\\\"] if receipts else pre_rebase\\n             unchanged = await merge.main_code_unchanged(ctx, reviewed)\\n             candidate_base = await ctx.git.rev_parse(ctx.repo, \\\"main\\\") if receipt else None\\n-            tracked = await ctx.git._run(worktree, \\\"ls-tree\\\", \\\"-r\\\", \\\"--name-only\\\", \\\"-z\\\", stem, \\\"--\\\", f\\\"{TICKETS_DIR}/{stem}/\\\")\\n-            for rel in filter(None, tracked.split(\\\"\\\\0\\\")):\\n-                path = worktree / rel\\n+            changes = await ctx.git.status_porcelain(worktree, \\\"--untracked-files=no\\\", \\\"--no-renames\\\", \\\"-z\\\", \\\"--\\\", f\\\"{TICKETS_DIR}/{stem}/\\\")\\n+            for record in filter(None, changes.split(\\\"\\\\0\\\")):\\n+                path = worktree / record[3:]\\n                 if path.name in (RUN_FILE, CHECKS_FILE, REVIEW_FILE) or path.name in stages.KNOWN_ARTIFACTS:\\n                     try:\\n                         saved[path] = ctx.fs.read_bytes(path)\\ndiff --git a/tests/integration/test_merge.py b/tests/integration/test_merge.py\\nindex 531146533..416840956 100644\\n--- a/tests/integration/test_merge.py\\n+++ b/tests/integration/test_merge.py\\n@@ -685,10 +685,11 @@ async def test_a_rerun_worktree_with_lifted_tracked_copies_is_restored_and_merge\\n         if any(fs.files.get(outbox / name) != data for name, data in tracked.items()):\\n             raise RebaseRefused([\\\"git\\\", \\\"rebase\\\"], 1, \\\"\\\", \\\"tracked outbox edits block rebase\\\")\\n \\n+    changes = \\\"\\\".join(f\\\" {'M' if name in current else 'D'} {folder}/{name}\\\\0\\\" for name in tracked)\\n     git = GitFake(\\n         rev_parse=\\\"fresh\\\",\\n         diff_names=lambda repo, base, head: [\\\"thing.py\\\"] if head == STEM else [],\\n-        _run=lambda cwd, *args: \\\"\\\".join(f\\\"{folder}/{name}\\\\0\\\" for name in tracked) if args == (\\\"ls-tree\\\", \\\"-r\\\", \\\"--name-only\\\", \\\"-z\\\", STEM, \\\"--\\\", folder + \\\"/\\\") else \\\"\\\",\\n+        status_porcelain=lambda cwd, *args: changes if cwd == work and args == (\\\"--untracked-files=no\\\", \\\"--no-renames\\\", \\\"-z\\\", \\\"--\\\", folder + \\\"/\\\") else \\\"\\\",\\n         restore=lambda *args, **kwargs: install(tracked),\\n         rebase=rebase,\\n         reset_hard=lambda *args: install(tracked),\\n\\nca1e8a0f653072c7a6565a112fa7d7bcbb302952\\n\\n\",\"exit_code\":0,\"status\":\"completed\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_31\",\"type\":\"tool_call\",\"tool\":\"exec\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_33\",\"type\":\"agent_message\",\"text\":\"{\\\"outcome\\\":\\\"ok\\\",\\\"summary\\\":\\\"Committed ca1e8a0f6 to preserve tracked worktree outbox changes across rebases while resolving all four merge queue regression failures.\\\",\\\"surprises\\\":\\\"All four sequential Verification commands passed with 286 passed and 790 skipped by the repository's disk I/O policy. The 12 targeted merge queue unit tests and both rerun regression cases also passed. Lint and formatting passed.\\\",\\\"second_problems\\\":[{\\\"summary\\\":\\\"docs/training-data-plan.md:41 still describes outbox artifacts as committed on main, already filed as box-001233-cc1857a6.\\\"}],\\\"dead_ends\\\":\\\"The previous ls-tree lookup consumed Git fake responses intended for main-branch comparisons, so I replaced it with scoped status_porcelain and verified that losing deleted-file preservation fails both regression cases.\\\",\\\"predicted_vs_actual\\\":\\\"Completed within the 30-minute expected budget.\\\",\\\"findings\\\":[]}\",\"phase\":\"final_answer\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":940133,\"cached_input_tokens\":871173,\"cache_write_input_tokens\":0,\"output_tokens\":2326,\"reasoning_output_tokens\":153}}\n",
+  "wall_seconds": 288.664376,
+  "usd": 1.0,
+  "run_record": "tickets/retire-host-core-and-file-intake-lift-retire/run.md",
+  "provider": "codex",
+  "model": "gpt-6.3-astra",
+  "usd_estimated": true,
+  "budget_capable": false
+}
