@@ -1,10 +1,10 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-The integration test starts the service once before concurrent registrations to avoid competing daemon launches. MCP and CLI share the status query so project lookup and ticket filtering stay consistent.
+Both verification commands passed sequentially with 50 unit and 6 integration tests. All 117 tests in the other affected files passed. The environment test caught a deliberate leak, which I reversed before verification.
 
 ## Dead ends
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Completed within the 15-minute estimate.
+About 2 minutes against 15 expected.
 
