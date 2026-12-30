@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-All four sequential verification commands exited successfully with 286 passed and 790 skipped under the repository's disk_io_skip policy. The diagnosis trimming test remained skipped. Both new in-memory regression cases ran and passed.
+All four sequential Verification commands passed with 286 passed and 790 skipped by the repository's disk I/O policy. The 12 targeted merge queue unit tests and both rerun regression cases also passed. Lint and formatting passed.
 
 ## Dead ends
 
-Excluding tracked outbox edits from Git restore would leave a dirty worktree that prevents rebase, so the implementation preserves their bytes and deletions across restore instead.
+The previous ls-tree lookup consumed Git fake responses intended for main-branch comparisons, so I replaced it with scoped status_porcelain and verified that losing deleted-file preservation fails both regression cases.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ Excluding tracked outbox edits from Git restore would leave a dirty worktree tha
 
 ## Predicted vs actual
 
-The retry completed within the 30-minute expected budget.
+Completed within the 30-minute expected budget.
 
