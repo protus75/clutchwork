@@ -88,7 +88,13 @@ In:
   - `tests/integration/test_merge_model_resolve.py`, `tests/integration/test_second_problems.py`, `tests/integration/test_bug_gate.py`, `tests/integration/test_inbox.py`: read `run.md`, `checks.json`, and `review.md` from the worktree outbox. `tests/integration/test_image_candidates_select.py`: create `run.md` in the ticket worktree, not the main checkout.
   - `tests/integration/test_kill_cli_activation.py`, `tests/integration/test_kill_failure_suppression.py`, `tests/integration/test_ladder.py`, `tests/integration/test_restart_timers.py`, `tests/integration/test_serve_admission.py`, `tests/integration/test_storm_notification_activation.py`, `tests/integration/test_watchdog_activation.py`: read the worktree harvest before cleanup or through the captured outbox, and assert that no harvest commit or harvest lift completion is created.
   - `tests/integration/test_reliability_battery.py`: mutate the outbox artifacts the harness captures, instead of main-checkout harvest and run files, so missing and tampered evidence is still exercised.
+  - `tests/integration/test_diagnose.py`: the `captured_outbox` fixture in `tests/daemon_helpers.py` is a dict keyed by `tickets/<stem>/<file>`, not a `Path`. In `test_overlong_lesson_is_trimmed_in_one_diagnosis_call`, replace the `captured_outbox / ...` Path use with `json.loads(captured_outbox[f"tickets/{STEM}/diagnosis.json"])` or the file's `diagnosis(captured_outbox)` helper. Grep every fenced test for any other `captured_outbox /` use and switch each to dict indexing.
+  - `tests/integration/test_daemon_composition.py` (a hot file, fenced because this change forces the edit): switch the main-checkout `harvest.json` reads that follow `runner.drive` (near lines 1179 and 1192) to the `captured_outbox` fixture. Add no new test, fixture, or helper to this file.
+  - `tests/integration/test_provider_cooldown_failover.py`: the `harvest.json` and `run.md` reads from the main checkout after worktree cleanup (near lines 125, 127, 267, and 663) read captured worktree outbox writes instead, and assert no harvest lift is created.
+  - `tests/harness/shakeout/bench.py`: capture worktree outbox writes through its `LocalFileSystem` seam (near line 52), following the `OutboxCapture` pattern in `tests/harness/daemon_soak.py`, so members still see harvested evidence after cleanup.
+  - `tests/harness/shakeout/stages.py` (near lines 107, 123, 143, 164, 212), `tests/harness/shakeout/driver.py` (near line 79), `tests/harness/shakeout/recovery.py` (near line 51), `tests/harness/shakeout/providers.py` (near line 136), `tests/harness/shakeout/drain.py` (near line 89), and `tests/harness/shakeout/runner.py` (near line 29): replace reads of harvest, `run.md`, Check, and Review artifacts from `bench.repo` after drain with the bench capture or journaled Check and Review evidence. Update `tests/integration/test_shakeout.py` only as needed to keep it passing.
   - Keep every shared helper's return shape unchanged, and grep `tests/` for the importers of every helper you edit.
+- The in-fence work already committed on the branch stays. This retry only adds the newly fenced test files and the `test_diagnose.py` fix.
 
 Out:
 - Changing `clutch/triage.py`, `clutch/retro.py`, or `clutch/stats.py` (re-sourced by `retire-host-core-and-file-intake-journal-evidence`).
@@ -116,6 +122,13 @@ Out:
 - tests/harness/daemon_soak.py
 - tests/harness/host_loop.py
 - tests/harness/reliability_battery.py
+- tests/harness/shakeout/bench.py
+- tests/harness/shakeout/stages.py
+- tests/harness/shakeout/driver.py
+- tests/harness/shakeout/recovery.py
+- tests/harness/shakeout/providers.py
+- tests/harness/shakeout/drain.py
+- tests/harness/shakeout/runner.py
 - tests/unit/test_artifacts_harvest_cost_source.py
 - tests/unit/test_conflict_rerun_swap.py
 - tests/unit/test_daemon_helpers.py
@@ -142,6 +155,7 @@ Out:
 - tests/integration/test_check_meta_fill_stage.py
 - tests/integration/test_conflict_rerun_swap.py
 - tests/integration/test_control_cli.py
+- tests/integration/test_daemon_composition.py
 - tests/integration/test_daemon_soak_runner.py
 - tests/integration/test_diagnose.py
 - tests/integration/test_drain.py
@@ -159,12 +173,14 @@ Out:
 - tests/integration/test_merge_admission_owner.py
 - tests/integration/test_merge_model_resolve.py
 - tests/integration/test_mergequeue.py
+- tests/integration/test_provider_cooldown_failover.py
 - tests/integration/test_reliability_battery.py
 - tests/integration/test_restart_timers.py
 - tests/integration/test_scan_owners.py
 - tests/integration/test_scorecard.py
 - tests/integration/test_second_problems.py
 - tests/integration/test_serve_admission.py
+- tests/integration/test_shakeout.py
 - tests/integration/test_stages.py
 - tests/integration/test_status.py
 - tests/integration/test_storm_notification_activation.py
@@ -184,6 +200,7 @@ Out:
 ./dev.py test tests/unit/test_outbox_lift_retired.py tests/unit/test_main_help.py tests/unit/test_help.py tests/unit/test_artifacts_harvest_cost_source.py tests/unit/test_conflict_rerun_swap.py tests/unit/test_daemon_helpers.py tests/unit/test_diagnosis_panel_use.py tests/unit/test_gate_report_duration.py tests/unit/test_harvest_redaction.py tests/unit/test_images_gate.py tests/unit/test_key_scope.py tests/unit/test_mergequeue_retained_ticket.py tests/unit/test_meta_drift_check.py tests/unit/test_reject_reason_paths.py tests/unit/test_review_panel_use.py tests/unit/test_runner_attempt_manifest.py tests/unit/test_serve_idle_poll.py tests/unit/test_spool_store_switch.py tests/unit/test_stages_conflict_rerun_inputs.py tests/unit/test_stages_render_check.py tests/unit/test_supervise_idle_point.py tests/unit/test_supervisor_trigger.py tests/unit/test_runner_fence_gap_terminal.py tests/unit/test_runner_rework_findings_terminal.py tests/unit/test_supervise_merge_route.py tests/unit/test_ticket_lint_host_hygiene.py tests/unit/test_verdict_extension.py
 ./dev.py test tests/integration/test_engine_text_verbs.py::test_no_engine_text_names_dev_py tests/integration/test_fileless_pipeline_e2e.py tests/integration/test_stages.py tests/integration/test_merge.py tests/integration/test_merge_admission_owner.py tests/integration/test_mergequeue.py tests/integration/test_drain.py tests/integration/test_invoice_journal.py tests/integration/test_triage.py tests/integration/test_scorecard.py tests/integration/test_host_loop.py
 ./dev.py test tests/integration/test_merge_model_resolve.py tests/integration/test_second_problems.py tests/integration/test_bug_gate.py tests/integration/test_inbox.py tests/integration/test_image_candidates_select.py tests/integration/test_kill_cli_activation.py tests/integration/test_kill_failure_suppression.py tests/integration/test_ladder.py tests/integration/test_restart_timers.py tests/integration/test_serve_admission.py tests/integration/test_storm_notification_activation.py tests/integration/test_watchdog_activation.py tests/integration/test_reliability_battery.py
+./dev.py test tests/integration/test_diagnose.py tests/integration/test_daemon_composition.py tests/integration/test_provider_cooldown_failover.py tests/integration/test_shakeout.py
 ```
 
 ## Definition of rejected
