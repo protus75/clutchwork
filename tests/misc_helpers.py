@@ -5,10 +5,9 @@
 # purpose: Shared test scaffolding on fake seams: box triage CLI runner, inbox report arrivals, bug ticket replies, retro checkout rig and control-inbox rig
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/journal.py, clutch/llm.py, clutch/retro.py]
 # owner: engine
-# verified: ff6ac88d
-# hash: 150f94b1af53c8c1afb12c7ce7810d1dec54825301650f63e1abae822adc1eb4
+# verified: 2a074d51
+# hash: b82f4ebef675ac39be6532fbd91b6fb53d0c344af77b8f793736f16d13f3d55c
 
-import asyncio
 import json
 from functools import cache
 from pathlib import Path
@@ -28,10 +27,6 @@ from tests.fakes import FakeClock, FakeExec, FakeFileSystem, FakeJournal, turn
 from tests.git_fake import GitFake
 from tests.loop_helpers import author_reply
 from tests.stage_replies import requisition_reply
-
-
-def commit_lock(state_dir):
-    return asyncio.Lock()
 
 
 @cache
@@ -58,7 +53,6 @@ def _run(root, monkeypatch, llm):
         patch.setattr(main_module, "Git", lambda *args, **kwargs: git)
         patch.setattr(main_module, "Journal", lambda *args, **kwargs: journal)
         patch.setattr(main_module, "LocalFileSystem", lambda: fs)
-        patch.setattr(main_module, "CommitLock", lambda *args, **kwargs: commit_lock(root))
         return main_module.main(["box", "triage"], cwd=root, env=ENV, clock=journal.clock)
 
 

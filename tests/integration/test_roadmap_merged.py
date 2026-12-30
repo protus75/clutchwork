@@ -4,8 +4,8 @@
 # purpose: Runs `clutch roadmap merged` end to end over stems, a release and a since-tag count check, without changing git or the journal
 # relates: [clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/roadmap.py
-# verified: ae1a5a3b
-# hash: 3feb9a3a06382ee0dc367c4fafafadf51d1f36337fcac1890e3b9f491bbb2685
+# verified: 2a074d51
+# hash: aa5097106be17a00c2e3d013f23ab71097f034e730d40777adaf3a23010dee3a
 import asyncio
 from datetime import UTC, datetime
 
@@ -14,7 +14,6 @@ import pytest
 from clutch.__main__ import main
 from clutch.git import Git
 from clutch.journal import EventType, Journal
-from clutch.lockfile import CommitLock
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import CONFIG, ENV
 
@@ -25,7 +24,7 @@ def test_roadmap_merged_end_to_end(tmp_path, capsys):
     def clock():
         return datetime.now(UTC)
 
-    git = Git(SubprocessExec(), env=ENV, timeout=10, commit_lock=CommitLock(tmp_path / ".clutch/state", clock=clock, sleep=asyncio.sleep))
+    git = Git(SubprocessExec(), env=ENV, timeout=10)
 
     def call(*args):
         return asyncio.run(git._run(tmp_path, *args)).strip()

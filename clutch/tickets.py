@@ -1053,52 +1053,45 @@ def ticket_lint_kwargs(checkout):
 async def intake(repo: Path, git: Git, journal: Journal, fs: FileSystem, *, stems: Collection[str] | None, ticket_lint=(), exec_=None, env=None, hygiene_fn=None) -> IntakeResult:
     """Validate pending hand-authored ticket files and ticket-plane-commit each clean one.
 
-    Intake holds main_write throughout, with separate commit-lock sections for the
-    inventory and each stem, yielding to polling writers between sections.
+    Intake holds main_write throughout.
     A refused ticket stays on disk, uncommitted, untouched.
     """
     async with git.main_write():
-        async with git._commit_lock:
-            entries = _porcelain(await git.status_porcelain(repo))
-            pending, evidence, stray = await intake_pending(repo, git, entries)
-            if stray:
-                from clutch.status import intake_stray_admission
+        entries = _porcelain(await git.status_porcelain(repo))
+        pending, evidence, stray = await intake_pending(repo, git, entries)
+        if stray:
+            from clutch.status import intake_stray_admission
 
-                admission = intake_stray_admission(stray)
-                raise IntakeRefused(_f(admission.message, admission.paved_road))
+            admission = intake_stray_admission(stray)
+            raise IntakeRefused(_f(admission.message, admission.paved_road))
         from clutch.status import last_states
 
         states = last_states(journal.read())
         committed: list[str] = []
         refused: dict[str, list[Finding]] = {}
         selected = [stem for stem in sorted(pending) if stems is None or stem in stems]
-        if selected:
-            await git._commit_lock._sleep(0.1)
-        for index, stem in enumerate(selected):
-            async with git._commit_lock:
-                rel = ticket_path(stem)
-                text, stamped, decision = _intake_plan_stem(repo, stem, pending[stem], evidence[stem], states.get(stem))
-                if not isinstance(decision, list) and states.get(stem) not in {"merged", "already_satisfied", "rejected"} and ticket_lint:
-                    findings = await (hygiene_fn or run_ticket_lint_checks)(repo, rel, ticket_lint, exec_=exec_, env=env)
-                    if findings:
-                        decision = findings
-                if isinstance(decision, list):
-                    refused[stem] = decision
+        for stem in selected:
+            rel = ticket_path(stem)
+            text, stamped, decision = _intake_plan_stem(repo, stem, pending[stem], evidence[stem], states.get(stem))
+            if not isinstance(decision, list) and states.get(stem) not in {"merged", "already_satisfied", "rejected"} and ticket_lint:
+                findings = await (hygiene_fn or run_ticket_lint_checks)(repo, rel, ticket_lint, exec_=exec_, env=env)
+                if findings:
+                    decision = findings
+            if isinstance(decision, list):
+                refused[stem] = decision
+            else:
+                fm = decision.frontmatter
+                if stamped != text:
+                    fs.write(repo / rel, stamped.encode())
+                paths = [rel, *evidence[stem]]
+                # Pathspec-limited: a refused ticket must never ride along in another stem's commit.
+                try:
+                    sha = await git._commit(repo, f"clutch({stem}): ticket", only=paths)
+                except NothingToCommit:
+                    pass
                 else:
-                    fm = decision.frontmatter
-                    if stamped != text:
-                        fs.write(repo / rel, stamped.encode())
-                    paths = [rel, *evidence[stem]]
-                    # Pathspec-limited: a refused ticket must never ride along in another stem's commit.
-                    try:
-                        sha = await git._commit(repo, f"clutch({stem}): ticket", only=paths)
-                    except NothingToCommit:
-                        pass
-                    else:
-                        journal.append(EventType.SIGNAL, {"signal": INTAKE_SIGNAL, "source": fm.source, "state": fm.state, "new": pending[stem], "commit": sha}, ticket=stem)
-                        committed.append(stem)
-            if index + 1 < len(selected):
-                await git._commit_lock._sleep(0.1)
+                    journal.append(EventType.SIGNAL, {"signal": INTAKE_SIGNAL, "source": fm.source, "state": fm.state, "new": pending[stem], "commit": sha}, ticket=stem)
+                    committed.append(stem)
         return IntakeResult(committed=tuple(committed), refused=refused)
 
 

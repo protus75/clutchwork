@@ -9,8 +9,8 @@ never the phase exit artifact.
 # purpose: Checks that the daemon-soak report schema is closed: exact members, entry fields and producing-run identity, with green required to match observed versus expected and an empty auditor list (19.P3.daemon-soak)
 # relates: [clutch/artifacts.py, clutch/git.py, clutch/seams.py, tests/harness/daemon_soak.py, tests/integration/test_cli.py, tests/integration/test_git.py]
 # owner: engine
-# verified: ff6ac88d
-# hash: 4b5982f464c888b051a626304300096f4ea03a029f13050fa6e51585dc2e912d
+# verified: 2a074d51
+# hash: 76bdccee7d05a559c241993bc2dd10899044a83bd9869cdf2557cd8f177f14eb
 
 import json
 from copy import deepcopy
@@ -23,7 +23,6 @@ from clutch.git import Git
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import ENV, root
 from tests.harness.daemon_soak import DAEMON_SOAK_MEMBERS, DAEMON_SOAK_SPEC_VERSION, DaemonSoakEntry, DaemonSoakReport
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -40,7 +39,7 @@ PAIRS = (
 
 
 async def report(root):
-    git = Git(SubprocessExec(), env=ENV, timeout=30.0, commit_lock=commit_lock(root / ".clutch/state"))
+    git = Git(SubprocessExec(), env=ENV, timeout=30.0)
     return DaemonSoakReport(
         produced_by_spec_version=DAEMON_SOAK_SPEC_VERSION,
         produced_at_sha=await git.rev_parse(root, "HEAD"),

@@ -4,8 +4,8 @@
 # purpose: Integration tests for requisition review: the spec loads, approve and snag verdicts, invalid replies, mechanical snags (render headroom, provider errors, committed-ticket lint), and context rendering shared with Implement.
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/driver.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/requisition.py, clutch/seams.py]
 # owner: clutch/requisition.py
-# verified: ff6ac88d
-# hash: 7969b30d959f1deb8e4b792542855a99848ac9f8d252f57149479a83e6b3bfc0
+# verified: 2a074d51
+# hash: 9fd47ef94103071d90d584be5df7d99d80e8bed1d4aaf98f8d085182ecbd5501
 import asyncio
 import json
 from datetime import UTC, datetime
@@ -322,14 +322,13 @@ def test_committed_ticket_lint_snags_without_provider(tmp_path):
     from clutch.git import Git
     from clutch.seams import SubprocessExec
     from tests.integration.test_tickets import ENV
-    from tests.misc_helpers import commit_lock
 
     repo, driver, llm = setup(tmp_path, [])
     path = repo / "tickets/one-thing/ticket.md"
     path.parent.mkdir(parents=True)
     path.write_text(TICKET)
     (repo / "test-gate.toml").write_text('[coverage]\ndefault = 90\n[coverage.files]\n"thing.py" = 12\n')
-    git = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(repo / ".state"))
+    git = Git(SubprocessExec(), env=ENV, timeout=30)
 
     async def commit():
         await git.init(repo, branch="main")

@@ -5,8 +5,8 @@
 # purpose: Harness that runs a supervised clutch serve subprocess on disposable fixture hosts and turns merge, regression and escape evidence into a closed HostLoopReport.
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/box.py, clutch/config.py, clutch/control.py, clutch/git.py, clutch/journal.py, clutch/stages.py]
 # owner: engine
-# verified: 543c80a2
-# hash: ff72c99fa6f4c51ddb041d8bbae41754b803a1998134dc6de1ce6e454db82f51
+# verified: 2a074d51
+# hash: 0afe9f94d19d0666d38b77ff976eadd9dadd49da649a078a26e6e50780fa5307
 
 import asyncio
 import json
@@ -26,7 +26,6 @@ from clutch.git import Git
 from clutch.journal import TERMINAL_STATES, EventType, Journal
 from clutch.stages import Invoice, read_review
 from hosts.fixture import scaffold
-from tests.integration.test_git import commit_lock
 
 ROOT = Path(__file__).resolve().parents[2]
 ROAD = "repair the producing machinery and rerun the harness through Check"
@@ -102,7 +101,7 @@ class FixtureLoop:
             "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
             "GIT_CONFIG_NOSYSTEM": "1",
         }
-        self.git = Git(exec_, env=self.env, timeout=10, commit_lock=commit_lock(root / ".clutch/state"))
+        self.git = Git(exec_, env=self.env, timeout=10)
         self.journal = Journal(root / ".clutch/state", clock)
 
     async def initialize(self):

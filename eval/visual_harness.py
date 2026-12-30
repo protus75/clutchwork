@@ -16,7 +16,7 @@ from clutch.config import Candidate, Route, load_config
 from clutch.driver import Driver, LlmStage
 from clutch.git import Git
 from clutch.journal import EventType, Journal
-from clutch.lockfile import CommitLock, Lockfile
+from clutch.lockfile import Lockfile
 from clutch.policy import VISUAL_BASELINE_SIGNAL, visual_identity
 from clutch.providers import ProviderLLM, ProviderSession
 from clutch.runner import call_timeout
@@ -163,7 +163,7 @@ async def _execute(config, command, env, *, root=CASES, report_path=ROOT / "eval
         return datetime.now(UTC)
 
     exec_ = SubprocessExec()
-    instance = await Git(exec_, env=env, timeout=30, commit_lock=CommitLock(config.state_dir, clock=clock, sleep=asyncio.sleep)).describe(ROOT)
+    instance = await Git(exec_, env=env, timeout=30).describe(ROOT)
     lock = Lockfile(config.state_dir, verb="eval", instance_id=instance, clock=clock)
     lock.acquire()
     session = None

@@ -28,7 +28,7 @@ function rig({bootFailure = false} = {}) {
  const order = ['help', 'box', 'tickets', 'details', 'settings', 'steps', 'stats'];
  const state = {order, open: {details: false, box: false}, saved: ['details', 'box'], heights: {details: 143}, refreshSeconds: 23, statsWindow: '30d', playAction: 'serve', recentRepos: ['/saved/repo'], historyLimits: {merged: 31}};
  const row = {stem: 'recovered-ticket', section: 'queued', graph: {segments: [], circle: 0, width: 1}, status: 'ready', tooltip: '', priority: 'P1', menu: {}, help: {}, detail: [], next: []};
- const snapshot = () => ({root: repo, engine: true, counts: {}, rows: [row], box: [], boxCounts: {pending: 2}, boxHeaderHelp: {}, headerHelp: {engine: 'engine', commit: 'commit'}, help: {engine: {text: 'engine'}, commit: {text: 'commit'}}, steps: [], verdictDecisions: []});
+ const snapshot = () => ({root: repo, engine: true, counts: {}, rows: [row], box: [], boxCounts: {pending: 2}, boxHeaderHelp: {}, headerHelp: {engine: 'engine'}, help: {engine: {text: 'engine'}}, steps: [], verdictDecisions: []});
  const app = {connect: async () => {}, getHostContext: () => ({}), getHostCapabilities: () => ({}), callServerTool: async call => {
   calls.push(call); const {name, arguments: args} = call;
   if (name === 'clutch_app_ui_state' && args.action === 'get' && stateFailures) { stateFailures--; throw proxy(); }

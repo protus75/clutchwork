@@ -4,8 +4,8 @@
 # purpose: Tests how ticket verbs, `view status` and the extension menu handle a killed run: a stale run is marked abandoned, and a run that still holds the lock is refused.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/observe.py, clutch/runner.py, clutch/seams.py]
 # owner: clutch/runner.py
-# verified: ff6ac88d
-# hash: 252e2b0e2aa6a4d3bd88954566b7b7f3f35ff947e8ce52134c0b808fd6809b2c
+# verified: 2a074d51
+# hash: dc0ce18091b30973a16cf97fea63e6a0bfa90fb64e31566beff893e2328194e0
 import asyncio
 
 import pytest
@@ -16,7 +16,6 @@ from clutch.journal import EventType
 from clutch.lockfile import Lockfile, LockHeld
 from tests.cli_helpers import ENV
 from tests.drain_helpers import Clock, commit_ticket, confirmed, journal, make_root
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -79,9 +78,7 @@ def test_reject_refuses_a_live_run(stopped):
     from clutch.seams import LocalFileSystem, SubprocessExec
 
     config = load_config(None, cwd=stopped)
-    checkout = SimpleNamespace(
-        config=config, git=Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(stopped / ".clutch/state")), repo=stopped, clock=Clock(), journal=journal(stopped), fs=LocalFileSystem()
-    )
+    checkout = SimpleNamespace(config=config, git=Git(SubprocessExec(), env=ENV, timeout=30), repo=stopped, clock=Clock(), journal=journal(stopped), fs=LocalFileSystem())
     lock = Lockfile(config.state_dir, verb="drain", instance_id="test", clock=checkout.clock)
     lock.acquire()
     try:

@@ -5,8 +5,8 @@
 # purpose: Tests Reject queue arrival, the confirm and reject verdict verbs, premise-bounce accounting, and dead-dependency notices through the CLI.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/caps.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py]
 # owner: clutch/runner.py
-# verified: ff6ac88d
-# hash: dd4813b634140f5854968718c6b20b217c3f963bf31612f71f3e5ab8fb20b248
+# verified: 2a074d51
+# hash: b71e33a4b9f36de26b3cd373806dd4bb5e27d7326c10e67aa93782d1634017b7
 
 import asyncio
 
@@ -24,7 +24,6 @@ from clutch.status import reject_queue
 from tests.cli_helpers import ENV, git_out
 from tests.drain_helpers import Clock, Script, commit_ticket, confirmed, drain, journal, make_root
 from tests.loop_helpers import author, clock, diagnosis_reply, repo
-from tests.misc_helpers import commit_lock
 from tests.stages_helpers import STEM, implement_reply
 
 pytestmark = pytest.mark.disk_io_skip
@@ -201,9 +200,7 @@ def test_dead_dependencies_resolve_through_supersedes(tmp_path, leaf_state):
         assert main(["ticket", "reject", "leaf"], cwd=root, env=ENV, clock=Clock(), terminal=(lambda: True, lambda _: "y")) == 0
     else:
         j.append(EventType.STATE_TRANSITION, {"to": "abandoned"}, ticket="leaf")
-        checkout = runner.Checkout(
-            root, load_config(None, cwd=root), ENV, SubprocessExec(), Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(root / ".clutch/state")), j, LocalFileSystem(), Clock()
-        )
+        checkout = runner.Checkout(root, load_config(None, cwd=root), ENV, SubprocessExec(), Git(SubprocessExec(), env=ENV, timeout=30), j, LocalFileSystem(), Clock())
         asyncio.run(runner._dead_dependents("leaf", checkout))
     [signal] = [e for e in _events(root, "dependent") if e.body.get("signal") == "dead_dependency"]
     assert signal.body == {"signal": "dead_dependency", "dead": "original"}

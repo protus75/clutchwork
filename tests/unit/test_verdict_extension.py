@@ -4,8 +4,8 @@
 # purpose: Tests verdicts sent from the extension: the actor field, looping over several stems, forwarding the actor through settle and serve, repeat-keep handling, intake before publishing, and logging refusals.
 # relates: [clutch/__main__.py, clutch/control.py, clutch/drain.py, clutch/journal.py, clutch/lockfile.py, clutch/runner.py, clutch/serve.py, clutch/tickets.py]
 # owner: engine
-# verified: cb71e4f8
-# hash: d08f051a7a88af4de8a885e00e4d16d29a0397a1bb06775b18133eed8079feed
+# verified: 2a074d51
+# hash: dea2f029f3365c8c79698bbd84f2ca8d1840d3516cfc675bb898f71546ba4904
 import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -46,7 +46,7 @@ def test_request_actor_and_parser():
 def test_verdict_and_review_loop_over_stems(monkeypatch):
     config = SimpleNamespace(state_dir="state", providers=[])
     monkeypatch.setattr(entry, "load_config", lambda *args, **kwargs: config)
-    for name in ("Journal", "Git", "CommitLock", "SubprocessExec"):
+    for name in ("Journal", "Git", "SubprocessExec"):
         monkeypatch.setattr(entry, name, lambda *args, **kwargs: object())
     verdict = AsyncMock(return_value=0)
     review = AsyncMock(return_value=0)

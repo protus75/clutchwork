@@ -4,8 +4,8 @@
 # purpose: Tests that a declined roadmap row is refiled to the Box on the next author-ahead pass with the real journal and Box, without the reword hint
 # relates: [clutch/box.py, clutch/git.py, clutch/journal.py, clutch/roadmap.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/roadmap.py
-# verified: ae1a5a3b
-# hash: eac602d7cc144b9d77c3c5e4f2db02984593747c754a4056108ccfea6f761b05
+# verified: 2a074d51
+# hash: 0aceaafa9bb73f026740fed86f5d742f904bbb0beef75ed4db2bb870d22450ff
 import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -14,7 +14,7 @@ import pytest
 
 from clutch import roadmap
 from clutch.box import Box, Resolution
-from clutch.git import CommitLock, Git
+from clutch.git import Git
 from clutch.journal import Journal
 from clutch.seams import LocalFileSystem, SubprocessExec
 from tests.cli_helpers import ENV
@@ -26,7 +26,7 @@ def test_decline_with_real_journal_and_box(tmp_path):
     def clock():
         return datetime.now(UTC)
 
-    git = Git(SubprocessExec(), env=ENV, timeout=10, commit_lock=CommitLock(tmp_path / "state", clock=clock, sleep=asyncio.sleep))
+    git = Git(SubprocessExec(), env=ENV, timeout=10)
     asyncio.run(git.init(tmp_path, branch="main"))
     path = tmp_path / roadmap.ROADMAP
     path.parent.mkdir()

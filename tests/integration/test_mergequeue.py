@@ -5,8 +5,8 @@
 # purpose: Integration tests for merge queue admission using real disposable git repos: ordering, safety and integration checks, conflict strategies, squash, holds and resume.
 # relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/driver.py, clutch/git.py, clutch/journal.py]
 # owner: clutch/mergequeue.py
-# verified: 4309497d
-# hash: 5f079383c0428745e1575d50d42f7ecec0bddd8e61ac90cc575ddd355b2a4dad
+# verified: 2a074d51
+# hash: fb81ab68da7e1a92f6c36d08d8c40c9861970ab1cfbca35a99751f5835e251eb
 
 import ast
 import asyncio
@@ -34,7 +34,6 @@ from clutch.seams import ExecutableNotFound, LocalFileSystem, SubprocessExec
 from clutch.stages import ApprovedInvoice, CommandResult, StageContext, render_review
 from clutch.tickets import validate_ticket
 from tests.daemon_helpers import admission, admission_control, approve, commit, conflict, ctx, facts, host, import_closure, ready, scripted
-from tests.misc_helpers import commit_lock
 from tests.spool_captures import list_captures, read_capture
 from tests.stages_helpers import CONFIG, ENV, SECRET, SPECS, STEM, TICKET
 

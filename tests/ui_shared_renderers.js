@@ -20,7 +20,7 @@ for (const factory of [createTicketsView, createDetailView, createBoxView]) for 
 assert.equal(renderGraph({segments:[], dot:'normal', circle:0, width:1}, 'red', {}).className, 'graph');
 const header = new Node(), list = new Node();
 const row = {stem:'alpha', section:'queued', path:'alpha.md', graph:{segments:[], circle:0, width:1}, status:'ready', tooltip:'tip'};
-const snap = {counts:{}, help:{engine:{text:'engine'}, commit:{text:'commit'}, section:{text:'section'}, status:{text:'status',what:'status'}}, headerHelp:{engine:'engine',commit:'commit'}, rows:[row], verdictDecisions:[]};
+const snap = {counts:{}, help:{engine:{text:'engine'}, section:{text:'section'}, status:{text:'status',what:'status'}}, headerHelp:{engine:'engine'}, rows:[row], verdictDecisions:[]};
 const tickets = createTicketsView({header,list,host,renderGraph}); tickets.render(snap);
 list.children[0].events.mouseenter(); list.children[0].events.click(); list.children[0].events.dblclick();
 assert(calls.some(x => x[0] === 'file' && x[1] === 'alpha.md')); assert.equal(tickets.getFocus(),'alpha'); assert(calls.some(x => x[0] === 'context' && x[1] === 'alpha'));

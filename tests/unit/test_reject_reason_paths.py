@@ -4,8 +4,8 @@
 # purpose: An operator reject reason flows through the CLI parser, the control inbox, drain/serve admission, and runner verdict paths into the reject signal
 # relates: [clutch/__main__.py, clutch/control.py, clutch/drain.py, clutch/journal.py, clutch/lockfile.py, clutch/runner.py, clutch/serve.py]
 # owner: engine
-# verified: 452057e3
-# hash: bac19d52e80efd8ea332ff8316ca721190ddb685f084d9a8a79a32ea98c98f2c
+# verified: 2a074d51
+# hash: b836eeabf3c381226c7ee015239e09baa220b80d282f73dabd902978087180d0
 import asyncio
 import json
 from pathlib import PurePath
@@ -161,7 +161,7 @@ def test_parser_and_dispatch(monkeypatch):
     assert parser.parse_args(["ticket", "reject", "--reason", "r", "sample"]).reason == "r"
     assert not hasattr(parser.parse_args(["ticket", "confirm", "sample"]), "reason")
     monkeypatch.setattr(entry, "load_config", lambda *a, **kw: SimpleNamespace(state_dir="state", providers=[]))
-    for name in ("Journal", "Git", "CommitLock", "SubprocessExec"):
+    for name in ("Journal", "Git", "SubprocessExec"):
         monkeypatch.setattr(entry, name, lambda *a, **kw: object())
     target = AsyncMock(return_value=0)
     monkeypatch.setattr(entry, "_verdict", target)

@@ -5,8 +5,8 @@
 # purpose: Drives the production daemon core, merge queue, Rework, pause consumer and serve graph through injected seams, covering config snapshots, provider preflight, admission holds and the drain control lifecycle
 # relates: [clutch/__main__.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/drain.py, clutch/driver.py]
 # owner: clutch/daemon.py
-# verified: ff6ac88d
-# hash: 39c0a8bff246d0830fbe133892035002cc8b1194bbe5ed2c286a638458d96b53
+# verified: 2a074d51
+# hash: bfc533e7fd51168a9e77facf34f0d3e1cced80d6d9ddcd3659ea7fd1ae9c370b
 
 import ast
 import asyncio
@@ -40,7 +40,6 @@ from tests.dispatch_settle import dispatch_settled
 from tests.integration.test_daemon_config import assert_detached, python_values
 from tests.loop_helpers import Time, text, turn
 from tests.loop_helpers import scheduler_import_closure as import_closure
-from tests.misc_helpers import commit_lock
 from tests.spool_captures import list_captures
 
 pytestmark = pytest.mark.disk_io_skip

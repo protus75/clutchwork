@@ -5,8 +5,8 @@
 # purpose: Shared fake for the Git seam: each method checks its arguments against its signature, records the call, and returns a per-method override (value, exception or callback) or a default
 # relates: [clutch/git.py, tests/unit/test_git_fake.py, tests/integration/test_git_fake_adoption.py]
 # owner: engine
-# verified: 4e2c5a7f
-# hash: 9917244ffe4ccb14952195e6151b7949b03c45ba718c075c0d2c790b95233138
+# verified: 2a074d51
+# hash: fa94238571648f7e8237b8d2407237f8774c7aaecb2ba35750f1af4bd042c923
 
 import asyncio
 import inspect
@@ -44,7 +44,6 @@ class GitFake:
         self._overrides = overrides
         self.calls = []
         self._main_write = asyncio.Lock()
-        self._commit_lock = asyncio.Lock()
 
     def main_write(self) -> asyncio.Lock:
         self.calls.append(("main_write", (), {}))

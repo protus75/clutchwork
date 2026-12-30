@@ -4,8 +4,8 @@
 # purpose: Tests ticket validation grammar, intake commits and source stamping, bug evidence rules, per-kind templates, and the `ticket new` skeleton and evidence copying.
 # relates: [clutch/__init__.py, clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/runner.py, clutch/seams.py, clutch/stages.py, clutch/tickets.py]
 # owner: clutch/tickets.py
-# verified: ff6ac88d
-# hash: 784bcfb36df343abeb7fbced0e62ecee82c7ec5d85a0d5306a90b1e999c591ae
+# verified: 2a074d51
+# hash: 3ba67d774203a7b481bdd5698a371b1d0b697ca80787c7f802db4cba8d20d6ab
 import asyncio
 import re
 import subprocess
@@ -26,7 +26,6 @@ from clutch.tickets import (
     validate_ticket,
 )
 from tests.fakes import FakeClock as Clock
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -89,7 +88,7 @@ def run(coro):
 
 @pytest.fixture
 def repo(tmp_path: Path):
-    g = Git(SubprocessExec(), env=ENV, timeout=30.0, commit_lock=commit_lock(tmp_path / ".clutch/state"))
+    g = Git(SubprocessExec(), env=ENV, timeout=30.0)
     root = tmp_path / "repo"
     (root / "clutch").mkdir(parents=True)
     (root / "specs").mkdir()
@@ -350,35 +349,6 @@ def test_staged_change_outside_ticket_files_refuses_intake(repo):
         do_intake(root, g, journal)
     assert "clutch/thing.py" in e.value.finding.message and e.value.finding.paved_road
     assert journal.read() == []
-
-
-def test_intake_waits_for_commit_lock_before_reading_status(repo, tmp_path):
-    root, git, journal = repo
-    write(root, "t-one", VALID)
-    (root / "clutch/thing.py").write_text("x = 1\n")
-    run(git.add(root, ["clutch/thing.py"]))
-
-    async def scenario():
-        waiting = asyncio.Event()
-        release = asyncio.Event()
-
-        async def sleep(_):
-            waiting.set()
-            await release.wait()
-
-        git._commit_lock._sleep = sleep
-        async with commit_lock(tmp_path / ".clutch/state"):
-            task = asyncio.create_task(intake(root, git, journal, LocalFileSystem(), stems=None))
-            await asyncio.wait_for(waiting.wait(), 2)
-            assert not task.done()
-            await git._run(root, "reset", "-q", "--", "clutch/thing.py")
-        release.set()
-        result = await asyncio.wait_for(task, 5)
-        assert result.committed == ("t-one",) and result.refused == {}
-        assert (await git._run(root, "log", "-1", "--format=%s", "main")).strip() == "clutch(t-one): ticket"
-        assert "state: confirmed" in await git._run(root, "show", "main:tickets/t-one/ticket.md")
-
-    run(scenario())
 
 
 def test_staged_refused_ticket_is_in_no_intake_commit(repo):
@@ -732,7 +702,7 @@ def test_new_names_installed_authoring_guide(repo, capsys):
 def test_intake_skips_ticket_committed_after_status(repo, monkeypatch):
     root, git, journal = repo
     write(root, "t-race", complete(VALID))
-    other = Git(SubprocessExec(), env=ENV, timeout=30.0, commit_lock=commit_lock(root / ".clutch/state"))
+    other = Git(SubprocessExec(), env=ENV, timeout=30.0)
     original = git.status_porcelain
 
     async def status_then_commit(path):

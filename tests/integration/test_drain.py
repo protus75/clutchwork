@@ -9,8 +9,8 @@ re-scan, the journal cap fold, the ceilings -- is the production path.
 # purpose: End-to-end tests of the drain verb: ordering, parking and re-offers, the retry budget, mid-drain re-scan and intake, ceilings, pause and stop control, retros, rework, and Reject-queue holds
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/caps.py, clutch/config.py, clutch/control.py, clutch/daemon.py, clutch/drain.py]
 # owner: engine
-# verified: 4309497d
-# hash: e639edaa9a41e6b92eb09e0a1c8b5527ef279f3dc963b3ad65bc29c6f4b42edf
+# verified: 2a074d51
+# hash: 29fb70a0da0151d99e68e761c48f4ccba36a3a62083a53027673c36af0f2fd77
 
 import asyncio
 import json
@@ -33,7 +33,6 @@ from tests.cli_helpers import CONFIG, ENV, PLAN, git_out, ticket, with_retro_dri
 from tests.config_helpers import repo as admission_repo
 from tests.drain_helpers import START, Clock, Script, commit_ticket, confirmed, drain, journal, make_root, mechanical_first, offer_events, pause_checkout, retry_draws, root, tos
 from tests.loop_helpers import repo as rework_repo
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -49,7 +48,7 @@ def intake_at(root: Path, stem: str, at: datetime) -> None:
     write(root, stem, ticket())
     clock = Clock(START)
     clock.now = at
-    g = Git(SubprocessExec(), env=ENV, timeout=30.0, commit_lock=commit_lock(root / ".clutch/state"))
+    g = Git(SubprocessExec(), env=ENV, timeout=30.0)
     asyncio.run(intake(root, g, Journal(root / ".clutch" / "state", clock), LocalFileSystem(), stems=None))
 
 
@@ -62,7 +61,7 @@ def test_already_satisfied_settles_without_diagnosis(rework_repo):
 
     repo = rework_repo
     (repo / "clutch/thing.py").write_text("ok base\n")
-    git = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(repo / ".clutch/state"))
+    git = Git(SubprocessExec(), env=ENV, timeout=30)
 
     async def green_base():
         await git.add(repo, ["clutch/thing.py"])
@@ -614,7 +613,7 @@ def test_rework_split_preserves_dispatch_terminal_invariant(rework_repo, monkeyp
         load_config(None, cwd=repo),
         ENV,
         SubprocessExec(),
-        Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(repo / ".clutch/state")),
+        Git(SubprocessExec(), env=ENV, timeout=30),
         Journal(repo / ".clutch/state", clock),
         LocalFileSystem(),
         clock,

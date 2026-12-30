@@ -28,7 +28,7 @@ from clutch.daemon import DaemonCore, PauseConsumer, StartupBoundary, daemon_cor
 from clutch.git import Git
 from clutch.journal import EventType, Journal, JournalCorruption, last_transition
 from clutch.llm import TIERS, LLMRequest
-from clutch.lockfile import CommitLock, CommitLockTimeout, Lockfile, LockHeld
+from clutch.lockfile import Lockfile, LockHeld
 from clutch.notify import NOTIFY_TIMEOUT_S, NotificationReconciler
 from clutch.providers import (
     ADAPTERS,
@@ -842,7 +842,7 @@ def _parser() -> argparse.ArgumentParser:
             does=f"{verb.capitalize()} metadata on configured files.",
             reads="Config, tracked files and HEAD.",
             writes="Metadata blocks." if verb in ("refresh", "fill") else "Nothing; prints findings.",
-            lock={"refresh": "Commit lock only.", "fill": "Writer lock.", "check": "None."}[verb],
+            lock={"refresh": "None.", "fill": "Writer lock.", "check": "None."}[verb],
             exits="0 on success; 1 for findings; 2 on refusal.",
             examples=[f"clutch meta {verb} tests/"],
         )
@@ -1146,7 +1146,7 @@ def _parser() -> argparse.ArgumentParser:
         does="Commit only named ticket edits through intake and review each committed ticket with a model.",
         reads="Tickets, journal, git state and config.",
         writes="Named ticket commits and journal verdicts; provisional reviews with unmerged dependencies are printed only.",
-        lock="Commit lock only.",
+        lock="None.",
         exits="0 on approve; 1 on snag or rma; 2 on refusal.",
         examples=["clutch ticket review add-widget"],
     )
@@ -1797,7 +1797,7 @@ def main(
 
         def draft_stems():
             exec_ = SubprocessExec()
-            git = Git(exec_, env={**child_env(env, config), "GIT_OPTIONAL_LOCKS": "0"}, timeout=GIT_TIMEOUT_S, commit_lock=CommitLock(config.state_dir, clock=clock, sleep=asyncio.sleep))
+            git = Git(exec_, env={**child_env(env, config), "GIT_OPTIONAL_LOCKS": "0"}, timeout=GIT_TIMEOUT_S)
             ctx = _observe_context(repo, config, args.config, exec_, git, env)
             return [row["stem"] for row in observe.snapshot(ctx)["rows"] if row["draft"]]
 
@@ -1877,9 +1877,6 @@ def main(
                         await session.close()
                 return await _run_meta(args.meta_verb, config, repo, checkout.fs, files, sha, args.paths)
 
-            if args.meta_verb == "refresh":
-                async with CommitLock(config.state_dir, clock=clock, sleep=asyncio.sleep):
-                    return await execute()
             if args.meta_verb == "fill":
                 async with _locked(config.state_dir, f"meta {args.meta_verb}", instance_id=await checkout.git.describe(repo), clock=clock):
                     return await execute()
@@ -2245,7 +2242,6 @@ def main(
                     **({"GIT_OPTIONAL_LOCKS": "0"} if (args.verb == "view" and args.view_verb in {"watch", "snapshot"}) or (args.verb == "ticket" and args.ticket_verb == "lint") else {}),
                 },
                 timeout=GIT_TIMEOUT_S,
-                commit_lock=CommitLock(config.state_dir, clock=clock, sleep=asyncio.sleep),
             ),
             journal=Journal(config.state_dir, clock),
             fs=LocalFileSystem(),
@@ -2254,7 +2250,7 @@ def main(
         return handlers[args.verb]()
     except UnknownBoxId as e:
         return _fail(args.verb, f"{e} -- name ids that clutch view status lists")
-    except (ConfigError, runner.Refusal, LockHeld, CommitLockTimeout, IntakeRefused, JournalCorruption, ProviderSetupError, ExecutableNotFound) as e:
+    except (ConfigError, runner.Refusal, LockHeld, IntakeRefused, JournalCorruption, ProviderSetupError, ExecutableNotFound) as e:
         path = "engine retro" if args.verb == "engine" and args.engine_verb == "retro" else "coverage map" if args.verb == "coverage" and args.coverage_verb == "map" else args.verb
         road = f" -- repair the selected config and retry {path}" if path in {"engine retro", "coverage map"} and isinstance(e, ConfigError) else ""
         return _fail(args.verb, f"{e}{road}")

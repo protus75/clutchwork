@@ -5,8 +5,8 @@
 # purpose: Carried reproducer for status taking an optional index lock.
 # relates: [clutch/git.py, tests/integration/test_git.py]
 # owner: engine
-# verified: d7719818
-# hash: 74f5601f648afbaa8c0805c159f33fa2d68016b856207aeaaf8102df5d70288a
+# verified: 2a074d51
+# hash: 761854d222cd41f30aeb863b91de906d5d5708a3bf607d0f1bc8d1cf0c7282db
 
 import asyncio
 import json
@@ -19,7 +19,6 @@ def main() -> int:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     try:
         from clutch.git import Git
-        from tests.integration.test_git import commit_lock
 
         class RecordingExec:
             def __init__(self):
@@ -30,7 +29,7 @@ def main() -> int:
                 return 0, "", ""
 
         exec_ = RecordingExec()
-        asyncio.run(Git(exec_, env={}, timeout=30, commit_lock=commit_lock(Path("/repo/.clutch/state"))).status_porcelain(Path("/repo")))
+        asyncio.run(Git(exec_, env={}, timeout=30).status_porcelain(Path("/repo")))
         argv = exec_.calls[0]
         status = argv.index("status")
         result = "pass" if "--no-optional-locks" in argv[:status] else "defect"

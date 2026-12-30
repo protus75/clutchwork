@@ -4,8 +4,8 @@
 # purpose: Integration tests for clutch CLI verbs: ticket new and order, view status, engine run and retro, host doctor, core and docs, config migrate, and box suggest
 # relates: [clutch/__init__.py, clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/gates.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py]
 # owner: clutch/__main__.py
-# verified: 4309497d
-# hash: 7ae64da98e0c61eeabec75097ed8403a5655ef2a83a588cca17f4d714d8ae1e3
+# verified: 2a074d51
+# hash: 558c80474b3e12293e01c7eb9fce51d3686f1ce3363cda7a4d2da5e2409f7803
 import asyncio
 import os
 import subprocess
@@ -22,7 +22,6 @@ from clutch.runner import Refusal
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import CONFIG, ENV, PLAN, TICKET, Clock, Stages, cli, git_fake, git_out, journal, root, ticket, with_retro_driver, write
 from tests.config_fixture import build_config
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 

@@ -5,8 +5,8 @@
 # purpose: Tests merge admission against a temp repo: squash with trailers, dirty-checkout and gate refusals, outbox-only admissions, the retro spec bridge, and core drift.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/box.py, clutch/checkpoint.py, clutch/config.py, clutch/driver.py]
 # owner: clutch/merge.py
-# verified: 4309497d
-# hash: 3c43576759c2b3277d6bf81c096d0284344216413be33e5f8807fb524b440cd5
+# verified: 2a074d51
+# hash: 4b57b1ed2722692b332bdebc991563433f0f3a28479a93fa5084279585e3c049
 
 import asyncio
 import dataclasses
@@ -29,7 +29,6 @@ from clutch.stages import StageContext, run_stages
 from clutch.tickets import validate_ticket
 from tests.cli_helpers import root
 from tests.config_helpers import bootstrap_pipeline_keeps_inline_admission, context, repo
-from tests.misc_helpers import commit_lock
 from tests.spool_captures import list_captures
 from tests.stages_helpers import CONFIG, ENV, SAMPLE_REPORT, SNAG, SPECS, STEM, SampleReport, _report_bytes, agent, author, git, report_context, verdict
 

@@ -8,7 +8,7 @@ from clutch.config import load_config
 from clutch.evidence.store import EvidenceStore, size_warning
 from clutch.git import Git
 from clutch.journal import Journal
-from clutch.lockfile import CommitLock, LockHeld, _read_holder
+from clutch.lockfile import LockHeld, _read_holder
 from clutch.providers import judge_independence_finding, panel_slots_finding
 from clutch.seams import LocalFileSystem
 from clutch.status import overdue
@@ -53,7 +53,7 @@ async def check(*, repo, config_path, env, exec_, clock, sleep, in_venv):
     if config is None:
         row("git", False, "not checked: config did not load; fix the config and rerun host doctor")
     else:
-        git = Git(exec_, env={"PATH": env.get("PATH", "")}, timeout=30.0, commit_lock=CommitLock(config.state_dir, clock=clock, sleep=sleep))
+        git = Git(exec_, env={"PATH": env.get("PATH", "")}, timeout=30.0)
         try:
             out = await git._run(repo, "--version")
             row("git", True, out.strip())

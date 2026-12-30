@@ -21,7 +21,7 @@ from clutch.effects import Effects
 from clutch.enginelog import engine_log
 from clutch.git import GitError
 from clutch.journal import TERMINAL_STATES, EventType, JournalCorruption, last_transition, run_seq
-from clutch.lockfile import CommitLockTimeout, Lockfile
+from clutch.lockfile import Lockfile
 from clutch.merge import AdmissionBoundary
 from clutch.mergequeue import TreeMismatch, regate_receipts
 from clutch.providers import ProviderSetupError
@@ -389,15 +389,7 @@ class Serve:
         async def changes():
             previous = {}
             while True:
-                try:
-                    current = await response.wait(self.scan())
-                except CommitLockTimeout as exc:
-                    self.control.poll()
-                    if self.stopping or self.control.projection.stop_requested or self.control.projection.kill_requested:
-                        raise
-                    self.log.event("commit_lock_timeout", operation="scan", error=str(exc))
-                    await response.wait(self.checkout.sleep(SERVE_POLL_S))
-                    continue
+                current = await response.wait(self.scan())
                 if current == previous:
                     await response.wait(self.checkout.sleep(SERVE_POLL_S))
                     continue

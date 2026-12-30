@@ -32,7 +32,6 @@ from clutch.git import Git
 from clutch.journal import EventType, last_transition, render_ts
 from clutch.llm import TIERS, AgentEffort, AgentTier, LLMRequest, LLMResult
 from clutch.llmeffect import member_index
-from clutch.lockfile import CommitLock
 from clutch.redact import Redactor, secret_names
 from clutch.seams import Clock, ExecutableNotFound, FileSystem, GroupExec, ProcessExec
 from clutch.specs import load_spec
@@ -1090,9 +1089,7 @@ class ProviderLLM:
                     if (breaker is not None and breaker.open_until is not None and breaker.open_until > self.session.clock()) or self.session.unavailable(first)[0]
                     else "spill"
                 )
-                git = Git(
-                    self._exec, env=child_env(self._env, self._config), timeout=PREFLIGHT_TIMEOUT_S, commit_lock=CommitLock(self._config.state_dir, clock=self.session.clock, sleep=self.session.sleep)
-                )
+                git = Git(self._exec, env=child_env(self._env, self._config), timeout=PREFLIGHT_TIMEOUT_S)
                 capture = CallCapture(call_key, ticket, tuple(s.provider.name for s in route), reason, git, self.session.clock)
             result = await self._invoke(req, served, consumer=consumer, capture=capture)
             if consumer is not None and hasattr(consumer, "complete"):

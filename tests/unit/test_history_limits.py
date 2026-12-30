@@ -4,8 +4,8 @@
 # purpose: Tests that history limits for merged rows, resolved Suggestion Box entries, and steps are applied consistently across config, status rendering, CLI view flags, snapshot building, engine-log reading, and MCP tools.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/help.py, clutch/mcp.py, clutch/observe.py, clutch/status.py, tests/config_fixture.py]
 # owner: engine
-# verified: 30e2b606
-# hash: cc944958fac0107e5de9def9a8b69847452897e43cd857657f7e3189b1661606
+# verified: 2a074d51
+# hash: fab1b98ca66544e23ace23a708b2946a84e802985285f4aaf8f5856c9e626d92
 from pathlib import Path
 
 import pytest
@@ -153,7 +153,6 @@ def test_snapshot_limits(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "load_config", lambda *a, **kw: cfg)
     monkeypatch.setattr(cli, "_observe_context", lambda *a: ctx)
     monkeypatch.setattr(cli, "Git", lambda *a, **kw: object())
-    monkeypatch.setattr(cli, "CommitLock", lambda *a, **kw: object())
     for flags, expected in (([], 20), (["--merged-limit", "all"], 25)):
         assert cli.main(["view", "snapshot", *flags], cwd=tmp_path, env={}) == 0
         payload = json.loads(capsys.readouterr().out)

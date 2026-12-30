@@ -4,12 +4,11 @@
 # purpose: End-to-end test of a fileless ticket run against a real git repo and state service: the first attempt fails checks, then diagnosis, rework, a passing retry and a single squash merge with no leftover bookkeeping.
 # relates: [clutch/evidence/store.py, clutch/git.py, clutch/lockfile.py, clutch/mcp.py, clutch/pipeline.py, clutch/seams.py, clutch/service.py]
 # owner: engine
-# verified: cbd550a3
-# hash: 5cd03006dcfdcbda44b57dfc5f4895afddc953f536501d61ce398723a8183d67
+# verified: 2a074d51
+# hash: 381536affb2372e3768f23b189df00355da2b46a7df5f055388b40e1bf403184
 import asyncio
 import os
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -17,7 +16,6 @@ import pytest
 from clutch import pipeline as p
 from clutch.evidence.store import EvidenceStore
 from clutch.git import Git, GitError
-from clutch.lockfile import CommitLock
 from clutch.mcp import ClutchMCPServer
 from clutch.seams import LocalFileSystem, SubprocessExec
 from clutch.service import ServiceClient, StateService
@@ -44,7 +42,7 @@ async def test_fileless_retry(tmp_path, monkeypatch):
         GIT_COMMITTER_NAME="Engine",
         GIT_COMMITTER_EMAIL="engine@example.org",
     )
-    git = Git(exec_, env=env, timeout=30, commit_lock=CommitLock(state, clock=lambda: datetime.now(UTC), sleep=asyncio.sleep))
+    git = Git(exec_, env=env, timeout=30)
     await git.init(repo, branch="main")
     (repo / "app.py").write_text("name = 'original'\n")
     (repo / "check.py").write_text("from app import name\nassert name == 'project'\n")

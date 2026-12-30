@@ -4,18 +4,16 @@
 # purpose: End-to-end check that UnifiedServe runs tickets from several real git projects in parallel, unlocks a cross-project dependent only after its dependency merges, and leaves each main clean with correct squash-merge trailers, treating the clutch checkout as an ordinary target.
 # relates: [clutch/git.py, clutch/lockfile.py, clutch/pipeline.py, clutch/seams.py, clutch/service.py, clutch/statedb.py, clutch/unified_serve.py]
 # owner: engine
-# verified: 882808aa
-# hash: 98d7e46a52ec743196cd71f791935ceec2f8785e987d6aa8a5f744bd5b7a56f7
+# verified: 2a074d51
+# hash: a42154e0bba3b8d2c5c2639f5e8122fe445b28b76d95e83f5c38d8e01968911c
 import asyncio
 import os
-from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
 import pytest
 
 from clutch import pipeline, service
 from clutch.git import Git
-from clutch.lockfile import CommitLock
 from clutch.seams import SubprocessExec
 from clutch.statedb import StateDB
 from clutch.unified_serve import UnifiedServe
@@ -48,7 +46,7 @@ async def test_parallel_projects(tmp_path, monkeypatch):
     monkeypatch.setattr(SubprocessExec, "replace", AsyncMock())
     monkeypatch.setattr(service, "upgrade_self", AsyncMock())
     monkeypatch.setattr(service.ServiceClient, "ping", AsyncMock())
-    git = Git(executor, env=env, timeout=30, commit_lock=CommitLock(tmp_path, clock=lambda: datetime.now(UTC), sleep=asyncio.sleep))
+    git = Git(executor, env=env, timeout=30)
     with StateDB(tmp_path / "state.duckdb") as db:
         ids = {}
         for slug in sorted(set(projects.values())):

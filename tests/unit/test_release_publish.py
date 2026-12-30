@@ -5,8 +5,8 @@
 # purpose: Publish keeps tagged builds and credentials isolated.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/providers.py, clutch/redact.py, clutch/release.py, clutch/runner.py]
 # owner: engine
-# verified: ea4fc926
-# hash: 2e9a1bfdb646aadeb3a884962fcd2c60d4cc432d83b20a133c46dabdcb5d498d
+# verified: 2a074d51
+# hash: f33fad5d055d40c580ff8d480d8574c8e8c702384e58b01afb4f6d8ccc4b0163
 
 import asyncio
 import io
@@ -23,7 +23,7 @@ from clutch.journal import EventType
 from clutch.providers import child_env
 from clutch.redact import Redactor
 from clutch.runner import Refusal
-from tests.unit.test_release import REPO, SHA, FakeLock
+from tests.unit.test_release import REPO, SHA
 
 DIST = Path("/state/dist")
 FILES = [".gitignore", "host-0.4.0-py3-none-any.whl", "host-0.4.0.tar.gz"]
@@ -52,7 +52,7 @@ def sdist(format=tarfile.PAX_FORMAT):
 def setup(upload=False, results=None, entries=FILES):
     cfg = NS(state_dir=Path("/state"), release=NS(publish=upload, pypi_token="PYPI_TOKEN", pre_build=[]), providers=[NS(auth="CLAUDE_KEY")])
     process = Exec(results if results is not None else [(0, "", ""), (0, "0.4.0\n", ""), (0, SHA, ""), (0, SHA, ""), (0, "", "")] + ([(0, "", "")] if upload else []))
-    git = Git(process, env=child_env(ENV, cfg), timeout=1, commit_lock=FakeLock())
+    git = Git(process, env=child_env(ENV, cfg), timeout=1)
     return cfg, process, git, NS(entries=lambda path: entries, read_bytes=lambda path: sdist() if path.name.endswith(".tar.gz") else b"wheel")
 
 

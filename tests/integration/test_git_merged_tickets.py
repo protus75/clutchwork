@@ -4,8 +4,8 @@
 # purpose: test git merged tickets
 # relates: [clutch/git.py, clutch/seams.py]
 # owner: engine
-# verified: 148a8874
-# hash: 2b7fdebc8f41a7d4927808fc5d740d2f74d45893c3c692bcfc5c973ff3ff9e8f
+# verified: 2a074d51
+# hash: 5a1459e1973ef5e1082852c57e837f5e956bd2ec4cfe8681a504115d4ec34da0
 import asyncio
 import os
 import subprocess
@@ -32,5 +32,5 @@ def test_first_parent(tmp_path):
         git("add", "file")
         git("commit", "-m", message)
         shas.append(git("rev-parse", "HEAD"))
-    result = asyncio.run(Git(SubprocessExec(), env=os.environ, timeout=10, commit_lock=None).merged_tickets(tmp_path))
+    result = asyncio.run(Git(SubprocessExec(), env=os.environ, timeout=10).merged_tickets(tmp_path))
     assert result == [(shas[0], "a"), (shas[1], "b")]

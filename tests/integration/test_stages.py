@@ -5,8 +5,8 @@
 # purpose: Tests Implement -> Check -> Review stage transitions with the scripted fake LLM, including gates, outbox lifts, base-red verification and registered report artifacts
 # relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/driver.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/llm.py]
 # owner: clutch/stages.py
-# verified: 4309497d
-# hash: 182a213b999861ebaf01f62c91701d74184be07431ecfab2b75aae9c8dff54f3
+# verified: 2a074d51
+# hash: 605c4e19b76d2c8d1b88d96a0ef91b8229a00d310d0722492feb27a2ab941e6d
 
 import asyncio
 import json
@@ -45,7 +45,6 @@ from clutch.stages import (
 )
 from clutch.tickets import TicketInvalid, validate_ticket
 from tests.config_fixture import build_config
-from tests.misc_helpers import commit_lock
 from tests.spool_captures import list_captures, read_capture
 from tests.stages_helpers import (
     CONFIG,

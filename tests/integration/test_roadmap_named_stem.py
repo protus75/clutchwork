@@ -4,8 +4,8 @@
 # purpose: Tests that roadmap authoring renames a row whose stem is already used, gives it a fresh -rN stem and updates the rows that depend on it
 # relates: [clutch/box.py, clutch/git.py, clutch/journal.py, clutch/roadmap.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/roadmap.py
-# verified: 18f3cf87
-# hash: 44bea68ed1d3211b7d5e075216f99bf9f3685bad11f26a5211fb637ecfafcd0a
+# verified: 2a074d51
+# hash: 9a67bdf381039310df3ebeda17ae9a076f94bf75407cbe4755f1d2d14a221830
 import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -14,7 +14,7 @@ import pytest
 
 from clutch import roadmap
 from clutch.box import Box
-from clutch.git import CommitLock, Git
+from clutch.git import Git
 from clutch.journal import EventType, Journal
 from clutch.seams import LocalFileSystem, SubprocessExec
 from tests.cli_helpers import ENV
@@ -62,7 +62,7 @@ def setup_repo(tmp_path, collision):
     def clock():
         return datetime.now(UTC)
 
-    git = Git(SubprocessExec(), env=ENV, timeout=10, commit_lock=CommitLock(tmp_path / "state", clock=clock, sleep=asyncio.sleep))
+    git = Git(SubprocessExec(), env=ENV, timeout=10)
     run(git.init(tmp_path, branch="main"))
     path = tmp_path / roadmap.ROADMAP
     path.parent.mkdir()

@@ -5,8 +5,8 @@
 # purpose: Tests `release publish` through the CLI and real git: token passed only to the upload, the publish-disabled report, refusals, the release signal, and dev.py publish removal
 # relates: [clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/seams.py, dev.py, tests/integration/test_cli.py]
 # owner: clutch/__main__.py
-# verified: ea4fc926
-# hash: be9406944005fcdb4ea2585fcb4f64ea66625654a2e11c2595d056d04b8a8d04
+# verified: 2a074d51
+# hash: 8a4fc69d54eeb595520b1078360cd45d45daf84e90b4d50a15370f876b4ca013
 
 import asyncio
 import tarfile
@@ -18,7 +18,7 @@ import dev
 from clutch.__main__ import main
 from clutch.git import Git
 from clutch.journal import Journal
-from clutch.lockfile import CommitLock, Lockfile
+from clutch.lockfile import Lockfile
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import CONFIG, ENV
 from tests.integration.test_release import clock, repository  # noqa: F401
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.disk_io_skip
 
 @pytest.fixture
 def published_repo(tmp_path, monkeypatch):
-    git = Git(SubprocessExec(), env=ENV, timeout=10, commit_lock=CommitLock(tmp_path / ".clutch/state", clock=clock, sleep=asyncio.sleep))
+    git = Git(SubprocessExec(), env=ENV, timeout=10)
 
     def call(*args):
         return asyncio.run(git._run(tmp_path, *args)).strip()

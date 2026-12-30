@@ -4,8 +4,8 @@
 # purpose: Checks the admission rules behind ticket and box menu verbs (order, lint, run, review, triage, dismiss), and that the snapshot and intake share one pending-ticket plan
 # relates: [clutch/__main__.py, clutch/box.py, clutch/journal.py, clutch/observe.py, clutch/runner.py, clutch/status.py, clutch/tickets.py, clutch/triage.py]
 # owner: engine
-# verified: 290c435a
-# hash: e0ff44c3d16e8fc18b48bf734a6b3630b0a224a477d57fa9a3254e7e1b1be099
+# verified: 2a074d51
+# hash: fa828df6c983d44fe314b246ae8083924b24346ddbfc2817136013e057abae06
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -244,7 +244,6 @@ def test_snapshot_reads_one_porcelain_and_shared_graphs(monkeypatch, count, inva
 @pytest.mark.parametrize("settled", [False, True])
 def test_intake_and_snapshot_share_pending_plan(monkeypatch, settled):
     from clutch import observe, tickets
-    from tests.unit.test_intake_plan import Lock
 
     root = Path("/fake")
     rel = tickets.ticket_path("item")
@@ -262,8 +261,7 @@ def test_intake_and_snapshot_share_pending_plan(monkeypatch, settled):
     monkeypatch.setattr(tickets, "lint_findings", lambda *a: [])
     monkeypatch.setattr(tickets, "evidence_findings", lambda *a, **kw: [])
     listing = f" M {rel}\nA  tickets/item/evidence/log\n"
-    git = GitFake(main_write=Lock, status_porcelain=listing, _run="tickets/item/evidence/log\0")
-    git._commit_lock = Lock()
+    git = GitFake(status_porcelain=listing, _run="tickets/item/evidence/log\0")
     git._commit = AsyncMock(return_value="committed")
     history = [event("already_satisfied")] if settled else []
     journal = NS(read=lambda: history, append=lambda *a, **kw: None)

@@ -4,8 +4,8 @@
 # purpose: Checks that meta refresh works while another writer holds the lockfile, that meta fill refuses, and that refresh refuses when commit.lock is held
 # relates: [clutch/__main__.py, clutch/lockfile.py, clutch/meta.py, tests/integration/test_cli.py, tests/integration/test_git_tree_id.py]
 # owner: clutch/meta.py
-# verified: ae1a5a3b
-# hash: e460e51f4022fe94d84e75129f762b5deae8141c31045a9b5401399bbc9cdcca
+# verified: 2a074d51
+# hash: ecefba4919540a1c9374b2cc7934323076a9537ade877445c5ad9ddc085d8931
 import asyncio
 
 import pytest
@@ -43,20 +43,3 @@ def test_refresh_and_fill_with_writer_held(tmp_path, capsys):
         assert "distinct-holder" in capsys.readouterr().err
     finally:
         holder.release()
-
-
-def test_refresh_refuses_when_commit_lock_is_held(tmp_path, monkeypatch, capsys):
-    import fcntl
-    from datetime import datetime, timedelta, timezone
-
-    repo, _ = setup_repo(tmp_path)
-    (repo / "config.yaml").write_text(CONFIG)
-    state = repo / ".clutch/state"
-    state.mkdir(parents=True)
-    lock_path = state / "commit.lock"
-    with lock_path.open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        times = iter((now, now + timedelta(seconds=61)))
-        assert main(["meta", "refresh"], cwd=repo, env=ENV, clock=lambda: next(times)) == 2
-    assert "commit.lock is held" in capsys.readouterr().err

@@ -5,8 +5,8 @@
 # purpose: Checks that each row's snapshot menu action states match what the real ticket and box verbs admit, across ticket states and with or without the drain lock held, and pins verb refusal and lint summary output.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/observe.py, clutch/reconcile.py]
 # owner: clutch/observe.py
-# verified: ff6ac88d
-# hash: 35cae312c409aaeca102f345db86957730c966df546187dab0281f0befb487ad
+# verified: 2a074d51
+# hash: 64b33efb10228c3f7e65e384f606ce797c5c2ab8811230609c002e90fd41a2dd
 
 import asyncio
 from types import SimpleNamespace as NS
@@ -24,7 +24,6 @@ from clutch.lockfile import Lockfile
 from clutch.seams import LocalFileSystem, SubprocessExec
 from tests.cli_helpers import ENV
 from tests.drain_helpers import Clock, confirmed, make_root
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -33,7 +32,7 @@ pytestmark = pytest.mark.disk_io_skip
 def world(tmp_path):
     root = make_root(tmp_path)
     state = root / ".clutch/state"
-    git = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(state))
+    git = Git(SubprocessExec(), env=ENV, timeout=30)
     journal = Journal(state, Clock())
     fs = LocalFileSystem()
     checkout = NS(repo=root, git=git, journal=journal, fs=fs, config=load_config(None, cwd=root), clock=Clock(), env=ENV, sleep=None)

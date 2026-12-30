@@ -4,17 +4,15 @@
 # purpose: End-to-end check of unified serve against a real git repo: an impromptu row preempts the queue while a run is active, stale revisions are refreshed onto the new base, and all three tickets merge cleanly onto main.
 # relates: [clutch/git.py, clutch/lockfile.py, clutch/pipeline.py, clutch/seams.py, clutch/statedb.py, clutch/unified_serve.py]
 # owner: engine
-# verified: 86e3c09f
-# hash: 3773afd54a9df59ba780989194b1bfbc3aebd090a3f0f59d3f0a5593fb848ae2
+# verified: 2a074d51
+# hash: 57058792cea9febed418008ccdcc2aa509751f3a1517395dd7a5d0b8cddfe467
 import asyncio
 import os
-from datetime import UTC, datetime
 
 import pytest
 
 from clutch import pipeline as p
 from clutch.git import Git
-from clutch.lockfile import CommitLock
 from clutch.seams import SubprocessExec
 from clutch.statedb import StateDB
 from clutch.unified_serve import UnifiedServe
@@ -35,7 +33,7 @@ async def test_fileless_preemption_and_refresh(tmp_path):
         GIT_COMMITTER_EMAIL="engine@example.org",
     )
     exec_ = SubprocessExec()
-    git = Git(exec_, env=env, timeout=30, commit_lock=CommitLock(tmp_path, clock=lambda: datetime.now(UTC), sleep=asyncio.sleep))
+    git = Git(exec_, env=env, timeout=30)
     await git.init(repo, branch="main")
     (repo / "a.py").write_text("value = 0\n")
     await git.add(repo, ["a.py"])

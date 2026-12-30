@@ -4,8 +4,8 @@
 # purpose: Checks how view group subcommands parse, that the old ungrouped names are refused, the refusal messages, dispatch output and the optional git lock setting
 # relates: [clutch/__main__.py, clutch/observe.py]
 # owner: clutch/__main__.py
-# verified: 6a2c89a7
-# hash: 596e6c565479a147fcc8ef04e8f84d011a36d0679bf2e328be956ce17defc878
+# verified: 2a074d51
+# hash: eb753091042fcc93774ddc95e8eecd550fd0afe7c285ecd4f44947548d3c6b46
 import argparse
 import json
 from types import SimpleNamespace
@@ -69,8 +69,7 @@ def test_dispatch_and_optional_locks(tmp_path, monkeypatch, capsys):
             return []
 
     monkeypatch.setattr(entry, "Journal", Journal)
-    for name in ("CommitLock", "SubprocessExec"):
-        monkeypatch.setattr(entry, name, lambda *a, **kw: object())
+    monkeypatch.setattr(entry, "SubprocessExec", lambda *a, **kw: object())
     envs = []
     monkeypatch.setattr(entry, "Git", lambda *a, **kw: envs.append(kw["env"]) or object())
     calls = []

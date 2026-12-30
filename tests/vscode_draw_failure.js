@@ -23,7 +23,7 @@ const context = {
 };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'vscode-clutchwork', 'media', `${view}.js`), 'utf8'), context);
 const snapshots = {
-	view: { counts: {}, help: { engine: { text: 'engine' }, commit: { text: 'commit' } }, headerHelp: { engine: 'engine', commit: 'commit' }, rows: [], verdictDecisions: [] },
+	view: { counts: {}, help: { engine: { text: 'engine' } }, headerHelp: { engine: 'engine' }, rows: [], verdictDecisions: [] },
 	box: { box: [], boxCounts: {}, boxHeaderHelp: {}, help: {} },
 	detail: { rows: [] },
 };

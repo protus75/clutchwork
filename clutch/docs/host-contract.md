@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: 4309497d
-hash: a42218dcb8b89b1906e2b426ad3a7fa96cfe384f48c8547fae895a42ab471667
+verified: 2a074d51
+hash: 212257c312aeeec7ef2b8f6540ddd1723f16d1c5da0180353e13286001b64912
 -->
 # Host contract
 
@@ -146,7 +146,7 @@ Optionally run `clutch host antigravity` to install the plugin and its MCP dashb
 The configured `state_dir` holds the journal, box queue, quarantine ledgers,
 evidence captures and engine log. Relative paths resolve from the selected
 config file's directory. `<state_dir>/clutch.lock` uses an advisory flock for
-engine writes; `<state_dir>/commit.lock` serializes git writes. If a lock is held,
+engine writes. If the lock is held,
 wait for or stop its holder; never delete the lockfile. To upgrade or rollback,
 change the dependency pin, run `uv sync` and restart. See [Instance custody](#instance-custody)
 for instance ownership and further details.
@@ -452,7 +452,7 @@ restarts itself when its `clutch/` tree changes.
 `<state_dir>/clutch.lock` uses advisory flock before writes and records instance_id,
 pid, host, state_dir, started_at and verb. The verb determines whether the holder consumes control requests. Kernel release on
 process death governs correctness, never stale-pid adoption. On LockHeld wait
-for or stop the holder; never delete the lockfile. Child descriptors do not pin it. Git writes take `<state_dir>/commit.lock` with a 60-second wait.
+for or stop the holder; never delete the lockfile. Child descriptors do not pin it.
 State dir owns journal, box queue, quarantine ledgers, evidence captures and engine
 log. Decisions and tombstones are committed under
 `tickets/decisions/`, so dedup memory travels with the repo. Config is re-read at

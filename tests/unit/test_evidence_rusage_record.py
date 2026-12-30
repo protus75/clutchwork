@@ -5,8 +5,8 @@
 # purpose: Resource usage survives successful and exceptional provider calls.
 # relates: [clutch/evidence/schema.py, clutch/git.py, clutch/providers.py, tests/unit/test_evidence_envelope.py]
 # owner: engine
-# verified: 0a308920
-# hash: 2abbdb350216e18756fd3989cd38212e4bd4cb490a74d6cd03fc2b3306cdc9c6
+# verified: 2a074d51
+# hash: 4fa1d2651a5b131a61ce2d614246381c5c1220d1ba314ec765bbde209d6199f3
 
 import asyncio
 
@@ -22,7 +22,7 @@ USAGE = {"user_s": 1.5, "sys_s": 0.25, "max_rss_kb": 20480}
 
 def invoke(rig, *, capture=True):
     adapter = rig.client._adapters["claude"]
-    evidence = CallCapture(KEY, "ticket", ("claude",), "first", Git(rig.exec, env=ENV, timeout=10, commit_lock=None), rig.clock) if capture else None
+    evidence = CallCapture(KEY, "ticket", ("claude",), "first", Git(rig.exec, env=ENV, timeout=10), rig.clock) if capture else None
     return asyncio.run(adapter.invoke(rig.request(), "requested-claude", capture=evidence))
 
 

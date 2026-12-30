@@ -5,8 +5,8 @@
 # purpose: Unit tests that Rework's ticket-file writes are made under the commit lock through the shared Git.commit_edit owner.
 # relates: [clutch/rework.py, clutch/git.py]
 # owner: engine
-# verified: 11213934
-# hash: 8db7f934057d0d912f2dd2740be104555cf183233f33a958a3b9278deeee1b8d
+# verified: 2a074d51
+# hash: 2649fa16e4c66fb438189115bff86f8945b0d071fd2fbf8ff152c1462618f004
 
 import asyncio
 from pathlib import Path
@@ -29,22 +29,11 @@ def test_callback_never_reenters_writer_lock(tmp_path, monkeypatch, case):
     order = ReworkOrder(action="split", tickets=[{"stem": stem, "ticket": text} for stem, text in proposals], stem="item", attempt=0, produced_by_spec_version=1, produced_at_sha="abc")
     result = StageResult(outcome="ok", artifact=order, cost=Cost(), findings=[])
 
-    class Lock:
-        held = False
-
-        async def __aenter__(self):
-            assert not self.held, "recursive writer lock"
-            self.held = True
-
-        async def __aexit__(self, *args):
-            self.held = False
-
-    lock = Lock()
-    git = Git(None, env={}, timeout=None, commit_lock=lock)
+    git = Git(None, env={}, timeout=None)
     commits = []
 
     async def commit(root, message, *, only):
-        assert lock.held and git.main_write().locked()
+        assert git.main_write().locked()
         commits.append(message)
         if case == "partial" and message.endswith(": rework"):
             raise RuntimeError("publication failed")
@@ -60,11 +49,11 @@ def test_callback_never_reenters_writer_lock(tmp_path, monkeypatch, case):
         return files[tmp_path / args[1].removeprefix("HEAD:")].decode()
 
     def write(path, data):
-        assert lock.held and git.main_write().locked()
+        assert git.main_write().locked()
         files[path] = data
 
     def remove(path):
-        assert lock.held and git.main_write().locked()
+        assert git.main_write().locked()
         del files[path]
 
     async def effect(action, **kwargs):

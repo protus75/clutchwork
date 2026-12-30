@@ -4,8 +4,8 @@
 # purpose: Checks intake plan decisions for each pending ticket (stamping, lint refusal, settled tickets), refusal of stray staged paths, and commits that include evidence paths
 # relates: [clutch/journal.py, clutch/tickets.py]
 # owner: engine
-# verified: c3c5fa35
-# hash: 0a67a71e585fc11360c2ae3bc96aeb1896a1f5a12293652ac9d026696a6695ea
+# verified: 2a074d51
+# hash: 146532846ca6271af27f1f919fa0552d8fab930d0e3699be207bff94448907fe
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,17 +15,6 @@ import pytest
 from clutch import tickets
 from clutch.journal import EventType
 from tests.git_fake import GitFake
-
-
-class Lock:
-    async def _sleep(self, seconds):
-        pass
-
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *args):
-        pass
 
 
 def make_git(entries, evidence):
@@ -38,8 +27,7 @@ def make_git(entries, evidence):
         commits.append((message, only))
         return "commit-sha"
 
-    git = GitFake(main_write=Lock, status_porcelain=lambda repo: "".join(f"{status} {path}\n" for status, path in entries), _run=run)
-    git._commit_lock = Lock()
+    git = GitFake(status_porcelain=lambda repo: "".join(f"{status} {path}\n" for status, path in entries), _run=run)
     git._commit = commit
     git.commits = commits
     return git

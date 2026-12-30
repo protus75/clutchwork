@@ -5,8 +5,8 @@
 # purpose: Runs the production serve soak harness and checks 24-hour member evidence, worker recovery, conflict rungs, refusal of semantic integration red, false-green refusal, owned lifetime cleanup and reproducible reports
 # relates: [clutch/__main__.py, clutch/audit.py, clutch/daemon.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/mergequeue.py]
 # owner: engine
-# verified: 5214eb3e
-# hash: 285c5ffd6b70c094bab7e79dcf7d19c49da460afb31b547eca281e08aced78d8
+# verified: 2a074d51
+# hash: c1f16e7283a94dc18e3fa6e99e401e8467e41f133263beb660074db9beb41880
 
 import asyncio
 import json
@@ -30,7 +30,6 @@ from clutch.stages import read_review
 from clutch.tickets import parse_ticket, ticket_path
 from tests.harness import daemon_soak as soak
 from tests.harness.daemon_soak import DAEMON_SOAK_MEMBERS
-from tests.misc_helpers import commit_lock
 from tests.spool_captures import read_capture, write_capture
 
 pytestmark = pytest.mark.disk_io_skip
@@ -368,7 +367,7 @@ async def test_daemon_soak_cleans_up_owned_lifetimes(tmp_path, monkeypatch, case
 
 @pytest.mark.asyncio
 async def test_daemon_soak_is_rederivable(tmp_path):
-    git = Git(SubprocessExec(), env=os.environ, timeout=30, commit_lock=commit_lock(tmp_path / ".clutch/state"))
+    git = Git(SubprocessExec(), env=os.environ, timeout=30)
     before = await git.rev_parse(Path(__file__).resolve().parents[2], "HEAD")
     first = await soak.produce(tmp_path / "first")
     second = await soak.produce(tmp_path / "second")

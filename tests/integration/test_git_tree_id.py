@@ -4,21 +4,20 @@
 # purpose: test git tree id
 # relates: [clutch/git.py, clutch/seams.py, tests/integration/test_git.py]
 # owner: engine
-# verified: 148a8874
-# hash: a0bc26015287440bfe80c35b4e8948b0da73b01e8c6551c324290e89e7987975
+# verified: 2a074d51
+# hash: c07bff3fdd561dbad10272d2c20271ffc9b6f5072bd50d02a0ea5e8cebe15df2
 import asyncio
 import os
 
 from clutch.git import Git
 from clutch.seams import SubprocessExec
-from tests.integration.test_git import commit_lock
 
 
 def setup_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
-    git = Git(SubprocessExec(), env=env, timeout=30.0, commit_lock=commit_lock(tmp_path / ".clutch/state"))
+    git = Git(SubprocessExec(), env=env, timeout=30.0)
     return repo, git
 
 

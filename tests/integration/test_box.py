@@ -4,8 +4,8 @@
 # purpose: Tests the Suggestion Box: the signature recipe, enqueue dedup and validation, durability, the decision registry format, reopening a tombstone after re-reports and its crash replay, and sequence claims
 # relates: [clutch/box.py, clutch/daemon.py, clutch/git.py, clutch/inbox.py, clutch/journal.py, clutch/llm.py, clutch/seams.py, tests/integration/test_drain.py]
 # owner: clutch/box.py
-# verified: a6bd6060
-# hash: f83fb81b0b57db99800cdd725fe7b4b547d63c70af0c57e7e290ea96dd69694f
+# verified: 2a074d51
+# hash: 94e8a3f3cf40575a241662eeffecd91497eb956842ffffcfe27ff425a9a85765
 import asyncio
 import hashlib
 import json
@@ -30,7 +30,6 @@ from clutch.box import (
 )
 from clutch.git import Git
 from clutch.seams import LocalFileSystem, SubprocessExec
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -198,10 +197,7 @@ def test_tombstone_rereports_reopen_at_threshold(tmp_path, monkeypatch):
     assert signal.key == f"tombstone-reopen/{id}/3" and signal.type == EventType.SIGNAL and signal.ticket is None
     assert observed == [signal.body] == [{"kind": "tombstone_auto_reopened", "box_id": id, "signature": message.signature, "reports": 3}]
     assert path.read_bytes() == committed_bytes
-    assert (
-        asyncio.run(Git(SubprocessExec(), env=os.environ, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))._run(root, "show", f"HEAD:{record_path(f'tombstone-{id}')}")).encode()
-        == committed_bytes
-    )
+    assert asyncio.run(Git(SubprocessExec(), env=os.environ, timeout=30)._run(root, "show", f"HEAD:{record_path(f'tombstone-{id}')}")).encode() == committed_bytes
     restarted = storm_producer(root=box.root, fs=box.fs, journal=Journal(root / ".clutch/state", clock), clock=clock)
     before = restarted._rereport.journal.read()
     for _ in range(3):

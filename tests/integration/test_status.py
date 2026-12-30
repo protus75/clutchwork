@@ -5,8 +5,8 @@
 # purpose: Tests that `view status` renders its sections, tombstones, Suggestion Box, scorecard, provenance and verdict decisions from journal and box reads that write nothing.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/daemon.py, clutch/effects.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py]
 # owner: clutch/status.py
-# verified: a6bd6060
-# hash: bf661a6fd61d30aeaeeaa89f20c89adfab65f8269ad79b80b65fb794e4e5cc77
+# verified: 2a074d51
+# hash: cc8f9446b95ba9e882911699e5197ed578ccda53498534519c6ef1c1aefcfed2
 
 import asyncio
 import re
@@ -31,7 +31,7 @@ from clutch.status import project, reject_queue, render
 from tests.cli_helpers import ENV
 from tests.drain_helpers import Clock, make_root
 from tests.integration.test_scorecard import invoice, review, rows
-from tests.misc_helpers import PROPOSAL, commit_lock, completed, merged, rig
+from tests.misc_helpers import PROPOSAL, completed, merged, rig
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -70,7 +70,7 @@ def test_status_surfaces_confirmed_class_tombstones(tmp_path, monkeypatch, capsy
 
     monkeypatch.setattr(LocalFileSystem, "write", forbidden)
     monkeypatch.setattr(Journal, "append", forbidden)
-    git = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))
+    git = Git(SubprocessExec(), env=ENV, timeout=30)
     provenance = {"head": asyncio.run(git.rev_parse(root, "HEAD")), "spec_version": load_spec((runner.SPECS_DIR / "retro.md").read_text()).meta.version, "at": clock().isoformat()}
     status = project(journal.read(), box=box, policy=policy, provenance=provenance)
     assert status.tombstones == tuple((m.id, m.message_class, 0) for m in box.messages()[:2])

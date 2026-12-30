@@ -6,7 +6,6 @@ import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
 
-from clutch.lockfile import CommitLock
 from clutch.seams import ProcessExec
 
 
@@ -39,9 +38,8 @@ def _ref(name: str) -> str:
 
 
 class Git:
-    def __init__(self, exec_: ProcessExec, *, env: Mapping[str, str], timeout: float | None, commit_lock: CommitLock) -> None:
+    def __init__(self, exec_: ProcessExec, *, env: Mapping[str, str], timeout: float | None) -> None:
         self._main_write = asyncio.Lock()
-        self._commit_lock = commit_lock
         self._exec = exec_
         self._env = env
         self._timeout = timeout
@@ -101,24 +99,21 @@ class Git:
         return await self._run(dir, "diff", "--stat", f"{_ref(base)}...{_ref(stem)}")
 
     async def add(self, dir: Path, paths: Sequence[str]) -> None:
-        async with self._commit_lock:
-            await self._run(dir, "add", "--", *paths)
+        await self._run(dir, "add", "--", *paths)
 
     async def commit(self, dir: Path, message: str, *, only: Sequence[str] = ()) -> str:
-        async with self._commit_lock:
-            return await self._commit(dir, message, only=only)
+        return await self._commit(dir, message, only=only)
 
     async def commit_edit(self, dir: Path, message: str, *, only: Sequence[str], edit: Callable[[], Awaitable[None]]) -> str:
-        """Edit and commit exact paths under both locks.
+        """Edit and commit exact paths under main_write.
 
         The callback must not call a lock-taking Git writer, invoke a model, or run checks.
         """
         if not only:
             raise ValueError("commit_edit requires exact paths")
         async with self.main_write():
-            async with self._commit_lock:
-                await edit()
-                return await self._commit(dir, message, only=only)
+            await edit()
+            return await self._commit(dir, message, only=only)
 
     async def _commit(self, dir: Path, message: str, *, only: Sequence[str] = ()) -> str:
         if only:
@@ -208,8 +203,7 @@ class Git:
             raise RebaseRefused(argv, rc, out, err)
 
     async def restore(self, dir: Path, paths: Sequence[str], *, source: str) -> None:
-        async with self._commit_lock:
-            await self._run(dir, "restore", "--source", _ref(source), "--staged", "--worktree", "--", *paths)
+        await self._run(dir, "restore", "--source", _ref(source), "--staged", "--worktree", "--", *paths)
 
     async def reset_hard(self, dir: Path, rev: str) -> None:
         await self._run(dir, "reset", "--hard", _ref(rev))
@@ -236,9 +230,8 @@ class Git:
 
     async def merge_squash(self, dir: Path, branch: str, message: str) -> str:
         async with self.main_write():
-            async with self._commit_lock:
-                await self._run(dir, "merge", "--squash", _ref(branch))
-                return await self._commit(dir, message)
+            await self._run(dir, "merge", "--squash", _ref(branch))
+            return await self._commit(dir, message)
 
     async def push(self, dir: Path, remote: str, branch: str) -> None:
         await self._run(dir, "push", _ref(remote), _ref(branch))

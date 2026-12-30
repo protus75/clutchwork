@@ -4,8 +4,8 @@
 # purpose: Tests the observe snapshot and watch projections: queue order, lock holder, recent steps, menu availability, badges, box rows, holds and the read-only view verbs
 # relates: [clutch/__main__.py, clutch/box.py, clutch/git.py, clutch/help.py, clutch/lockfile.py, clutch/observe.py, clutch/rework.py, clutch/seams.py]
 # owner: clutch/observe.py
-# verified: 040a4efe
-# hash: c8edb38cbbca96e15073926f60215968e9a7f8dc79b2e2cb2f06478e07486a15
+# verified: 2a074d51
+# hash: 4a6dc91b04722ec5026822325591ebc942d3ae985ddbd4ba25fdc5f65a15150b
 import fcntl
 import json
 import os
@@ -794,7 +794,6 @@ def test_snapshot_review_locks_for_changed_evidence(tmp_path):
     from clutch.seams import SubprocessExec
     from tests.cli_helpers import ENV
     from tests.drain_helpers import Clock, commit_ticket, confirmed, make_root
-    from tests.misc_helpers import commit_lock
 
     root = make_root(tmp_path)
     commit_ticket(root, "candidate", confirmed())
@@ -805,7 +804,7 @@ def test_snapshot_review_locks_for_changed_evidence(tmp_path):
     subprocess.run(["git", "-C", str(root), "commit", "-m", "evidence"], env=ENV, check=True, capture_output=True)
     evidence.write_text("changed")
     state = root / ".clutch/state"
-    git = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(state))
+    git = Git(SubprocessExec(), env=ENV, timeout=30)
     ctx = watch.Context(root, state, root / "config.yaml", SubprocessExec(), git, ENV)
     lock = Lockfile(state, verb="drain", instance_id="test", clock=Clock())
     lock.acquire()
@@ -817,36 +816,12 @@ def test_snapshot_review_locks_for_changed_evidence(tmp_path):
         lock.release()
 
 
-def test_snapshot_commit_lock_display(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
-    ctx = watch.Context(tmp_path, tmp_path / "state", tmp_path / "config.yaml", None, None, None)
-    ctx.state.mkdir()
-    monkeypatch.setattr(watch, "load_tickets", lambda *args: ({}, {}))
-    monkeypatch.setattr(watch, "committed_ticket_shas", lambda *args: {})
-    monkeypatch.setattr(watch, "uncommitted_tickets", lambda *args: (set(), set()))
-    monkeypatch.setattr(watch, "commits", lambda *args: {})
-    assert watch.snapshot(ctx)["commitLock"] == ""
-    path = ctx.state / "commit.lock"
-    path.write_text("")
-    assert watch.snapshot(ctx)["commitLock"] == ""
-    started = "2026-01-01T00:00:00+00:00"
-    path.write_text(json.dumps({"pid": os.getpid(), "started_at": started}))
-    original = watch.Path.read_bytes
-    monkeypatch.setattr(watch.Path, "read_bytes", lambda self: b"python\0-m\0clutch\0review\0stem\0" if str(self) == f"/proc/{os.getpid()}/cmdline" else original(self))
-    holder = path.open("r")
-    fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    assert watch.snapshot(ctx)["commitLock"] == f"review since {watch.clock(started)} (pid {os.getpid()})"
-    holder.close()
-
-
 def test_draft_assessment_menu_tracks_snapshot_draft(tmp_path):
     from clutch import observe
     from clutch.git import Git
     from clutch.seams import SubprocessExec
     from tests.cli_helpers import ENV, git_out
     from tests.drain_helpers import confirmed, make_root
-    from tests.misc_helpers import commit_lock
 
     root = make_root(tmp_path)
     for stem, state in (("committed-draft", "draft"), ("confirmed-ticket", "confirmed"), ("untracked-draft", "draft")):
@@ -857,7 +832,7 @@ def test_draft_assessment_menu_tracks_snapshot_draft(tmp_path):
             git_out(root, "add", str(path.relative_to(root)))
     git_out(root, "commit", "-m", "tickets")
     state = root / ".clutch/state"
-    git = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(state))
+    git = Git(SubprocessExec(), env=ENV, timeout=30)
     ctx = observe.Context(root, state, root / "config.yaml", SubprocessExec(), git, ENV)
     rows = {row["stem"]: row for row in observe.snapshot(ctx)["rows"]}
     assert {stem: rows[stem]["menu"]["clutchAskDrafts"] for stem in ("committed-draft", "untracked-draft", "confirmed-ticket")} == {

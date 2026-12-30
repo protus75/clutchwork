@@ -5,8 +5,8 @@
 # purpose: Scripted calls distinguish release ordering, isolation, and refusal paths.
 # relates: [clutch/__main__.py, clutch/git.py, clutch/release.py, clutch/runner.py]
 # owner: engine
-# verified: 9a610809
-# hash: 44be2191cb3c1ce6c2116cceea022c2c188776c520d186855fcebe2867a0cacb
+# verified: 2a074d51
+# hash: 9582f29ddd9a3e00265829fc9258c7b2a6cbc1887a33fe05bd8220f730222174
 
 import asyncio
 from datetime import date
@@ -23,14 +23,6 @@ from clutch.runner import Refusal
 REPO = Path("/repo")
 SHA = "abc1234"
 STATUS = ["git", "-C", "/repo", "--no-optional-locks", "status", "--porcelain", "--", "pyproject.toml", "uv.lock", "CHANGELOG.md"]
-
-
-class FakeLock:
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *args):
-        pass
 
 
 class FakeExec:
@@ -64,7 +56,7 @@ def setup(results=None, version="0.2.0"):
             (0, "", ""),
         ]
     )
-    return process, Git(process, env={"SAFE": "yes"}, timeout=1, commit_lock=FakeLock())
+    return process, Git(process, env={"SAFE": "yes"}, timeout=1)
 
 
 def invoke(process, git, part="minor"):

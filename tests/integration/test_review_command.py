@@ -5,8 +5,8 @@
 # purpose: Tests `clutch ticket review`: it reviews the committed ticket, journals the verdict, handles checkout and commit locks, provisional dependencies, prior findings and named-only intake
 # relates: [clutch/__main__.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/reconcile.py, clutch/requisition.py, clutch/status.py]
 # owner: clutch/__main__.py
-# verified: 7ad3c1c2
-# hash: d7ed63dbdd1696d6436d69f60691f421734b590694aadf4ecb08d7dda0106c34
+# verified: 2a074d51
+# hash: f9684b1f22f466211716767b08db23c8a0e9d9e4bc2464dab7cffe6878c149ef
 
 import pytest
 
@@ -177,31 +177,6 @@ def test_review_does_not_reap_running_ticket(tmp_path, monkeypatch):
         assert last_states(journal.read())["other"] == "running"
     finally:
         lock.release()
-
-
-def test_review_commit_lock_timeout(tmp_path, monkeypatch, capsys):
-    import fcntl
-    from datetime import timedelta
-
-    from clutch import __main__ as entry
-    from clutch.lockfile import CommitLock
-
-    root = make_root(tmp_path)
-    commit_ticket(root, "candidate", confirmed())
-    path = root / "tickets/candidate/ticket.md"
-    path.write_text(path.read_text().replace("## Goal / Why", "## Goal / Why\nChanged."))
-    clock = Clock()
-
-    async def sleep(seconds):
-        clock.now += timedelta(seconds=seconds)
-
-    monkeypatch.setattr(entry, "CommitLock", lambda state, **kwargs: CommitLock(state, clock=clock, sleep=sleep))
-    (root / ".clutch/state").mkdir(parents=True, exist_ok=True)
-    with (root / ".clutch/state/commit.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        assert entry.main(["ticket", "review", "candidate"], cwd=root, env=ENV, clock=clock) == 2
-    assert "commit.lock" in capsys.readouterr().err
-    assert "Changed." not in git_out(root, "show", "main:tickets/candidate/ticket.md")
 
 
 def test_review_intakes_only_named_ticket(tmp_path, monkeypatch):

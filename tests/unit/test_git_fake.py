@@ -5,8 +5,8 @@
 # purpose: Contract tests for GitFake: its method signatures match Git, and its overrides, call recording, defaults and lock objects behave as specified
 # relates: [clutch/git.py, tests/git_fake.py]
 # owner: engine
-# verified: bc0baafb
-# hash: ae85b3636e38301fbbd628715a01b562b1a7ad308f8efb7e7e87bf72477e17b6
+# verified: 2a074d51
+# hash: 8f2ff88100a19639b3251c9db2b762d3711786ebe7aa1707c187ff11369c8ed8
 
 import asyncio
 import inspect
@@ -62,6 +62,5 @@ async def test_defaults_and_locks():
     assert await fake.ls_files(root) == []
     assert await fake.previous_release_tag(root) is None
     assert await fake.git_common_dir(root) == Path("/r/.git")
-    assert isinstance(fake._commit_lock, asyncio.Lock)
     assert isinstance(fake.main_write(), asyncio.Lock)
     assert fake.main_write() is fake.main_write()

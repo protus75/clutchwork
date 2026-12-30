@@ -5,8 +5,8 @@
 # purpose: Deterministic production soak harness that runs serve through worker-kill recovery, conflict-resolution and semantic integration-red members across 24 simulated hours and returns a validated DaemonSoakReport
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py]
 # owner: engine
-# verified: 4309497d
-# hash: d383d2a9470ad877b4cf5b432def8cebd786eca49d4d4b080f46b38eef865994
+# verified: 2a074d51
+# hash: a1c699e59489bf6d6047950899421734ef4cd67fc32fd24275b3884bc5065099
 
 import asyncio
 import json
@@ -32,7 +32,6 @@ from clutch.mergequeue import CONFLICT_FACTS, MERGE_REGATE
 from clutch.reconcile import RECOVERY_ALERT
 from clutch.seams import LocalFileSystem, SubprocessExec
 from clutch.stages import Invoice, read_review
-from tests.integration.test_git import commit_lock
 from tests.spool_captures import read_capture
 
 
@@ -212,7 +211,7 @@ class _Member:
             "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z",
             "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z",
         }
-        self.git = Git(self.exec, env=self.env, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))
+        self.git = Git(self.exec, env=self.env, timeout=30)
         self.command = [sys.executable, "verify.py"]
         self.owner = self.task = None
         self.lifetimes = []
@@ -703,7 +702,7 @@ async def _member_lifetime(member: _Member) -> DaemonSoakEntry:
 
 
 async def produce(root: Path) -> DaemonSoakReport:
-    git = Git(SubprocessExec(), env=os.environ, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))
+    git = Git(SubprocessExec(), env=os.environ, timeout=30)
     sha = await git.rev_parse(Path(__file__).resolve().parents[2], "HEAD")
     entries = [await _run_member(root, name) for name in DAEMON_SOAK_MEMBERS]
     return DaemonSoakReport(produced_by_spec_version=DAEMON_SOAK_SPEC_VERSION, produced_at_sha=sha, entries=entries)

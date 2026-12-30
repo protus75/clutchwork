@@ -5,8 +5,8 @@
 # purpose: Integration tests for checkpoint push: merge and settled triggers, journaled effect intent and completion, failed-push refire with redacted Box reports and storm occurrences, crash replay, and dormant versus serve-active wiring
 # relates: [clutch/__main__.py, clutch/checkpoint.py, clutch/daemon.py, clutch/effects.py, clutch/enginelog.py, clutch/git.py, clutch/journal.py]
 # owner: clutch/checkpoint.py
-# verified: ff6ac88d
-# hash: 663d76b4da23da53ccf648df7dd98e13b942fa98e51b5b675755cb92d7f54b18
+# verified: 2a074d51
+# hash: 8a4ced4481e41f0ee0bc64bd39f03ec06bfacd9cc0ca47cc6ad41d4cb534458a
 
 import asyncio
 import hashlib
@@ -29,7 +29,6 @@ from clutch.storm import StormLedger, arrival_id
 from tests.cli_helpers import ENV, Clock, Stages, root, ticket, write
 from tests.daemon_helpers import CoreRig, assert_core_wiring
 from tests.loop_helpers import repository
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -67,7 +66,7 @@ class Rig:
     def __init__(self, path):
         self.path, self.time, self.exec = path, Time(), Exec()
         self.fs = LocalFileSystem()
-        self.git = Git(self.exec, env={"PATH": "/usr/bin"}, timeout=30, commit_lock=commit_lock(path / ".clutch/state"))
+        self.git = Git(self.exec, env={"PATH": "/usr/bin"}, timeout=30)
         self.log = EngineLog(path / "engine.log", Redactor({"KEY": SECRET}), self.time)
         self.slot = asyncio.Lock()
         self.restart()
@@ -459,7 +458,7 @@ def test_checkpoint_boundary_is_dormant(root, monkeypatch, verb):
             root,
             journal=rig.journal,
             effects=effects,
-            git=Git(exec_, env={"PATH": "/usr/bin"}, timeout=30, commit_lock=commit_lock(root / ".clutch/state")),
+            git=Git(exec_, env={"PATH": "/usr/bin"}, timeout=30),
             box=box,
             log=EngineLog(root / "checkpoint.log", Redactor({}), clock),
         )

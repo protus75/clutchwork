@@ -5,8 +5,8 @@
 # purpose: Unit tests for the MCP server's mutation tools: ticket authoring, lint, ordering, verdicts, the suggestion box, triage, engine start and control, retro, and domain-error projection. They use fake process, lock, and provider seams.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/control.py, clutch/hostfiles.py, clutch/journal.py, clutch/lockfile.py]
 # owner: engine
-# verified: 4309497d
-# hash: 4b5e88869741282a5cc5c3c6072e485a808affc0e2d49598c40da17f7f6ec498
+# verified: 2a074d51
+# hash: 7e69c38198513e350816d36983ed8b255ecf444637af18b7ea5a28c1d4778e45
 
 import asyncio
 import io
@@ -23,7 +23,7 @@ from clutch import __main__ as entry
 from clutch import box, control, mcp, observe, retro, runner, serve, tickets, triage
 from clutch.artifacts import Finding
 from clutch.journal import EventType, Journal
-from clutch.lockfile import CommitLockTimeout, LockHeld
+from clutch.lockfile import LockHeld
 from clutch.providers import ProviderSetupError
 from clutch.seams import ExecutableNotFound, LocalFileSystem
 from tests.config_helpers import VALID
@@ -368,7 +368,6 @@ def test_retro_idle_and_busy(rig, monkeypatch):
     "error",
     [
         LockHeld(Path("lock"), {"verb": "release"}),
-        CommitLockTimeout(Path("commit.lock"), None),
         tickets.IntakeRefused(Finding(code="intake", message="intake failed", paved_road="repair")),
         ProviderSetupError("provider unavailable"),
         ExecutableNotFound("missing executable"),

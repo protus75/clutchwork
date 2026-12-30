@@ -4,8 +4,8 @@
 # purpose: test main ticket group
 # relates: [clutch/__main__.py]
 # owner: clutch/__main__.py
-# verified: 0a308920
-# hash: a660d46332506d05753db9570673e4b9939eed603dd344871f1d6d34d8268a08
+# verified: 2a074d51
+# hash: 96be36898af81960f93d013e33531a49120417e6b9bd25d9ef3d052c4f391719
 import argparse
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -52,7 +52,7 @@ def test_ticket_new_needs_no_config(tmp_path):
 
 def setup(monkeypatch):
     monkeypatch.setattr(entry, "load_config", lambda *a, **kw: SimpleNamespace(state_dir="state", providers=[]))
-    for name in ("Journal", "CommitLock", "SubprocessExec"):
+    for name in ("Journal", "SubprocessExec"):
         monkeypatch.setattr(entry, name, lambda *a, **kw: object())
 
 

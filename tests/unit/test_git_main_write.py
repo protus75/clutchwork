@@ -4,8 +4,8 @@
 # purpose: Checks Git.main_write is a per-instance lock that serializes squash merges, roadmap row writes and the dirty-checkout overlap check
 # relates: [clutch/git.py, clutch/merge.py, clutch/roadmap.py, tests/unit/test_roadmap_table.py]
 # owner: engine
-# verified: adec9e28
-# hash: 83ff4c216b6ed5103d99216568d20bc669f9adfc7f36262c8e30eebb27486fb3
+# verified: 2a074d51
+# hash: 1a3b62c3674de642fa9d929d25b6f962cc0a31dae24a05b0d8dd61e4e675df22
 import asyncio
 from types import SimpleNamespace as NS
 
@@ -24,7 +24,7 @@ class Exec:
 
 
 def make_git(events):
-    return Git(Exec(events), env={}, timeout=None, commit_lock=asyncio.Lock())
+    return Git(Exec(events), env={}, timeout=None)
 
 
 def test_lock_is_per_instance():

@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 6e840fbf
-hash: ff69db108ad4985703a9d4bafd58672a42fb4f05e87438ca7de28fd21703f5c7
+verified: 2a074d51
+hash: 2730653afa747df111376e2bad47e3364d1495ac78bc564578e5bfa1350ce0ff
 -->
 # How ClutchWork works
 
@@ -51,7 +51,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `context suggest <stem>` | no | Suggest ticket context from the index. |
 | `index build` | yes | Build or refresh the project index. |
 | `index query <text> [--limit N]` | no | Search indexed repository chunks. |
-| `meta refresh [paths]` | commit only | Insert or refresh metadata blocks under configured roots; refuse a named path selecting no tracked file under a configured root. |
+| `meta refresh [paths]` | no | Insert or refresh metadata blocks under configured roots; refuse a named path selecting no tracked file under a configured root. |
 | `meta check [paths]` | no | Report missing, malformed, empty-purpose and drifted blocks; refuse a named path selecting no tracked file under a configured root. |
 | `meta fill [paths]` | yes | Fill metadata using a read-only model; refuse a named path selecting no tracked file under a configured root. |
 | `view watch [--once]` | no | Prints a live text view of the configured host state, refreshing every three seconds unless `--once` is supplied. |
@@ -90,7 +90,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `config migrate` | no | Migrates a `schema_version: 0` config to the current schema. |
 | `ticket new <stem> --kind feature\|bug\|chore\|graphics` | no | Writes `tickets/<stem>/ticket.md` with section placeholders for the selected kind (default `feature`) and `state: draft`, and lints it; intake keeps authored `state: draft`, stamps `confirmed` only when the state line is absent, and drafts are confirmed with `clutch ticket confirm`. Bugs include `## Regression`, require `--evidence <file>...`, and copy those files into `tickets/<stem>/evidence/`. Refuses a bad, reserved, or existing stem, or unknown kind (exit 2); successful authorship exits 0. |
 | `ticket order <stem> [--priority P0\|P1\|P2\|P3] [--runs-before [stem ...]]` | no | Validates and edits priority and/or runs-before ordering in the working tree; a bare `--runs-before` removes the section. Refuses a running ticket while an engine is live, and settled, rejected, missing or invalid tickets. An interrupted run with no live engine is editable. Intake commits the edit. |
-| `ticket review <stem>` | commit only | Only the named ticket's pending changes are committed through intake first; other pending tickets are left untouched. Reviews the committed ticket against merged code and journals its verdict and ticket blob SHA. A ticket with an unmerged dependency gets a provisional review that is printed but not journaled, so the drain reviews it again before its first run. Refuses missing, intake-failed, settled, or rejected tickets without a model call. Prints findings and exits 0 on approve, 1 on snag or rma. |
+| `ticket review <stem>` | no | Only the named ticket's pending changes are committed through intake first; other pending tickets are left untouched. Reviews the committed ticket against merged code and journals its verdict and ticket blob SHA. A ticket with an unmerged dependency gets a provisional review that is printed but not journaled, so the drain reviews it again before its first run. Refuses missing, intake-failed, settled, or rejected tickets without a model call. Prints findings and exits 0 on approve, 1 on snag or rma. |
 | `engine run <stem>` | yes | Reconciles orphans, intakes only the named ticket’s pending changes, then drives that ticket through every stage. Refuses a stem that failed intake, is missing, invalid, merged, not `confirmed`, or has unmerged dependencies. |
 | `engine drain [--detach] [--parked STEM] [--deadline ISO]` | yes | Runs every eligible ticket to quiescence (section 7.1); `--detach` starts its own session and appends to `<state_dir>/drain.out`. The self-upgrade re-exec sets `--parked` and `--deadline`, not the operator. |
 | `engine serve [--detach]` | yes | Runs the continuous daemon until `engine kill`, `engine stop`, or a signal (section 7.2). `--detach` appends to `<state_dir>/serve.out` and checks startup briefly. |
@@ -183,7 +183,7 @@ Non-settled tickets must carry a `## Boundary contract` section; tickets with st
 
 `engine drain` and `engine serve` intake every pending ticket; `ticket review`, `engine run`, `ticket confirm`, and `ticket reject` intake only the named stem, including before verdict handoff to a running engine:
 
-- It reads status, checks for stray staged paths, and commits under one `commit.lock` hold.
+- It reads status, checks for stray staged paths, and commits under `Git.main_write()`.
 - It finds new or modified `tickets/<stem>/ticket.md` files in the working tree (`git status`).
 - A new hand-written stem must be `draft` or `confirmed` and must not claim a machine `source`;
   intake stamps it `source: human`, keeps an authored `state: draft`, and stamps `confirmed` only when the state line is absent; confirm a draft with `clutch ticket confirm`.
@@ -795,7 +795,6 @@ Everything lives under `state_dir` (this repo: `.clutch/state`).
 | `scratch/` | Graphics render directories and retro window files read by agents by path, distinct from `evidence/scratch/`. |
 | `evidence/` | Call records (section 10.4) in `calls/<escaped key>/` (`start.json` before spawn, `end.json` at exit; re-executions use a `#<n>` suffix; keyless calls have no record), attempt manifests in `attempts/<stem>/<run_seq>/<attempt>.json` (schema `clutch.evidence.attempt/1.0`), compressed redacted `blobs/`, and temporary stdin and index files in `scratch/`. Blobs are retained until an operator runs `evidence prune`; `evidence.warn_gb` sets the warning threshold. Per-attempt prompts, outputs, and command output are captures. Capture pointers to blobs live at `captures/<stem>/<attempt>/<escaped name>.json`. |
 | `clutch.lock` | Engine lock held by `run`, `drain`, `serve` and the other verbs that still take it. Its JSON identity records the holder verb, used to decide whether it consumes control requests; the kernel frees the lock when the holder dies. |
-| `commit.lock` | Serializes git index writes and commits, with a 60-second wait. |
 | `journal.lock` | Short-held exclusive lock for every journal append, covering tail repair, segment roll, and the write. |
 | `worktrees/` | Ticket worktrees; `.base/` and `.regression-base/` hold scratch merge-base worktrees for base-red reruns and the bug gate. |
 | `rework/<stem>/<attempt>/<call>/` | Scratch worktree where Rework validates a proposal. |
@@ -813,14 +812,9 @@ An **Effect** is an action keyed so it happens once: a key with a recorded compl
 the recorded result instead of acting again. Model calls, ticket-plane commits, merges, pushes,
 and notifications are Effects, so a crash never repeats one.
 
-Ticket-plane edits use a narrow critical section: `main_write` is acquired before
-`commit.lock`, and the edit callback and exact-path commit run under both. Intake
-holds `main_write` across the whole pass and takes `commit.lock` separately for
-the status and evidence inventory and stray check, then each stem’s validation,
-stamping, and commit. It yields between sections for polling commit writers;
-merge squash also takes both locks in that order. Callbacks must not invoke a model,
-run checks, or call a lock-taking Git writer. Model and check work run outside
-this section; the commit lock is not held for a run lifetime.
+Within a Git instance, `main_write` serializes ticket edits and their exact-path
+commits, the whole intake pass, and squash merges. Edit callbacks must not invoke
+a model, run checks, or call a Git writer that takes `main_write`.
 
 ### 10.3 `view status`
 

@@ -5,8 +5,8 @@
 # purpose: Checks with real git that `release bump` commits and tags while keeping unrelated staged and unstaged edits, and that refusals change nothing
 # relates: [clutch/__main__.py, clutch/git.py, clutch/lockfile.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/__main__.py
-# verified: ae1a5a3b
-# hash: bda7e11d8df6f7fb5bb30950f120a70caaef7b6e1fd441f4db7fcd8f28e009fb
+# verified: 2a074d51
+# hash: 1a860ba4a416407e320e5ac61561a04a7332f84274ad5e17469055a19a9a69a2
 
 import asyncio
 from datetime import UTC, datetime
@@ -15,7 +15,7 @@ import pytest
 
 from clutch.__main__ import main
 from clutch.git import Git
-from clutch.lockfile import CommitLock, Lockfile
+from clutch.lockfile import Lockfile
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import CONFIG, ENV
 
@@ -28,7 +28,7 @@ def clock():
 
 @pytest.fixture
 def repository(tmp_path, monkeypatch):
-    git = Git(SubprocessExec(), env=ENV, timeout=10, commit_lock=CommitLock(tmp_path / ".clutch/state", clock=clock, sleep=asyncio.sleep))
+    git = Git(SubprocessExec(), env=ENV, timeout=10)
 
     def call(*args):
         return asyncio.run(git._run(tmp_path, *args)).strip()

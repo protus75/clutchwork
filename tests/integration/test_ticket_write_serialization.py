@@ -4,8 +4,8 @@
 # purpose: Tests that ticket writes from verdict, Author and Rework hold the main-write and commit locks so intake never sees an intermediate stamp; also covers lock release on failure, merge squash waiting for the commit lock, and check commands running outside the locks.
 # relates: [clutch/daemon.py, clutch/effects.py, clutch/git.py, clutch/llm.py, clutch/runner.py, clutch/seams.py, clutch/stages.py, clutch/tickets.py]
 # owner: clutch/git.py
-# verified: ff6ac88d
-# hash: e927d76f3178bb348ff08d48bec6ceb5bced058691eb893891881c5b36c23fee
+# verified: 2a074d51
+# hash: cad82e7914eaea6e3ea8703ff1fd4ae55a0d44c674d40cb165ddfc4ba261c4df
 # ruff: noqa: E501
 import asyncio
 import json
@@ -13,16 +13,15 @@ import json
 import pytest
 
 from clutch import daemon, runner
-from clutch.git import Git
 from clutch.llm import FakeLLM
-from clutch.seams import LocalFileSystem, SubprocessExec
+from clutch.seams import LocalFileSystem
 from clutch.tickets import intake, stamp
 from clutch.triage import triage_pass
 from tests.config_helpers import SNAG, order, original, requisition
 from tests.daemon_helpers import ctx
 from tests.drain_helpers import commit_ticket, confirmed, make_root, pause_checkout
 from tests.loop_helpers import author_reply, reply
-from tests.misc_helpers import _box, _failure, _routes, commit_lock, requisition_reply
+from tests.misc_helpers import _box, _failure, _routes, requisition_reply
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -31,7 +30,7 @@ async def race(checkout, action, stem, monkeypatch, journal=None):
     """Pause the real writer after its edit, with deliberately different intermediate bytes."""
     git = checkout.git
     original_commit = git.commit_edit
-    entered, release, waiting = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    entered, release = asyncio.Event(), asyncio.Event()
     path = checkout.repo / f"tickets/{stem}/ticket.md"
     expected = []
 
@@ -47,24 +46,16 @@ async def race(checkout, action, stem, monkeypatch, journal=None):
         return await original_commit(repo, message, only=only, edit=paused)
 
     monkeypatch.setattr(git, "commit_edit", intercepted)
-    other_lock = commit_lock(checkout.config.state_dir)
-
-    async def sleep(delay):
-        waiting.set()
-        await asyncio.sleep(delay)
-
-    other_lock._sleep = sleep
-    other = Git(SubprocessExec(), env=checkout.env, timeout=30, commit_lock=other_lock)
     task = asyncio.create_task(action())
     await asyncio.wait_for(entered.wait(), 10)
-    pending = asyncio.create_task(intake(checkout.repo, other, journal or checkout.journal, LocalFileSystem(), stems=None))
-    await asyncio.wait_for(waiting.wait(), 10)
+    pending = asyncio.create_task(intake(checkout.repo, git, journal or checkout.journal, LocalFileSystem(), stems=None))
+    await asyncio.sleep(0)
     assert not pending.done()
     release.set()
     result = await asyncio.wait_for(task, 20)
     swept = await asyncio.wait_for(pending, 20)
     assert swept.committed == () and swept.refused == {}
-    assert (await other._run(checkout.repo, "show", f"HEAD:tickets/{stem}/ticket.md")).encode() == expected[0]
+    assert (await git._run(checkout.repo, "show", f"HEAD:tickets/{stem}/ticket.md")).encode() == expected[0]
     assert path.read_bytes() == expected[0]
     return result, expected[0]
 
@@ -98,8 +89,7 @@ def test_author_does_not_expose_stamp_to_intake(tmp_path, monkeypatch):
 
         async def call(request):
             async with checkout.git.main_write():
-                async with commit_lock(checkout.config.state_dir):
-                    observed.append(request.surface)
+                observed.append(request.surface)
             return await original_call(request)
 
         monkeypatch.setattr(llm, "call", call)
@@ -124,7 +114,7 @@ def test_rework_does_not_expose_stamp_to_intake(ctx, monkeypatch):
     asyncio.run(scenario())
 
 
-def test_callback_failure_releases_both_locks_and_effect_replays(tmp_path):
+def test_callback_failure_releases_main_write_and_effect_replays(tmp_path):
     from clutch.effects import Effects
 
     root = make_root(tmp_path)
@@ -156,37 +146,7 @@ def test_callback_failure_releases_both_locks_and_effect_replays(tmp_path):
     asyncio.run(scenario())
 
 
-def test_merge_squash_waits_for_commit_lock(tmp_path):
-    root = make_root(tmp_path)
-    checkout = pause_checkout(root)
-    git = checkout.git
-
-    async def scenario():
-        worktree = tmp_path / "branch"
-        await git.worktree_add(root, worktree, "feature", "main")
-        (worktree / "clutch/thing.py").write_text("branch content\n")
-        await git.add(worktree, ["clutch/thing.py"])
-        await git.commit(worktree, "feature")
-        waiting = asyncio.Event()
-        lock = commit_lock(checkout.config.state_dir)
-
-        async def sleep(delay):
-            waiting.set()
-            await asyncio.sleep(delay)
-
-        git._commit_lock._sleep = sleep
-        async with lock:
-            task = asyncio.create_task(git.merge_squash(root, "feature", "squashed"))
-            await asyncio.wait_for(waiting.wait(), 10)
-            assert not task.done()
-            assert await git._run(root, "show", "HEAD:clutch/thing.py") == ""
-        await asyncio.wait_for(task, 10)
-        assert await git._run(root, "show", "HEAD:clutch/thing.py") == "branch content\n"
-
-    asyncio.run(scenario())
-
-
-def test_check_command_runs_outside_write_locks(ctx, monkeypatch):
+def test_check_command_runs_outside_main_write(ctx, monkeypatch):
     from types import SimpleNamespace
 
     from clutch import stages
@@ -199,8 +159,7 @@ def test_check_command_runs_outside_write_locks(ctx, monkeypatch):
 
         async def run(*args, **kwargs):
             async with ctx.git.main_write():
-                async with commit_lock(ctx.config.state_dir):
-                    observed.append("check")
+                observed.append("check")
             return await original_run(*args, **kwargs)
 
         monkeypatch.setattr(stages, "run_host_command", run)

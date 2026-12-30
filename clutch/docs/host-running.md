@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 6e840fbf
-hash: 9d383d031c838221306ca5220a377dced4ebd870c8df0a25628f5104e20beec8
+verified: 2a074d51
+hash: b11037c08925777bab44fb98f850c01c07377d74856e90b79d95319aa1fd0472
 -->
 # Running ClutchWork on a host
 
@@ -56,7 +56,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `context suggest` | Yes | Suggest files and sections for a ticket from the index; `--require` exits 1 when none are suggested. |
 | `index build` | No | Build or refresh the project index under the writer lock. |
 | `index query` | Yes | Search indexed repository chunks read-only without a lock. |
-| `meta refresh` | Yes | Insert or refresh configured file metadata under the commit lock. |
+| `meta refresh` | Yes | Insert or refresh configured file metadata without taking a lock. |
 | `meta check` | Yes | Report metadata findings without writing. |
 | `meta fill` | No | Fill metadata using a read-only model under the writer lock. |
 | `roadmap` | No | Author ready rows with `roadmap author [--ahead N]` and maintain their links. `roadmap merged` checks named stems, a release's rows, or a count of tickets merged since a tag, exits 0 when they hold and 1 otherwise, writes nothing, and works while serve runs. With `--parallel`, `roadmap merged` counts only merges whose run overlapped another run and fails when any such ticket spent its conflict-rerun limit. `roadmap status` prints, per release, the rows merged, authored, ready, and blocked, then the next rows to author and the waiting rows. It writes nothing and works while serve runs. |

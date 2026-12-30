@@ -58,13 +58,10 @@ try:
         if surface == "implement" and Path.cwd().resolve() != root:
 
             async def commit():
-                from datetime import UTC, datetime
-
                 from clutch.git import Git
-                from clutch.lockfile import CommitLock
                 from clutch.seams import SubprocessExec
 
-                git = Git(SubprocessExec(), env=os.environ, timeout=10, commit_lock=CommitLock(root / ".clutch/state", clock=lambda: datetime.now(UTC), sleep=asyncio.sleep))
+                git = Git(SubprocessExec(), env=os.environ, timeout=10)
                 await git.add(Path.cwd(), list(scenario(root, name)["edits"]))
                 await git.commit(Path.cwd(), "fixture declared host repair")
 

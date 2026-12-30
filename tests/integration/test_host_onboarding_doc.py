@@ -5,8 +5,8 @@
 # purpose: The host guide provides a discoverable path to the first merge.
 # relates: []
 # owner: engine
-# verified: 4309497d
-# hash: 0e25096a9265e0eb8613779e678dfdc5efdd6ccb4693a7ff8084474a7a593609
+# verified: 2a074d51
+# hash: 0ff9136ad7244bcec649219950a61a17b644e44256c3eeea60129c4ae1d12c00
 
 import re
 from pathlib import Path
@@ -34,7 +34,7 @@ def test_onboarding_and_operating_sections():
     assert re.search(r"clutch engine (?:drain|serve)", onboarding[positions[-1] :])
 
     operating = sections[headings[1]]
-    for term in ("clutch.lock", "commit.lock", "state_dir", "uv sync", "upgrade", "rollback"):
+    for term in ("clutch.lock", "state_dir", "uv sync", "upgrade", "rollback"):
         assert term in operating, term
     for section in sections.values():
         for forbidden in ("shell=True", "./dev.py", "```"):

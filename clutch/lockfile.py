@@ -5,7 +5,6 @@ dies, so there is no liveness protocol and no stale-pid reclaim. The recorded
 identity records the verb used to decide whether control requests have a consumer.
 """
 
-import asyncio
 import fcntl
 import json
 import os
@@ -14,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from clutch.journal import render_ts
-from clutch.seams import Clock, Sleep
+from clutch.seams import Clock
 
 ENGINE_VERBS = frozenset({"drain", "serve"})
 
@@ -94,55 +93,3 @@ def _read_holder(fd: int) -> dict[str, Any] | None:
     except ValueError:
         return None
     return holder if isinstance(holder, dict) else None
-
-
-COMMIT_LOCK_WAIT_S = 60
-
-
-class CommitLockTimeout(Exception):
-    def __init__(self, path: Path, holder: dict[str, Any] | None) -> None:
-        who = json.dumps(holder) if holder else "unknown holder (identity not yet written)"
-        super().__init__(f"{path} is held by {who}; retry once that process finishes its commit; never delete the lockfile")
-
-
-class CommitLock:
-    def __init__(self, state_dir: Path, *, clock: Clock, sleep: Sleep) -> None:
-        self.state_dir = Path(state_dir)
-        self.path = self.state_dir / "commit.lock"
-        self._clock, self._sleep = clock, sleep
-        self._owner = None
-        self._fd = None
-
-    async def __aenter__(self):
-        task = asyncio.current_task()
-        if self._owner is task:
-            raise RuntimeError(f"{self.path} is already held by this task")
-        self.state_dir.mkdir(parents=True, exist_ok=True)
-        fd = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o644)
-        deadline = self._clock().timestamp() + COMMIT_LOCK_WAIT_S
-        try:
-            while True:
-                try:
-                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    remaining = deadline - self._clock().timestamp()
-                    if remaining <= 0:
-                        raise CommitLockTimeout(self.path, _read_holder(fd)) from None
-                    await self._sleep(min(0.1, remaining))
-            identity = {"pid": os.getpid(), "host": socket.gethostname(), "state_dir": str(self.state_dir), "started_at": render_ts(self._clock())}
-            os.ftruncate(fd, 0)
-            os.pwrite(fd, json.dumps(identity).encode(), 0)
-            os.fsync(fd)
-        except BaseException:
-            os.close(fd)
-            raise
-        self._owner, self._fd = task, fd
-        return self
-
-    async def __aexit__(self, exc_type, exc, tb):
-        fd, self._fd, self._owner = self._fd, None, None
-        try:
-            os.ftruncate(fd, 0)
-        finally:
-            os.close(fd)

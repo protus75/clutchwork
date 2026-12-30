@@ -4,8 +4,8 @@
 # purpose: Unit tests for CLI help: every command and group has a description and examples that parse, all help forms give the same output, unknown commands are refused, _command requires every field, and meta lock text is correct
 # relates: [clutch/__main__.py, clutch/ask.py]
 # owner: engine
-# verified: f74aec75
-# hash: aae42da65dff484252c0c3391880a97de7c53038cb94f8ef681b8be3d130a9d5
+# verified: 2a074d51
+# hash: 01ed8d08188c6e24f5339611ea8a262338f034528eebbf0df546d410a508e1cf
 import argparse
 import shlex
 
@@ -104,7 +104,7 @@ def test_command_helper_requires_every_field(missing):
         _command(argparse.ArgumentParser().add_subparsers(), "example", **fields)
 
 
-@pytest.mark.parametrize(("verb", "lock"), [("refresh", "Commit lock only."), ("fill", "Writer lock."), ("check", "None.")])
+@pytest.mark.parametrize(("verb", "lock"), [("refresh", "None."), ("fill", "Writer lock."), ("check", "None.")])
 def test_meta_lock_help(verb, lock, tmp_path, capsys):
     code, out, err = invoke(["help", "meta", verb], tmp_path, capsys)
     assert code == 0

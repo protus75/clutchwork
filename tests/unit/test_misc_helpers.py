@@ -5,8 +5,8 @@
 # purpose: Tests that each shared helper in tests/misc_helpers.py keeps its data contract and wires the in-memory fake seams
 # relates: [clutch/control.py, clutch/journal.py, clutch/llm.py, clutch/seams.py, tests/config_fixture.py, tests/fakes.py, tests/git_fake.py]
 # owner: engine
-# verified: ff6ac88d
-# hash: 70b770d7c17623e142c29499b4e65ca54a6a3edac8e96d7138d5cc9e46b678aa
+# verified: 2a074d51
+# hash: d056fa9353898efcad22b4ad2c55bb9128b5f4fefd7b8337507b8b34efe7e68c
 
 import asyncio
 import json
@@ -32,7 +32,6 @@ from tests.misc_helpers import (
     arrival,
     block,
     bug_reply,
-    commit_lock,
     completed,
     decision,
     merged,
@@ -56,7 +55,6 @@ def test_imports():
         "arrival",
         "block",
         "bug_reply",
-        "commit_lock",
         "completed",
         "decision",
         "merged",
@@ -75,7 +73,6 @@ def test_imports():
         arrival,
         block,
         bug_reply,
-        commit_lock,
         completed,
         decision,
         merged,
@@ -83,17 +80,6 @@ def test_imports():
         shared_requisition_reply,
         rig,
     )
-
-
-def test_commit_lock(tmp_path):
-    """The old real CommitLock creates a lock file when entered."""
-    lock = commit_lock(tmp_path / "state")
-
-    async def enter():
-        async with lock:
-            return isinstance(lock, asyncio.Lock), lock.locked(), list(tmp_path.rglob("*"))
-
-    assert asyncio.run(enter()) == (True, True, [])
 
 
 def test_arrival(tmp_path):
@@ -188,14 +174,14 @@ def test_run(tmp_path, monkeypatch):
 
     def main(argv, **kwargs):
         m = helpers.main_module
-        calls.append((argv, kwargs["cwd"], kwargs["env"], kwargs["clock"], m.ProviderLLM(), m.LocalFileSystem(), m.Journal(), m.Git(), type(m.SubprocessExec()), type(m.CommitLock())))
+        calls.append((argv, kwargs["cwd"], kwargs["env"], kwargs["clock"], m.ProviderLLM(), m.LocalFileSystem(), m.Journal(), m.Git(), type(m.SubprocessExec())))
         return 37
 
     monkeypatch.setattr(helpers.main_module, "main", main)
     assert (_run(tmp_path, monkeypatch, llm), calls) == (
         37,
         [
-            (["box", "triage"], tmp_path, helpers.ENV, journal.clock, llm, fs, journal, git, FakeExec, asyncio.Lock),
+            (["box", "triage"], tmp_path, helpers.ENV, journal.clock, llm, fs, journal, git, FakeExec),
         ],
     )
 

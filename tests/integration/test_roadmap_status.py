@@ -4,8 +4,8 @@
 # purpose: End-to-end test that `clutch roadmap status` reports release counts, the next row and gate result without changing HEAD, the worktree or the journal
 # relates: [clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/roadmap.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/roadmap.py
-# verified: 6e56404d
-# hash: 4fd489732cb9e9ea8647f071a5d6441267dac160d31dfc6ed3e8658a74effa84
+# verified: 2a074d51
+# hash: 36c25aba87b6202c5958128b8a9e5bd4c0bab7d08c1f1a0bf1244c2206512dd8
 import asyncio
 from datetime import UTC, datetime
 
@@ -13,7 +13,7 @@ import pytest
 
 import clutch.__main__ as cli
 from clutch import roadmap
-from clutch.git import CommitLock, Git
+from clutch.git import Git
 from clutch.journal import EventType, Journal
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import CONFIG, ENV
@@ -25,7 +25,7 @@ def test_roadmap_status_end_to_end(tmp_path, capsys):
     def clock():
         return datetime.now(UTC)
 
-    git = Git(SubprocessExec(), env=ENV, timeout=10, commit_lock=CommitLock(tmp_path / ".clutch/state", clock=clock, sleep=asyncio.sleep))
+    git = Git(SubprocessExec(), env=ENV, timeout=10)
 
     def call(*args):
         return asyncio.run(git._run(tmp_path, *args)).strip()

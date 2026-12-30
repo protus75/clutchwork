@@ -21,7 +21,7 @@ vm.createContext(context); const source=fs.readFileSync(process.argv[2],'utf8').
 const row={stem:'alpha',section:'queued',path:'tickets/alpha/ticket.md',graph:{segments:[],circle:0,width:1},status:'ready',priority:'P1',priorityChoices:[{label:'P1'},{label:'P2'}],runsBeforeChoices:[{label:'beta',picked:true}],menu:{clutchConfirm:'on',clutchReject:'on',clutchPriority:'on',clutchRunsBefore:'on',clutchLint:'on'},help:{section:'topic'},detail:[],next:[]};
 let activeRepo='/repo/fungo', engineRunning=true;
 const calls=[];
-const snapshot=root=>({root,rows:[row],box:[{id:'one',summary:'suggestion',state:'pending',status:'new',help:{class:'topic',outcome:'topic'},fields:[],menu:{clutchTriage:'on',clutchDismiss:'on'}}],boxCounts:{pending:1},steps:[],help:{topic:{text:'help'}},headerHelp:{engine:'topic',commit:'topic'},boxHeaderHelp:{},counts:{},verdictDecisions:[],engine:engineRunning});
+const snapshot=root=>({root,rows:[row],box:[{id:'one',summary:'suggestion',state:'pending',status:'new',help:{class:'topic',outcome:'topic'},fields:[],menu:{clutchTriage:'on',clutchDismiss:'on'}}],boxCounts:{pending:1},steps:[],help:{topic:{text:'help'}},headerHelp:{engine:'topic'},boxHeaderHelp:{},counts:{},verdictDecisions:[],engine:engineRunning});
 const app={connect:async()=>{},getHostContext:()=>({}),getHostCapabilities:()=>({message:{}}),sendMessage:async()=>{},callServerTool:async call=>{
  calls.push(call);
  const {name,arguments:args}=call;

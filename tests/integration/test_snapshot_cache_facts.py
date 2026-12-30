@@ -4,8 +4,8 @@
 # purpose: Tests that the observe snapshot opens the journal cache once, checks only candidate tickets for holds, and matches the full-history reference.
 # relates: [clutch/git.py, clutch/observe.py, clutch/seams.py, clutch/status.py, tests/integration/test_config.py, tests/integration/test_drain.py]
 # owner: clutch/observe.py
-# verified: 38957300
-# hash: f750360720f97412b0a44bb8f7051f5b672f1380b402dd945fed56c08ee58055
+# verified: 2a074d51
+# hash: f16fe1d2911b966841358bae3e1e0346c21bc22268f8683e3b2b94ac3045ea2b
 import json
 import os
 from datetime import datetime
@@ -64,7 +64,7 @@ def test_snapshot_matches_event_reference_and_checks_candidates(tmp_path, monkey
     directory.mkdir(parents=True)
     (directory / "000001-20260804.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
     exec_ = SubprocessExec()
-    ctx = observe.Context(tmp_path, tmp_path / ".clutch", tmp_path / "config.yaml", exec_, Git(exec_, env=os.environ, timeout=30, commit_lock=None), os.environ)
+    ctx = observe.Context(tmp_path, tmp_path / ".clutch", tmp_path / "config.yaml", exec_, Git(exec_, env=os.environ, timeout=30), os.environ)
 
     class FixedDateTime(datetime):
         @classmethod

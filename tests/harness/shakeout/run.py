@@ -5,8 +5,8 @@
 # purpose: Cumulative shakeout runner.
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/git.py, clutch/seams.py, tests/harness/shakeout/bench.py, tests/integration/test_git.py]
 # owner: engine
-# verified: d7719818
-# hash: 6adb4289226637d74db0a950835504cf830925ce7cd48f9d189d21869cf6fa83
+# verified: 2a074d51
+# hash: d7b2e304d59597d6f0c24606725ce7a1716705741a3e19a862f4e663fd8a4512
 
 import importlib
 import re
@@ -21,7 +21,6 @@ from clutch.audit import audit
 from clutch.git import Git
 from clutch.seams import SubprocessExec
 from tests.harness.shakeout.bench import Bench
-from tests.integration.test_git import commit_lock
 
 SHAKEOUT_SPEC_VERSION = 1
 
@@ -124,6 +123,6 @@ async def produce(group: str, prior: ShakeoutReport | None, root: Path) -> Shake
     import os
 
     # Git provenance is read from the checkout running the report command, never supplied by a member.
-    git = Git(SubprocessExec(), env=os.environ, timeout=30.0, commit_lock=commit_lock(root / ".clutch/state"))
+    git = Git(SubprocessExec(), env=os.environ, timeout=30.0)
     sha = await git.rev_parse(Path(__file__).resolve().parents[3], "HEAD")
     return ShakeoutReport(produced_by_spec_version=SHAKEOUT_SPEC_VERSION, produced_at_sha=sha, entries=entries)

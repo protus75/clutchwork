@@ -4,8 +4,8 @@
 # purpose: Tests the `view stats --split` boundary-outcome projection. It covers split-timestamp parsing, before/after counts for settled, premise-failed, and rework outcomes, review snags, first-pass yield, duplicate-owner review findings, and the CLI fallback to the regular stats output when no split is given.
 # relates: [clutch/__main__.py, clutch/journal.py, clutch/stats.py]
 # owner: engine
-# verified: 5fee4e67
-# hash: b7387929bddd08e21da1a710f4ff921ef67bce4fe19fb6c76d87ac9cef2ddc3c
+# verified: 2a074d51
+# hash: b5fb83bf42c1cbc9fe2ab38da45da2d4d60ac2729160780c3504a2fa411ef4e1
 import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -97,7 +97,7 @@ def test_cli_split(tmp_path, monkeypatch, capsys):
             return []
 
     monkeypatch.setattr(entry, "Journal", Journal)
-    for name in ("CommitLock", "SubprocessExec", "Git"):
+    for name in ("SubprocessExec", "Git"):
         monkeypatch.setattr(entry, name, lambda *a, **kw: object())
     stats = AsyncMock(return_value={"legacy": 7})
     monkeypatch.setattr(entry, "_stats", stats)

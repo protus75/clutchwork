@@ -4,8 +4,8 @@
 # purpose: Release writes the CHANGELOG before the commit and tag, refuses on a dirty changelog or an existing tag, and merged_subjects filters out trailer commits
 # relates: [clutch/git.py, clutch/release.py, clutch/runner.py]
 # owner: engine
-# verified: 452057e3
-# hash: 8a04678e9836ee2d33c9556765c0d34aff456617734175da108eedb21a4380e7
+# verified: 2a074d51
+# hash: beb050a444afe282dfb557a99fac33d8a6f32e310aee260e758acee473b9c313
 import asyncio
 from pathlib import Path
 
@@ -94,6 +94,6 @@ def test_refusals_before_write(dirty, exists):
 @pytest.mark.parametrize("since,revision", [(None, "HEAD"), ("v0.3.0", "v0.3.0..HEAD")])
 def test_merged_subjects_filters_trailers(since, revision):
     process = Process("clutch(a-b): Does X.\0a-b\n\x1e\nclutch(a-b): review\0\x1e\n")
-    git = Git(process, env={}, timeout=1, commit_lock=None)
+    git = Git(process, env={}, timeout=1)
     assert asyncio.run(git.merged_subjects(Path("/repo"), since)) == ["clutch(a-b): Does X."]
     assert process.calls == [["git", "-C", "/repo", "log", "--first-parent", "--format=%s%x00%(trailers:key=clutch-ticket,valueonly)%x1e", revision]]

@@ -5,8 +5,8 @@
 # purpose: Reproduce journal rereads when completed retro proposals are replayed.
 # relates: [clutch/config.py, clutch/git.py, clutch/journal.py, clutch/retro.py, clutch/seams.py]
 # owner: engine
-# verified: d7719818
-# hash: 73804fbb5908a4e016178e27c7e59cb2573cf590a0a23b0700cb75f418f270c0
+# verified: 2a074d51
+# hash: 4ed795f7177277cccbc3b0094e8d3759a8f41cd7bacedab4ab5e87b869a27991
 
 import asyncio
 import json
@@ -37,7 +37,6 @@ async def check(root):
         SubprocessExec(),
         env=os.environ | {"GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.com"},
         timeout=30,
-        commit_lock=None,
     )
     await git.init(root, branch="main")
     checkout = SimpleNamespace(repo=root, git=git, journal=journal, fs=LocalFileSystem(), clock=clock, config=SimpleNamespace(state_dir=state, retro=RetroSettings(enabled=False)))

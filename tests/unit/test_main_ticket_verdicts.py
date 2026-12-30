@@ -4,8 +4,8 @@
 # purpose: test main ticket verdicts
 # relates: [clutch/__main__.py]
 # owner: clutch/__main__.py
-# verified: 0a308920
-# hash: 3146315259daa54872d10b41c773a2f96a9bff5cca3fe63c16ba6c11e614071f
+# verified: 2a074d51
+# hash: 1a41c2bf5f7f93a08469d25a943753b5d42c3c0ab88a67d56cbeff8920cca3fc
 import argparse
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -40,7 +40,7 @@ def test_verdict_arguments_unchanged():
 
 def test_dispatch_passes_subcommand(monkeypatch, tmp_path):
     monkeypatch.setattr(entry, "load_config", lambda *a, **kw: SimpleNamespace(state_dir="state", providers=[]))
-    for name in ("Journal", "Git", "CommitLock", "SubprocessExec"):
+    for name in ("Journal", "Git", "SubprocessExec"):
         monkeypatch.setattr(entry, name, lambda *a, **kw: object())
     verdict = AsyncMock(return_value=0)
     monkeypatch.setattr(entry, "_verdict", verdict)

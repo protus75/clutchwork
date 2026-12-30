@@ -5,8 +5,8 @@
 # purpose: Disposable production composition for the shakeout battery: a git-backed bench repo with fake-provider config, advancing clock, scripted LLM and drain entry.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/drain.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/llm.py, clutch/providers.py]
 # owner: engine
-# verified: 4309497d
-# hash: 562f026bd923aa890ce508e4155da25d1c2b5daeb8b0b3ddcabe50b30f337b2e
+# verified: 2a074d51
+# hash: 59fc653491406f8b02dff693e488dc5d711ac0a49c7ada382421b609cccae8b7
 
 import asyncio
 import os
@@ -27,7 +27,6 @@ from clutch.providers import ProviderLLM
 from clutch.runner import Checkout, Dispatch, bind, pipeline
 from clutch.seams import LocalFileSystem, SubprocessExec
 from tests.config_fixture import build_config
-from tests.integration.test_git import commit_lock
 
 _CONFIG = build_config(
     providers=[{"name": "fake", "models": {"low": "fake", "medium": "fake", "high": "fake", "max": "fake"}, "limits": {"concurrency": 1, "est_cost_per_call_usd": 0.0}}],
@@ -66,7 +65,7 @@ class Bench:
             "GIT_COMMITTER_NAME": "shakeout",
             "GIT_COMMITTER_EMAIL": "shakeout@example.invalid",
         }
-        self.git = Git(self.process, env=self.env, timeout=30.0, commit_lock=commit_lock(root / ".clutch/state"))
+        self.git = Git(self.process, env=self.env, timeout=30.0)
         self.journal = Journal(self.config.state_dir, self.clock)
         self.llm = llm if llm is not None else FakeLLM([])
         self.report: Report | None = None

@@ -5,8 +5,8 @@
 # purpose: Closed, disposable production provider battery.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/hostfiles.py]
 # owner: engine
-# verified: 4309497d
-# hash: fde27442785c34f6a23271fcef3e8bc03d945d7a665d50183f1f56bbdbf5e57e
+# verified: 2a074d51
+# hash: 21687bd1e44824a891bb372425010ae6018d9e319f4b2d991bb65f87ef88a8c8
 
 import asyncio
 import json
@@ -33,7 +33,6 @@ from clutch.seams import LocalFileSystem, SubprocessExec
 from clutch.tickets import intake, validate_ticket
 from tests.dispatch_settle import dispatch_settled
 from tests.harness.daemon_soak import _Time, _turn
-from tests.integration.test_git import commit_lock
 
 RELIABILITY_BATTERY_SPEC_VERSION = 1
 RELIABILITY_BATTERY_MEMBERS = (
@@ -158,7 +157,7 @@ class _Member:
             GIT_COMMITTER_NAME="battery",
             GIT_COMMITTER_EMAIL="battery@example.invalid",
         )
-        self.git = Git(self.exec, env=self.env, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))
+        self.git = Git(self.exec, env=self.env, timeout=30)
         self.failures = ["alien failure 17"] if name == RELIABILITY_BATTERY_MEMBERS[2] else ["usage limit reached"]
         if name == RELIABILITY_BATTERY_MEMBERS[1]:
             self.failures.append("quota exhausted")
@@ -483,6 +482,6 @@ async def _run_member(root, name):
 
 
 async def produce(root: Path) -> ReliabilityBatteryReport:
-    sha = await Git(SubprocessExec(), env=os.environ, timeout=30, commit_lock=commit_lock(root / ".clutch/state")).rev_parse(Path(__file__).resolve().parents[2], "HEAD")
+    sha = await Git(SubprocessExec(), env=os.environ, timeout=30).rev_parse(Path(__file__).resolve().parents[2], "HEAD")
     entries = [await _run_member(root, name) for name in RELIABILITY_BATTERY_MEMBERS]
     return ReliabilityBatteryReport(produced_by_spec_version=RELIABILITY_BATTERY_SPEC_VERSION, produced_at_sha=sha, entries=entries)

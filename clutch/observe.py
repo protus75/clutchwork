@@ -804,7 +804,6 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
     alive = lock_holder(state) is not None
     interrupted = set(facts.orphans) if not alive else set()
     lock, verb = lock_display(state, "clutch.lock")
-    commit_lock, _ = lock_display(state, "commit.lock")
     running = running_stems(state, last)
     open_ = {s: t for s, t in tickets.items() if to(s) not in CLOSED and s not in running and t.frontmatter.state not in ("rejected", "merged")}
     runnable = {s: t for s, t in open_.items() if t.frontmatter.state == "confirmed" and s not in held_stems}
@@ -1055,7 +1054,7 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
         **prompt_pick(load_config(ctx.config, cwd=ctx.root), ctx.root, [row["stem"] for row in rows], [row["id"] for row in box_rows]),
         "help": help,
         "helpPick": help_pick_items,
-        "headerHelp": {**{section: f"section.{section}" for section in counts}, "engine": "lock.engine", "commit": "lock.commit"},
+        "headerHelp": {**{section: f"section.{section}" for section in counts}, "engine": "lock.engine"},
         "boxHeaderHelp": {kind: f"boxOutcome.{kind}" for kind in box_counts},
         "badge": badge,
         "box": box_rows,
@@ -1081,7 +1080,6 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
         "at": now.isoformat(),
         "engine": verb in ENGINE_VERBS,
         "lock": lock,
-        "commitLock": commit_lock,
         "rows": rows,
         "steps": steps,
         "history": {

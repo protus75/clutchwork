@@ -5,8 +5,8 @@
 # purpose: Tests the disposable fixture host scaffold: config profile, closed scenario list, deterministic replay, regression and escape evidence, report bounds, CLI adapter roundtrip and dormancy
 # relates: [clutch/artifacts.py, clutch/author.py, clutch/config.py, clutch/git.py, clutch/hostfiles.py, clutch/llm.py, clutch/providers.py, clutch/seams.py]
 # owner: engine
-# verified: 4309497d
-# hash: cc8349a2653b601c732d3b14ec3e8dae35d3d0123a2c42cd0eb303ede20d94ec
+# verified: 2a074d51
+# hash: dd14ed0b53e11933cd7dea67e2d4c0d205a9fcc0d5c482a1817d179eb5deae72
 
 import asyncio
 import json
@@ -32,7 +32,6 @@ from clutch.specs import (
 from clutch.stages import ImplementReply
 from clutch.tickets import stamp, validate_ticket
 from clutch.triage import TriageReply
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -158,7 +157,6 @@ def test_fixture_regression_exists_at_base(host):
             SubprocessExec(),
             env={**environment(host), "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid", "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid"},
             timeout=10,
-            commit_lock=commit_lock(host / ".clutch/state"),
         )
         await git.init(host, branch="main")
         await git.add(host, ["app.py", "settings.json", "regression_test.py"])

@@ -4,8 +4,8 @@
 # purpose: Tests `clutch ticket lint`: findings and exit codes, claims on new stems, bug evidence, skipping settled tickets, budget limits, and that it stays read-only without taking the lock.
 # relates: [clutch/__main__.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/tickets.py
-# verified: ff6ac88d
-# hash: 7632c720f70bd240d232a7f9530d987f0adc37ac1bfb4c61bb23a51a28002ac1
+# verified: 2a074d51
+# hash: 91bd6ef9c5542f1ef59ffc928f83e6000be720b08ee1771af5103e8c8a28e200
 import asyncio
 import multiprocessing
 from pathlib import Path
@@ -18,7 +18,6 @@ from clutch.journal import EventType
 from clutch.lockfile import Lockfile
 from clutch.seams import SubprocessExec
 from tests.cli_helpers import ENV, Clock, journal, root, ticket, write
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -31,7 +30,7 @@ def lint(root, *stems):
 
 
 def git(root, *argv):
-    return asyncio.run(Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))._run(root, *argv))
+    return asyncio.run(Git(SubprocessExec(), env=ENV, timeout=30)._run(root, *argv))
 
 
 def snapshot(root):

@@ -5,8 +5,8 @@
 # purpose: Unit tests that the help registry builds from injected document text, covers every snapshot vocabulary value and raises on unresolved links
 # relates: [clutch/box.py, clutch/help.py, clutch/observe.py, clutch/stats.py, clutch/status.py]
 # owner: engine
-# verified: 5a90be6a
-# hash: b3cf4d6603a654f5a22388b0d334b62034a22690a26528ddea35a0d3f38bd535
+# verified: 2a074d51
+# hash: 7daa7ec526a2a7049cdfc0914dbb63fc196381f87d1958ebd62b6e473942ae61
 
 from datetime import datetime, timezone
 from typing import get_args
@@ -71,7 +71,7 @@ def test_vocabularies_covered():
         "boxOutcome": {"pending", "reopened", "author", "tombstone", "declined"},
         "stat": set(project_stats([], {}, {}, now=datetime(2026, 1, 1, tzinfo=timezone.utc), window="7d")),
         "verb": {"drain", "serve", "stop", "kill", "status", "retro"},
-        "lock": {"engine", "commit"},
+        "lock": {"engine"},
         "verdict": {"decisions"},
     }
     for kind, names in expected.items():

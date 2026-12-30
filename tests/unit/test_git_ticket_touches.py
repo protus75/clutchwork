@@ -4,8 +4,8 @@
 # purpose: Parse ticket touches from a single git log call
 # relates: [clutch/git.py]
 # owner: clutch/git.py
-# verified: 75d75946
-# hash: 93dadafa7882f4a9482e778292a33ddcd6dbfae2b7ef679850b33aee8bde87b2
+# verified: 2a074d51
+# hash: a929172ab751e43c3bd0c0c1448dd84ff1f0fa54112a6ce93f137a30fe001a21
 import asyncio
 from pathlib import Path
 
@@ -21,7 +21,7 @@ def test_ticket_touches_parses_one_log_call():
             return 0, ("\x1eaaa\0a\n\0\0\nx.py\0y/z.md\0\x1ebbb\0b\n\0\0\nother.py\0\x1eccc\0\0\0\nunticketed.py\0\x1eddd\0x\ny\n\0\0\nduplicate.py\0"), ""
 
     exec_ = Exec()
-    touches = asyncio.run(Git(exec_, env={}, timeout=1, commit_lock=None).ticket_touches(Path("/repo")))
+    touches = asyncio.run(Git(exec_, env={}, timeout=1).ticket_touches(Path("/repo")))
     assert touches == [("a", "aaa", ["x.py", "y/z.md"]), ("b", "bbb", ["other.py"])]
     assert len(exec_.calls) == 1
     assert "--first-parent" in exec_.calls[0]

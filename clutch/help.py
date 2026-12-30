@@ -202,7 +202,7 @@ _add(
 )
 _add(
     "lock",
-    {"engine": "The engine lock allows one writer per host.", "commit": "The commit lock serializes git index writes and commits."},
+    {"engine": "The engine lock allows one writer per host."},
     "10.1 Files",
 )
 TOPICS["priority"] = dict(what="Priority helps order eligible tickets.", doc="docs/how-clutch-works.md", heading="7.1 `drain`")

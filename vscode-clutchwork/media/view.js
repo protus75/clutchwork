@@ -46,14 +46,12 @@ function render(snap) {
 	const counts = snap.counts;
 	const lock = el('span', '', snap.lock ? '🔒' : '🔓');
 	lock.title = [snap.lock || 'unlocked', snap.help[snap.headerHelp.engine].text].join('\n');
-	const commitLock = el('span', '', snap.commitLock ? '🔒' : '🔓');
-	commitLock.title = [snap.commitLock || 'unlocked', snap.help[snap.headerHelp.commit].text].join('\n');
-	const countNodes = Object.entries(snap.headerHelp).filter(([key]) => key !== 'engine' && key !== 'commit').map(([key, topic]) => {
+	const countNodes = Object.entries(snap.headerHelp).filter(([key]) => key !== 'engine').map(([key, topic]) => {
 		const node = el('span', '', ` · ${counts[key] ?? 0} ${key}`);
 		node.title = snap.help[topic].text;
 		return node;
 	});
-	header.replaceChildren('engine ', lock, ' · commit ', commitLock, ...countNodes);
+	header.replaceChildren('engine ', lock, ...countNodes);
 	const rows = snap.rows.map(r => {
 		const row = el('div', `row ${r.section}`);
 		row.dataset.stem = r.stem;

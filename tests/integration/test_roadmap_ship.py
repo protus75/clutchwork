@@ -4,8 +4,8 @@
 # purpose: Tests that clutch release ship passes the roadmap gate, bumps, commits and tags the release, then stops at the next failing gate and refuses a dirty tree
 # relates: [clutch/config.py, clutch/git.py, clutch/journal.py, clutch/roadmap.py, clutch/runner.py, clutch/seams.py, tests/integration/test_cli.py]
 # owner: clutch/roadmap.py
-# verified: 6e56404d
-# hash: 4a5e9c9f105035a92e2674c7a0593389e95045070785638e99b78bfc61971dc2
+# verified: 2a074d51
+# hash: b808fa528a4d2938c6fd2533a9ce5feabe327330f670fe1f452ee3a74fb8fbef
 import asyncio
 import shlex
 import sys
@@ -16,7 +16,7 @@ import pytest
 
 from clutch import __main__ as cli
 from clutch import config, roadmap
-from clutch.git import CommitLock, Git, GitError
+from clutch.git import Git, GitError
 from clutch.journal import Journal
 from clutch.runner import Refusal
 from clutch.seams import LocalFileSystem, SubprocessExec
@@ -47,7 +47,7 @@ def test_ship_ignores_failing_legacy_gate(tmp_path, monkeypatch, capsys):
 
     def repository(repo, upload=False):
         repo.mkdir()
-        git = Git(SubprocessExec(), env=ENV, timeout=10, commit_lock=CommitLock(repo / ".clutch/state", clock=clock, sleep=asyncio.sleep))
+        git = Git(SubprocessExec(), env=ENV, timeout=10)
 
         def call(*args):
             return asyncio.run(git._run(repo, *args)).strip()

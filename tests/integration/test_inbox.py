@@ -5,8 +5,8 @@
 # purpose: Tests intake of host reports: closed schema validation, evidence size limits, evidence custody before enqueue, a single ingest that survives crashes, and a replayed report reaching a regression Check
 # relates: [clutch/__main__.py, clutch/box.py, clutch/daemon.py, clutch/git.py, clutch/inbox.py, clutch/journal.py, clutch/llm.py, clutch/seams.py]
 # owner: clutch/inbox.py
-# verified: ff6ac88d
-# hash: aa4a14bc2ced269b6d3ea3a323debfcee59996b2f704ad4aa365e24ed6fa5e22
+# verified: 2a074d51
+# hash: f860b09bb7e3b2c490db4f84acf402a59aaeb2df72b7d0df2e5f08314f0005eb
 
 import asyncio
 import json
@@ -22,7 +22,7 @@ from clutch.inbox import CAPS, ReportError, bounded, ingest, validate_report
 from clutch.journal import Journal
 from clutch.seams import LocalFileSystem
 from tests.drain_helpers import Clock
-from tests.misc_helpers import arrival, commit_lock, raw_report
+from tests.misc_helpers import arrival, raw_report
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -192,7 +192,7 @@ def test_report_replay_to_regression(tmp_path, monkeypatch):
     source = host / "inbox/regression.json"
     source.parent.mkdir()
     source.write_bytes((host / "reports/regression.json").read_bytes())
-    git = Git(SubprocessExec(), env=env, timeout=30, commit_lock=commit_lock(host / ".clutch/state"))
+    git = Git(SubprocessExec(), env=env, timeout=30)
 
     async def initialize():
         await git.init(host, branch="main")

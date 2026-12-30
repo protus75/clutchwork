@@ -32,7 +32,7 @@ from clutch.driver import Driver, LlmStage
 from clutch.git import Git
 from clutch.journal import EventType, Journal
 from clutch.llm import AgentTier
-from clutch.lockfile import CommitLock, Lockfile
+from clutch.lockfile import Lockfile
 from clutch.policy import BASELINE_SIGNAL, TIERS, baseline_identity
 from clutch.providers import ProviderLLM, ProviderSession
 from clutch.runner import call_timeout
@@ -445,7 +445,7 @@ async def author_fixtures(
     lock = Lockfile(
         config.state_dir,
         verb="eval",
-        instance_id=await Git(exec_, env=env, timeout=30, commit_lock=CommitLock(config.state_dir, clock=_clock, sleep=asyncio.sleep)).describe(ROOT),
+        instance_id=await Git(exec_, env=env, timeout=30).describe(ROOT),
         clock=_clock,
     )
     lock.acquire()
@@ -531,7 +531,7 @@ async def _run(config: Config, env: Mapping[str, str], clock: Clock, *, out=None
     if go_report is not None:
         report = _validate_go_evidence(ReviewBaselineReport.model_validate_json(go_report.read_bytes()), config=config, specs_dir=SPECS)
     exec_ = SubprocessExec()
-    instance_id = await Git(exec_, env=env, timeout=30, commit_lock=CommitLock(config.state_dir, clock=clock, sleep=asyncio.sleep)).describe(ROOT)
+    instance_id = await Git(exec_, env=env, timeout=30).describe(ROOT)
     lock = Lockfile(config.state_dir, verb="eval", instance_id=instance_id, clock=clock)
     lock.acquire()  # the journal is a single-writer surface
     session = None

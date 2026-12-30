@@ -5,8 +5,8 @@
 # purpose: Unit tests that incomplete merge admission (gate refusal, dirty overlap, cancellation, squash failure) hard-resets the branch to its pre-rebase head while completed squashes and refused rebases leave it untouched
 # relates: [clutch/artifacts.py, clutch/gates.py, clutch/git.py, clutch/journal.py, clutch/merge.py, clutch/mergequeue.py]
 # owner: engine
-# verified: 4e2c5a7f
-# hash: ba46fe6a11d77e8c8e8ce8243f0d375439ead1183bf9a520a3f56f9979a95c5e
+# verified: 2a074d51
+# hash: f9498184d419cd431d2c0b18256aee8193f1569fcfe298bbc244f33b92a24371
 
 import asyncio
 from types import SimpleNamespace
@@ -37,7 +37,7 @@ from tests.regression.mergequeue_reset_branch_on_incomplete_admit import (
 async def test_reset_hard_argv():
     process = AsyncMock()
     process.run.return_value = (0, "", "")
-    git = Git(process, env={}, timeout=3, commit_lock=asyncio.Lock())
+    git = Git(process, env={}, timeout=3)
     await git.reset_hard(WORKTREE, REVIEWED)
     process.run.assert_awaited_once_with(["git", "-C", str(WORKTREE), "reset", "--hard", REVIEWED], cwd=WORKTREE, env={}, timeout=3)
 
@@ -47,7 +47,7 @@ async def test_reset_hard_argv():
 async def test_reset_hard_rejects_invalid_ref(ref):
     process = AsyncMock()
     process.run.return_value = (0, "", "")
-    git = Git(process, env={}, timeout=3, commit_lock=asyncio.Lock())
+    git = Git(process, env={}, timeout=3)
     with pytest.raises(ValueError):
         await git.reset_hard(WORKTREE, ref)
     process.run.assert_not_called()

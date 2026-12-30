@@ -4,8 +4,8 @@
 # purpose: Tests graphics Check candidate selection: visual review picks and commits a winner, a tie or a missing baseline parks the ticket as undecided, effect keys name the winner, and forbidden paths are refused
 # relates: [clutch/caps.py, clutch/config.py, clutch/drain.py, clutch/driver.py, clutch/git.py, clutch/journal.py, clutch/llm.py, clutch/policy.py]
 # owner: engine
-# verified: ff6ac88d
-# hash: 60ff8f8e40d04650a2ca2d8019789f3cf68a6352776d83fa78b21774190f28b7
+# verified: 2a074d51
+# hash: fc04495978cca5c22258cee7e8e7bdea564e7649d761f67b810a32e52d0ec58d
 import asyncio
 import json
 from dataclasses import replace
@@ -25,7 +25,6 @@ from clutch.policy import visual_identity
 from clutch.seams import LocalFileSystem, SubprocessExec
 from clutch.stages import PackingSlip, StageContext
 from clutch.tickets import validate_ticket
-from tests.misc_helpers import commit_lock
 from tests.spool_captures import list_captures
 from tests.stages_helpers import ENV, SPECS, STEM, author, git, repo  # noqa: F401
 
@@ -60,9 +59,7 @@ def rig(repo, replies, *, baseline=True):
     driver = Driver.from_config(config, journal=Journal(config.state_dir, clock), llm=FakeLLM(replies), env=ENV, clock=clock, sleep=never)
     if baseline:
         driver.journal.append(EventType.SIGNAL, {"signal": "visual_baseline", "verdict": "GO", "identity": visual_identity(config, SPECS), "overall": 1.0, "case_count": 20})
-    ctx = StageContext(
-        repo=repo, config=config, env=ENV, exec_=exec_, git=Git(exec_, env=ENV, timeout=30, commit_lock=commit_lock(repo / ".clutch/state")), fs=LocalFileSystem(), driver=driver, specs_dir=SPECS
-    )
+    ctx = StageContext(repo=repo, config=config, env=ENV, exec_=exec_, git=Git(exec_, env=ENV, timeout=30), fs=LocalFileSystem(), driver=driver, specs_dir=SPECS)
     original = validate_ticket(STEM, (repo / "tickets" / STEM / "ticket.md").read_text(), repo)
     ticket = replace(
         original,

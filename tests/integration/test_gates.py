@@ -4,8 +4,8 @@
 # purpose: Tests the artifact and finding contracts, gate lint, the gate runner with severity merging, the core_drift gate and the bug-evidence gate on a fixture host
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/gates.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: 4309497d
-# hash: 4ca60dee4a747430374b8b71fdceee472c60fec1f9f8f697241464eddf27f305
+# verified: 2a074d51
+# hash: 96117f05c266973576a5c60752ae1306a69f049bcc55dcaf8922c3635aa7e5a8
 import textwrap
 from dataclasses import FrozenInstanceError
 from pathlib import Path
@@ -24,7 +24,6 @@ from clutch.gates import (
     merge_severity,
     run_gates,
 )
-from tests.misc_helpers import commit_lock
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -250,7 +249,7 @@ async def test_host_loop_regression_uses_real_bug_gate(tmp_path, missing_base_te
 
     host = scaffold.copy_host(tmp_path / "host")
     env = {**environment(host), "GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@invalid", "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@invalid"}
-    git = Git(SubprocessExec(), env=env, timeout=10, commit_lock=commit_lock(host / ".clutch/state"))
+    git = Git(SubprocessExec(), env=env, timeout=10)
     (host / "CLUTCH_PLAN.md").write_text("# Disposable plan\n")
     (host / ".gitignore").write_text(".clutch/\n.fixture-runtime/\n__pycache__/\n")
     existing_test = (host / "regression_test.py").read_bytes()

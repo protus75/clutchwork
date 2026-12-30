@@ -5,8 +5,8 @@
 # purpose: Record the approval for the ticket content that intake will commit.
 # relates: [clutch/config.py, clutch/journal.py, clutch/tickets.py]
 # owner: engine
-# verified: 9c24a9bd
-# hash: 3ee55cba32fce246c602f60b4aafa330079f39dbf6ccb184e92f3ce5e3424aef
+# verified: 2a074d51
+# hash: c113a9cbc97c63f5612136e70758122771294752d52f8e65ae7ce274593a900c
 
 import asyncio
 import hashlib
@@ -18,7 +18,6 @@ from clutch.caps import capability
 from clutch.config import load_config
 from clutch.git import Git
 from clutch.journal import EventType, Journal
-from clutch.lockfile import CommitLock
 from clutch.requisition import review_input_identity
 from clutch.runner import SPECS_DIR
 from clutch.seams import SubprocessExec
@@ -41,7 +40,7 @@ def approve(repo, stem, clock):
     events = journal.read()
     last = datetime.fromisoformat(events[-1].ts) if events else clock()
     journal._clock = lambda: max(clock(), last)
-    git = Git(SubprocessExec(), env=os.environ, timeout=30, commit_lock=CommitLock(config.state_dir, clock=clock, sleep=asyncio.sleep))
+    git = Git(SubprocessExec(), env=os.environ, timeout=30)
 
     async def gather():
         coverage = config.state_dir / "coverage-map.json" if config.review.coverage_map is not None else None

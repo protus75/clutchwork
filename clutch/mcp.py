@@ -27,7 +27,7 @@ from clutch.evidence import views
 from clutch.evidence.store import SKIP, CaptureNotFound, CaptureUnreadable, EvidenceStore, size_warning
 from clutch.git import Git, GitError
 from clutch.journal import Journal, JournalCorruption
-from clutch.lockfile import CommitLock, CommitLockTimeout, LockHeld
+from clutch.lockfile import LockHeld
 from clutch.providers import ProviderSetupError, child_env
 from clutch.seams import ExecutableNotFound, LocalFileSystem, SubprocessExec
 from clutch.service import ServiceClient, ServiceError, default_socket_path
@@ -458,7 +458,7 @@ class ClutchMCPServer:
         cfg = load_config(path, cwd=root)
         fs = LocalFileSystem()
         exec_ = self.exec_factory()
-        git = self.git_factory(exec_, env={**child_env(self.env, cfg), "GIT_OPTIONAL_LOCKS": "0"}, timeout=30.0, commit_lock=CommitLock(cfg.state_dir, clock=self.clock, sleep=asyncio.sleep))
+        git = self.git_factory(exec_, env={**child_env(self.env, cfg), "GIT_OPTIONAL_LOCKS": "0"}, timeout=30.0)
         checkout = runner.Checkout(root, cfg, self.env, exec_, git, Journal(cfg.state_dir, self.clock), fs, self.clock)
         ctx = observe.Context(root, cfg.state_dir, (path or root / "config.yaml"), exec_, git, {**child_env(self.env, cfg), "GIT_OPTIONAL_LOCKS": "0"})
         with self._state_lock:
@@ -827,7 +827,6 @@ class ClutchMCPServer:
                 ServiceError,
                 runner.Refusal,
                 LockHeld,
-                CommitLockTimeout,
                 tickets.IntakeRefused,
                 ProviderSetupError,
                 ExecutableNotFound,
