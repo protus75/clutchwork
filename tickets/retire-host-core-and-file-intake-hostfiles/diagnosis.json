@@ -1,17 +1,18 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "cd08f56f84d472021472e770349b308fb5dde43f",
+  "produced_at_sha": "e3772b96de1cb197f0516e9733b626706dbd442b",
   "stem": "retire-host-core-and-file-intake-hostfiles",
-  "attempt": 0,
-  "terminal": "gate_failed",
-  "stage": "check",
+  "attempt": 2,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "The ticket cannot pass as written. Removing \"core_drift\" from clutch/gates.py::ENGINE_GATE_CODES cuts the set to 11 codes, but tests/unit/test_meta_drift_gate.py:17 asserts len(ENGINE_GATE_CODES) == 12. That test is outside the scope fence, so the implementer cannot change it.",
-    "Refile with tests/unit/test_meta_drift_gate.py added to the scope fence and the Scope In test list. Change line 17 to assert len(ENGINE_GATE_CODES) == 11, matching the core_drift removal in this ticket's Boundary contract.",
-    "A grep of tests/ for ENGINE_GATE_CODES ==, core_drift and hostfiles finds no other unfenced file. Every other match is already fenced or listed for deletion. Keep the rest of the diff as it is: the Verification commands and the full unit run passed apart from this one test.",
-    "To prevent repeats, the author should grep tests/ for every changed closed-set constant, including count assertions like len(ENGINE_GATE_CODES), and fence each test that pins a changed name, value or count, as the fence rule in CLAUDE.md requires."
+    "Cannot succeed as written: removing \"core_drift\" from clutch/gates.py::ENGINE_GATE_CODES breaks tests/unit/test_meta_drift_gate.py:17, where test_gate_severity_and_bypass asserts len(ENGINE_GATE_CODES) == 12. That file is outside the scope fence.",
+    "Repair the ticket: add tests/unit/test_meta_drift_gate.py to ## Scope fence and to the Scope-in unit test list, and state that its expected ENGINE_GATE_CODES count changes from 12 to 11.",
+    "Before re-approving, search tests/ for every other count or membership assertion on ENGINE_GATE_CODES, CHECK_GATES and the doctor check list, and fence each one, so no other gate-count test is left outside the fence.",
+    "Consider fencing docs/mcp-server-notes.md (line 44 still says hosts need the managed block from clutch host core, box-001210-92aece26), or leave it for the Box follow-up. Do not edit it unless it is fenced.",
+    "Commit e3772b96d already made the rest of the change and both Verification commands passed. After the fence is fixed, the next attempt only needs the 12 -> 11 edit in tests/unit/test_meta_drift_gate.py."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
