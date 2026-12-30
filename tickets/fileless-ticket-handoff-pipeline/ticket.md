@@ -22,6 +22,7 @@ kind: feature
 - clutch/evidence/store.py::EvidenceStore
 - clutch/git.py::Git
 - clutch/providers.py::ENGINE_ENV_VARS
+- test-gate.toml
 - tests/integration/conftest.py::REAL_IO_TESTS
 
 ## Goal / Why
@@ -54,7 +55,7 @@ Today `clutch/stages.py` and `clutch/merge.py` still depend on on-disk `tickets/
 
 ## Scope in / Scope out
 In:
-- Create `clutch/pipeline.py` (never naming `dev.py` anywhere in code or docstrings, and keeping unit coverage >= 90%):
+- Create `clutch/pipeline.py` (never naming `dev.py` anywhere in code or docstrings; covered by the existing `[coverage] default = 90` floor in `test-gate.toml`):
   - Define `PipelineError(Exception)` and strict Pydantic v2 models (`ConfigDict(extra="forbid", frozen=True)`):
     - `RequisitionResult(verdict: Literal["approve", "snag", "rma"], summary: str, findings: list[dict[str, Any]] = [], provider: str | None = None, model: str | None = None, raw_output: bytes = b"")`
     - `WorkerHandoffPayload(outcome: Literal["ok", "already_satisfied", "premise_failed", "incomplete"], summary: str, rejected_simpler_approach: str, verification_ran: list[str] = [], findings: list[dict[str, Any]] = [], second_problems: list[str] = [], raw_output: bytes = b"")`
@@ -102,7 +103,7 @@ Out:
 - tests/integration/conftest.py
 
 ## Acceptance criteria
-1. `clutch/pipeline.py` runs pure in-memory `author_and_review`, clean-worktree `run_implement` (accepting `clutch_worker_handoff` or structured payload), `run_check` (rejecting any `tickets/` path or out-of-fence path rather than exempting `tickets/`, and stripping `VIRTUAL_ENV`/`PYTHONPATH` in `target_env`), `run_review`, `run_diagnose`, `run_rework` (incrementing `ticket_revisions`), and `merge_squash` (refusing unapproved or mismatched `reviewed_sha` heads), keeping `clutch/pipeline.py` at or above the 90% unit coverage floor, checked by `./dev.py test tests/unit/test_fileless_pipeline.py tests/integration/test_engine_text_verbs.py`.
+1. `clutch/pipeline.py` runs pure in-memory `author_and_review`, clean-worktree `run_implement` (accepting `clutch_worker_handoff` or structured payload), `run_check` (rejecting any `tickets/` path or out-of-fence path rather than exempting `tickets/`, and stripping `VIRTUAL_ENV`/`PYTHONPATH` in `target_env`), `run_review`, `run_diagnose`, `run_rework` (incrementing `ticket_revisions`), and `merge_squash` (refusing unapproved or mismatched `reviewed_sha` heads), with unit tests exercising all stages, error paths, and `run_fileless_ticket` outcomes, checked by `./dev.py test tests/unit/test_fileless_pipeline.py tests/integration/test_engine_text_verbs.py`.
 2. Over a real git repository with zero Clutch files, a real `StateService` Unix socket, `ClutchMCPServer` (`clutch_worker_handoff`), and `EvidenceStore` under `tmp_path`, `run_fileless_ticket` executes a full failure -> diagnose -> rework -> retry -> approve -> squash-merge lifecycle that lands exactly 1 commit on target `main` (not multiple lift commits) with `Clutch-Ticket`, `Clutch-Row`, and `Clutch-Reviewed-Sha` trailers, leaves `git status` clean with zero `tickets/` files, removes the worktree and branch, and records inspectable revisions, handoffs, evidence blobs, and merged row state, checked by `./dev.py test tests/integration/test_fileless_pipeline_e2e.py tests/integration/test_disk_io_skip_list.py`.
 
 ## Verification
@@ -115,7 +116,7 @@ Out:
 - Any `tickets/` directory or Clutch bookkeeping file is created in the target repo worktree or committed to target `main`.
 - `merge_squash` lands more than 1 commit on target `main`, omits `Clutch-Ticket` / `Clutch-Row` / `Clutch-Reviewed-Sha` trailers, or leaves the worktree or branch behind.
 - `run_check` exempts `tickets/` paths from the scope fence or leaks `VIRTUAL_ENV` / `PYTHONPATH` into target project commands.
-- `clutch/pipeline.py` drops below the 90% unit coverage floor in `test-gate.toml`, or mentions `dev.py`.
+- `clutch/pipeline.py` mentions `dev.py` or fails the default 90% unit coverage floor (`test-gate.toml` `[coverage] default = 90`) during Check.
 - Any test in `tests/unit/test_fileless_pipeline.py` spawns a real subprocess, opens a real socket, or reads/writes outside `tmp_path`, or any integration test writes under `/tmp`.
 - Any file outside the scope fence is modified.
 
