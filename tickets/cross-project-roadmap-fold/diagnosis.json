@@ -1,17 +1,17 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "384e1e97df8dac9a64eeb926f3f83187b4ba76ed",
+  "produced_at_sha": "7360fc032ba641c4d24f4891322ffce0f7f2292c",
   "stem": "cross-project-roadmap-fold",
-  "attempt": 0,
-  "terminal": "gate_failed",
-  "stage": "check",
+  "attempt": 1,
+  "terminal": "premise_failed",
+  "stage": "implement",
   "verdict": "reject",
   "lessons": [
-    "tests/unit/test_roadmap_no_phase_gates.py:29 pins the roadmap subcommands to exactly {\"author\", \"status\", \"merged\"}. The ticket requires a `fold` subcommand under `roadmap`, so this test has to fail, and the ticket's fence forbids editing it.",
-    "Repair the ticket: add tests/unit/test_roadmap_no_phase_gates.py to `## Scope fence` and Scope in, changing the expected set at line 29 to {\"author\", \"status\", \"merged\", \"fold\"}. Add that test to `## Verification` and the acceptance criteria for item 3.",
-    "Everything else passed in Check: all three Verification commands, coverage at 94.48%, and ruff. After the fence is fixed, the next attempt only needs the one-line edit to test_roadmap_no_phase_gates.py on the failed branch.",
-    "Prevent this class of miss: when a ticket adds a CLI subcommand, search tests/ for the group's subcommand set or choices, e.g. `set(commands.choices)`, and fence every test that pins it."
+    "Ticket fence is missing a forced file: tests/unit/test_roadmap_no_phase_gates.py:29 asserts roadmap subcommands == {author, status, merged}, so the required `fold` subcommand cannot pass with this fence. Amend the ticket before rerunning.",
+    "Revise the ticket: add tests/unit/test_roadmap_no_phase_gates.py to ## Scope fence and Scope in, change the line 29 expected set to {\"author\", \"status\", \"merged\", \"fold\"}, and add the file to the second ## Verification command and acceptance criterion 3.",
+    "The implementation on the failed branch already passed all three verification commands (117 tests, 94.48% coverage). The next attempt should keep it and change only the line 29 pin.",
+    "Class prevention: when a ticket adds a CLI subcommand, search tests/ for exact `commands.choices` or subcommand-set assertions and fence every test that pins that set."
   ],
   "mechanical": null,
   "trimmed_lessons": [],
