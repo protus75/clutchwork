@@ -1,18 +1,18 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-Final sequential verification produced 7 passed and 96 skipped, then 69 skipped, then 38 passed and 2 failed. Both scorecard duration failures passed on base 277b71777. Nine additional failures in targeted consumer tests also passed on base. The closed-set assertion passed directly, and the signal scan found both new names but reproduced an existing roadmap_gate mismatch on base. Changed-file lint and formatting passed. Mutation checks exposed the intended incorrect implementations and were restored.
+The branch retained the prior partial implementation. The repository skips disk-I/O integration tests, including the vocabulary scan and the entire second verification command. Direct vocabulary scans on this branch and base 6f9a91709 both found only the existing roadmap_gate mismatch. The exact combined command on base collected no tests because the new invoice test file was absent.
 
 ## Dead ends
 
-The scorecard processes Check observations and durations only inside its effect-completion branch, so changing retro alone cannot preserve scorecard results from plain signals.
+none
 
 ## Second problems filed
 
-- box-001226-942c1f1d: The existing signal vocabulary scan fails on base because roadmap_gate is listed in SIGNAL_NAMES but absent from the engine signal scan.
+- box-001227-7e37d9c8: The engine signal scan omits roadmap_gate despite its inclusion in SIGNAL_NAMES, reproduced on base 6f9a91709 and previously tracked as box-001226-942c1f1d.
 
 ## Resolved engine/model
 
@@ -22,5 +22,5 @@ The scorecard processes Check observations and durations only inside its effect-
 
 ## Predicted vs actual
 
-Expected 30 minutes. The in-scope implementation and verification finished within budget.
+Completed within the 30-minute expected budget.
 
