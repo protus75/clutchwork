@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "59e5fa0cf7b8410953935658d2c466c41430c3f4",
+  "stem": "fileless-ticket-handoff-pipeline",
+  "attempt": 1,
+  "terminal": "premise_failed",
+  "stage": "implement",
+  "verdict": "reject",
+  "lessons": [
+    "The ticket's Scope in lets WorkerHandoffPayload.outcome be already_satisfied, but its PipelineOutcome.state Literal has no matching value. Re-author the ticket and add already_satisfied to PipelineOutcome.state.",
+    "Spell out the already_satisfied settlement to match clutch/stages.py::run_stages: a green Check on an empty diff stops before Review and squash merge, removes the worktree and clutch/<stem> branch, and leaves merged_sha None.",
+    "State how StateDB records the ticket and its impromptu or roadmap source row on already_satisfied without a merged SHA. Name the StateDB method that does it. If none exists, put that method in the fence or in Depends on.",
+    "Add a named unit test to tests/unit/test_fileless_pipeline.py and to the acceptance criteria. It must cover a run_fileless_ticket already_satisfied path: green Check on an empty diff, cleanup done, review_fn and git.merge_squash never called."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
