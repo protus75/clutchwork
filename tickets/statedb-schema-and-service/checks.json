@@ -1,0 +1,179 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "8cf107e8a75b303fade22040ed6e24e74126b21e",
+  "stem": "statedb-schema-and-service",
+  "passed": true,
+  "changed_files": [
+    "clutch/service.py",
+    "clutch/statedb.py",
+    "tests/integration/conftest.py",
+    "tests/integration/test_service_socket.py",
+    "tests/unit/test_service.py",
+    "tests/unit/test_statedb.py"
+  ],
+  "inserted_lines": 878,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.014777
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.017362
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000010867835953831673
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.71901148557663e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 9.050127118825912e-6
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.9890721887350082e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0003285589627921581
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.959037035703659e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.6111880540847778e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.594889909029007e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 26.587994,
+        "passed": 2625,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 1.8448593290522695,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.436997228069231,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3048185848165303,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.1728220980148762
+        }
+      },
+      "coverage": {
+        "percent": 80.11178021805014,
+        "files": {
+          "clutch/service.py": 93.23308270676692,
+          "clutch/statedb.py": 95.4337899543379
+        }
+      },
+      "duration_s": 26.621668
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 25.767347,
+        "passed": 334,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 3.677099068649113,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 3.6349564269185066,
+          "tests/integration/test_service_socket.py::test_restart": 1.7123396147508174,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.6764048349577934,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.6685529730748385,
+          "tests/integration/test_mcp_app_dashboard.py::test_dashboard_bundle": 1.4915657662786543,
+          "tests/integration/test_spool_store_source.py::test_spool_paths_and_capture_key_owner": 1.1151467901654541,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.014409899013117
+        }
+      },
+      "duration_s": 25.794096
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.064859
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 6.724816
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_statedb.py",
+        "tests/unit/test_service.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_statedb.py tests/unit/test_service.py\nbringing up nodes...\nbringing up nodes...\n\n..........                                                               [100%]\n10 passed in 1.16s\n",
+      "base_red": false,
+      "seconds": 6.409315
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_service_socket.py",
+        "tests/integration/test_disk_io_skip_list.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_service_socket.py tests/integration/test_disk_io_skip_list.py\nbringing up nodes...\nbringing up nodes...\n\n...                                                                      [100%]\n3 passed in 1.43s\n",
+      "base_red": false,
+      "seconds": 6.881012
+    }
+  ]
+}
