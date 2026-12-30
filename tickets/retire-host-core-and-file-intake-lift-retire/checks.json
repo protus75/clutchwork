@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "a404d890f95e94a9f8d9972ceee9b5bf37384ad9",
+  "produced_at_sha": "1658499c2c292ed985f2ecbbd945b0d3bdf0085a",
   "stem": "retire-host-core-and-file-intake-lift-retire",
-  "passed": true,
+  "passed": false,
   "changed_files": [
     "clutch/daemon.py",
     "clutch/docs/host-contract.md",
@@ -79,7 +79,7 @@
     "tests/unit/test_supervisor_trigger.py",
     "tests/unit/test_training_export_kinds.py"
   ],
-  "inserted_lines": 827,
+  "inserted_lines": 952,
   "bypassed": [],
   "reports": [
     {
@@ -87,94 +87,133 @@
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.020857
+      "duration_s": 0.022829
     },
     {
       "code": "ruff-format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.026034
+      "duration_s": 0.020923
     },
     {
       "code": "scope_fence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.00016182498075067997
+      "duration_s": 0.00015929900109767914
     },
     {
       "code": "verification",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 3.6300625652074814e-6
+      "duration_s": 3.454042598605156e-6
     },
     {
       "code": "run_record",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 8.9199747890234e-6
+      "duration_s": 9.3081034719944e-6
     },
     {
       "code": "diff_budget",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.8400605767965317e-6
+      "duration_s": 1.8710270524024963e-6
     },
     {
       "code": "bug_evidence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.6689300537109375e-6
+      "duration_s": 1.4100223779678345e-6
     },
     {
       "code": "image_quality",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.4828983694314957e-6
+      "duration_s": 1.2170057743787766e-6
     },
     {
       "code": "meta_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.6151461750268936e-6
+      "duration_s": 1.434003934264183e-6
     },
     {
       "code": "unit",
-      "verdict": "pass",
-      "findings": [],
+      "verdict": "fail",
+      "findings": [
+        {
+          "code": "unit",
+          "path": null,
+          "line": null,
+          "message": "tests/unit/test_mergequeue_external_main_move.py::test_external_change_requeues[docs/notes.md] failed on rerun",
+          "paved_road": "fix the failing test",
+          "kind": null,
+          "unit": null
+        },
+        {
+          "code": "unit",
+          "path": null,
+          "line": null,
+          "message": "tests/unit/test_mergequeue_external_main_move.py::test_external_change_requeues[paths1] failed on rerun",
+          "paved_road": "fix the failing test",
+          "kind": null,
+          "unit": null
+        },
+        {
+          "code": "unit",
+          "path": null,
+          "line": null,
+          "message": "tests/unit/test_mergequeue_external_main_move.py::test_ticket_plane_change_squashes[docs/roadmap.md] failed on rerun",
+          "paved_road": "fix the failing test",
+          "kind": null,
+          "unit": null
+        },
+        {
+          "code": "unit",
+          "path": null,
+          "line": null,
+          "message": "tests/unit/test_mergequeue_external_main_move.py::test_ticket_plane_change_squashes[tickets/other/ticket.md] failed on rerun",
+          "paved_road": "fix the failing test",
+          "kind": null,
+          "unit": null
+        }
+      ],
       "autofix_applied": false,
       "timing": {
-        "seconds": 25.514763,
-        "passed": 2703,
-        "failed": 0,
+        "seconds": 25.317555,
+        "passed": 2699,
+        "failed": 4,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.424965640064329,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.5268877809867263,
-          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.1813244062941521,
-          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.055924650048837
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.4243598831817508,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.4980710351374,
+          "tests/unit/test_index_neighbors.py::test_fallbacks_and_exec_seam": 1.2068378052208573,
+          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.176615569042042,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.138585998211056,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.0378873019944876
         }
       },
       "coverage": {
-        "percent": 81.80939637228664,
+        "percent": 81.78746472597653,
         "files": {
           "clutch/daemon.py": 71.27659574468085,
           "clutch/merge.py": 71.0,
-          "clutch/mergequeue.py": 82.57575757575758,
+          "clutch/mergequeue.py": 81.11510791366906,
           "clutch/observe.py": 76.93014705882354,
           "clutch/runner.py": 72.8368017524644,
           "clutch/stages.py": 71.74833635813673,
           "clutch/training.py": 93.53448275862068
         }
       },
-      "duration_s": 25.548123
+      "duration_s": 50.888067
     },
     {
       "code": "integration",
@@ -182,36 +221,36 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 8.485254,
-        "passed": 348,
+        "seconds": 8.233369,
+        "passed": 350,
         "failed": 0,
         "skipped": 2771,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.9034008928574622,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3739724450279027,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3615508519578725,
-          "tests/integration/test_multi_project_parallel_e2e.py::test_parallel_projects": 1.2892401348799467,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.1266507680993527,
-          "tests/integration/test_fileless_pipeline_e2e.py::test_fileless_retry": 1.0774490730836987,
-          "tests/integration/test_service_socket.py::test_restart": 1.0256566286552697,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0044377068988979
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.9511241361033171,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.2615628028288484,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.22754180803895,
+          "tests/integration/test_multi_project_parallel_e2e.py::test_parallel_projects": 1.097367700189352,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0713259759359062,
+          "tests/integration/test_fileless_pipeline_e2e.py::test_fileless_retry": 1.0126086289528757,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.004398591350764,
+          "tests/integration/test_service_socket.py::test_restart": 1.0021459988784045
         }
       },
-      "duration_s": 8.512236
+      "duration_s": 8.258331
     },
     {
       "code": "lint",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.062657
+      "duration_s": 0.066713
     },
     {
       "code": "format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 6.337449
+      "duration_s": 6.335423
     }
   ],
   "seeds": [],
@@ -252,9 +291,9 @@
         "tests/unit/test_verdict_extension.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_outbox_lift_retired.py tests/unit/test_main_help.py tests/unit/test_help.py tests/unit/test_observe_step_session.py tests/unit/test_training_export_kinds.py tests/unit/test_training_export.py tests/unit/test_artifacts_harvest_cost_source.py tests/unit/test_conflict_rerun_swap.py tests/unit/test_daemon_helpers.py tests/unit/test_diagnosis_panel_use.py tests/unit/test_gate_report_duration.py tests/unit/test_harvest_redaction.py tests/unit/test_images_gate.py tests/unit/test_key_scope.py tests/unit/test_mergequeue_retained_ticket.py tests/unit/test_meta_drift_check.py tests/unit/test_reject_reason_paths.py tests/unit/test_review_panel_use.py tests/unit/test_runner_attempt_manifest.py tests/unit/test_serve_idle_poll.py tests/unit/test_spool_store_switch.py tests/unit/test_stages_conflict_rerun_inputs.py tests/unit/test_stages_render_check.py tests/unit/test_supervise_idle_point.py tests/unit/test_supervisor_trigger.py tests/unit/test_runner_fence_gap_terminal.py tests/unit/test_runner_rework_findings_terminal.py tests/unit/test_supervise_merge_route.py tests/unit/test_ticket_lint_host_hygiene.py tests/unit/test_verdict_extension.py\nbringing up nodes...\nbringing up nodes...\n\n........................................................................ [ 26%]\n........................................................................ [ 52%]\n........................................................................ [ 79%]\n.........................................................                [100%]\n273 passed in 4.38s\n",
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_outbox_lift_retired.py tests/unit/test_main_help.py tests/unit/test_help.py tests/unit/test_observe_step_session.py tests/unit/test_training_export_kinds.py tests/unit/test_training_export.py tests/unit/test_artifacts_harvest_cost_source.py tests/unit/test_conflict_rerun_swap.py tests/unit/test_daemon_helpers.py tests/unit/test_diagnosis_panel_use.py tests/unit/test_gate_report_duration.py tests/unit/test_harvest_redaction.py tests/unit/test_images_gate.py tests/unit/test_key_scope.py tests/unit/test_mergequeue_retained_ticket.py tests/unit/test_meta_drift_check.py tests/unit/test_reject_reason_paths.py tests/unit/test_review_panel_use.py tests/unit/test_runner_attempt_manifest.py tests/unit/test_serve_idle_poll.py tests/unit/test_spool_store_switch.py tests/unit/test_stages_conflict_rerun_inputs.py tests/unit/test_stages_render_check.py tests/unit/test_supervise_idle_point.py tests/unit/test_supervisor_trigger.py tests/unit/test_runner_fence_gap_terminal.py tests/unit/test_runner_rework_findings_terminal.py tests/unit/test_supervise_merge_route.py tests/unit/test_ticket_lint_host_hygiene.py tests/unit/test_verdict_extension.py\nbringing up nodes...\nbringing up nodes...\n\n........................................................................ [ 26%]\n........................................................................ [ 52%]\n........................................................................ [ 79%]\n.........................................................                [100%]\n273 passed in 4.32s\n",
       "base_red": false,
-      "seconds": 8.271561
+      "seconds": 10.486794
     },
     {
       "argv": [
@@ -274,9 +313,9 @@
         "tests/integration/test_host_loop.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_engine_text_verbs.py::test_no_engine_text_names_dev_py tests/integration/test_help.py tests/integration/test_fileless_pipeline_e2e.py tests/integration/test_stages.py tests/integration/test_merge.py tests/integration/test_merge_admission_owner.py tests/integration/test_mergequeue.py tests/integration/test_drain.py tests/integration/test_invoice_journal.py tests/integration/test_triage.py tests/integration/test_scorecard.py tests/integration/test_host_loop.py\nbringing up nodes...\nbringing up nodes...\n\nsssssssssssssssssssssssssssssssssssssssss.sssssss.ssssssssssssssssssssss [ 23%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 46%]\nsssssssssssssssssssssssssssssssssssssss.ssssssssssssssssssssssssssssssss [ 69%]\nsssssssssss.ssssssssssssssssssssssssssssssssssssssssssssss.s..s...ssssss [ 92%]\nsssssssssssssssssssss.s                                                  [100%]\n11 passed, 300 skipped in 2.04s\n",
+      "tail": "$ uv run pytest -q tests/integration/test_engine_text_verbs.py::test_no_engine_text_names_dev_py tests/integration/test_help.py tests/integration/test_fileless_pipeline_e2e.py tests/integration/test_stages.py tests/integration/test_merge.py tests/integration/test_merge_admission_owner.py tests/integration/test_mergequeue.py tests/integration/test_drain.py tests/integration/test_invoice_journal.py tests/integration/test_triage.py tests/integration/test_scorecard.py tests/integration/test_host_loop.py\nbringing up nodes...\nbringing up nodes...\n\nsssssssssssssssssssssssssssssssssssssss.ssssssssssssss.sssssssssssssssss [ 23%]\nssssssssssssssssssssssss.sssssssssssssssssssssssssssssssssssssssssssssss [ 46%]\ns.ssssssssssssssssssssssssssssssssssssssss.sssssssssssssssssssssssssssss [ 69%]\nsssss.sssssssssssssssssssssssssssssssssssssssssssssssssss.ss....sss.ssss [ 92%]\nsssssssssssssssssssssss.s                                                [100%]\n13 passed, 300 skipped in 2.00s\n",
       "base_red": false,
-      "seconds": 6.480989
+      "seconds": 6.836755
     },
     {
       "argv": [
@@ -297,9 +336,9 @@
         "tests/integration/test_reliability_battery.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_merge_model_resolve.py tests/integration/test_second_problems.py tests/integration/test_bug_gate.py tests/integration/test_inbox.py tests/integration/test_image_candidates_select.py tests/integration/test_kill_cli_activation.py tests/integration/test_kill_failure_suppression.py tests/integration/test_ladder.py tests/integration/test_restart_timers.py tests/integration/test_serve_admission.py tests/integration/test_storm_notification_activation.py tests/integration/test_watchdog_activation.py tests/integration/test_reliability_battery.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 22%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 45%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 68%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 91%]\nssssssssssssssssssssssssssss                                             [100%]\n316 skipped in 2.47s\n",
+      "tail": "$ uv run pytest -q tests/integration/test_merge_model_resolve.py tests/integration/test_second_problems.py tests/integration/test_bug_gate.py tests/integration/test_inbox.py tests/integration/test_image_candidates_select.py tests/integration/test_kill_cli_activation.py tests/integration/test_kill_failure_suppression.py tests/integration/test_ladder.py tests/integration/test_restart_timers.py tests/integration/test_serve_admission.py tests/integration/test_storm_notification_activation.py tests/integration/test_watchdog_activation.py tests/integration/test_reliability_battery.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 22%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 45%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 68%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 91%]\nssssssssssssssssssssssssssss                                             [100%]\n316 skipped in 2.39s\n",
       "base_red": false,
-      "seconds": 10.486978
+      "seconds": 7.036737
     },
     {
       "argv": [
@@ -311,9 +350,9 @@
         "tests/integration/test_shakeout.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_diagnose.py tests/integration/test_daemon_composition.py tests/integration/test_provider_cooldown_failover.py tests/integration/test_shakeout.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 41%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 82%]\nssssssssssssssssssssssssssssss                                           [100%]\n174 skipped in 1.35s\n",
+      "tail": "$ uv run pytest -q tests/integration/test_diagnose.py tests/integration/test_daemon_composition.py tests/integration/test_provider_cooldown_failover.py tests/integration/test_shakeout.py\nbringing up nodes...\nbringing up nodes...\n\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 41%]\nssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss [ 82%]\nssssssssssssssssssssssssssssss                                           [100%]\n174 skipped in 1.34s\n",
       "base_red": false,
-      "seconds": 6.365509
+      "seconds": 6.395019
     }
   ]
 }
