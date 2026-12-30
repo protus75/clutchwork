@@ -1,20 +1,18 @@
 ## Outcome
 
-ok
+premise_failed
 
 ## Surprises / judgment calls
 
-All four sequential Verification commands succeeded with 271 passed and 790 skipped. Supplemental execution reproduced 45 skipped-test failures on base db8e17848. The diagnosis trimming assertions passed when the missing fixture Git commits were supplied in scratch. Lint and formatting passed for all nine changed files.
+Final sequential verification passed with 271 tests passed and 790 skipped by the integration disk-I/O policy. The prior commits already contain the diagnosis fixture fix and expanded harness coverage. No additional changes were committed.
 
 ## Dead ends
 
-Removing the entire shakeout run-record setup commit also removed its ticket admission, so the fixture now commits only the ticket and writes the run record inside the active worktree.
+Checked the remaining artifact readers against base commit 61e19e482 and confirmed that training export and snapshot links depend on the removed lifts.
 
 ## Second problems filed
 
-- box-001230-9db9045a: The skipped diagnosis and daemon tests mix fake Git or filesystem setup with production reads, leaving required committed tickets or files unavailable.
-- box-001231-c52384af: The skipped provider cooldown tests fail during preflight because their fixture lacks CODEX_KEY.
-- box-001232-ddd5ccc1: Several skipped shakeout members lack committed fixture tickets, and three retain failing terminal expectations even with committed fixtures.
+- box-001233-cc1857a6: docs/training-data-plan.md:41 still describes worktree outbox artifacts as committed records on main.
 
 ## Resolved engine/model
 
@@ -24,5 +22,5 @@ Removing the entire shakeout run-record setup commit also removed its ticket adm
 
 ## Predicted vs actual
 
-The ticket estimated 30 minutes and the retry finished within that budget.
+The ticket budget was 30 minutes. The existing committed implementation allowed a shorter verification and scope review.
 
