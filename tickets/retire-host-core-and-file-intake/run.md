@@ -4,7 +4,7 @@ ok
 
 ## Surprises / judgment calls
 
-All three sequential verification commands exited successfully with 365 passed and 698 skipped under the repository's existing disk_io_skip policy. The skipped integration tests could not be mutation-tested. Ruff lint and format checks passed, and the worktree is clean.
+All 46 targeted retry tests passed. The three sequential verification commands passed with 365 tests passed and 698 skipped under the existing disk_io_skip policy. Ruff lint and formatting passed, and the worktree is clean.
 
 ## Dead ends
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Completed within the expected 30-minute budget.
+The retry completed within the 30-minute expected budget.
 
