@@ -1,0 +1,198 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "c8d94b63d858cb536149da98968be4e3e026d237",
+  "stem": "fileless-ticket-handoff-pipeline",
+  "passed": false,
+  "changed_files": [
+    "clutch/pipeline.py",
+    "clutch/statedb.py",
+    "tests/integration/conftest.py",
+    "tests/integration/test_fileless_pipeline_e2e.py",
+    "tests/unit/test_fileless_pipeline.py",
+    "tests/unit/test_statedb_already_satisfied.py"
+  ],
+  "inserted_lines": 926,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.013264
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.016241
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000012140953913331032
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 4.5711640268564224e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000010340940207242966
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.8069986253976822e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.0003231449518352747
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.878943294286728e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.4828983694314957e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.4619436115026474e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 21.25549,
+        "passed": 2697,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.0954949650913477,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3643792369402945,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3117774960119277
+        }
+      },
+      "coverage": {
+        "percent": 80.9480642115203,
+        "files": {
+          "clutch/pipeline.py": 98.25174825174825,
+          "clutch/statedb.py": 95.68627450980392
+        }
+      },
+      "duration_s": 21.297802
+    },
+    {
+      "code": "integration",
+      "verdict": "fail",
+      "findings": [
+        {
+          "code": "integration",
+          "path": null,
+          "line": null,
+          "message": "tests/integration/test_git_fake_adoption.py::test_git_fake_adoption failed on rerun",
+          "paved_road": "fix the failing test",
+          "kind": null,
+          "unit": null
+        }
+      ],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 18.710278,
+        "passed": 336,
+        "failed": 1,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.969561402220279,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3107767279725522,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0053140949457884,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.0003081168979406
+        }
+      },
+      "duration_s": 26.529029
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.037968
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.573044
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_fileless_pipeline.py",
+        "--cov=clutch.pipeline",
+        "--cov-branch",
+        "--cov-fail-under=90"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_fileless_pipeline.py --cov=clutch.pipeline --cov-branch --cov-fail-under=90\nbringing up nodes...\nbringing up nodes...\n\n.............................                                            [100%]\n================================ tests coverage ================================\n_______________ coverage: platform linux, python 3.14.6-final-0 ________________\n\nName                 Stmts   Miss Branch BrPart  Cover\n------------------------------------------------------\nclutch/pipeline.py     236      2     50      3    98%\n------------------------------------------------------\nTOTAL                  236      2     50      3    98%\nRequired test coverage of 90% reached. Total coverage: 98.25%\n29 passed in 2.06s\n",
+      "base_red": false,
+      "seconds": 6.310303
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_statedb_already_satisfied.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_statedb_already_satisfied.py\nbringing up nodes...\nbringing up nodes...\n\n....                                                                     [100%]\n4 passed in 1.03s\n",
+      "base_red": false,
+      "seconds": 5.719855
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_fileless_pipeline_e2e.py",
+        "tests/integration/test_disk_io_skip_list.py",
+        "tests/integration/test_engine_text_verbs.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_fileless_pipeline_e2e.py tests/integration/test_disk_io_skip_list.py tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n....                                                                     [100%]\n4 passed in 1.60s\n",
+      "base_red": false,
+      "seconds": 10.04258
+    }
+  ]
+}
