@@ -4,16 +4,15 @@ ok
 
 ## Surprises / judgment calls
 
-All three sequential verification commands exited successfully: 263 passed, then 8 passed and 300 skipped, then 316 skipped under the repository's existing disk_io_skip policy. The fileless end-to-end and active journal evidence tests passed. Prior-attempt historical readers remain unchanged as scoped.
+All three verification commands exited successfully with 271 passed and 616 skipped. The targeted diagnosis suite skipped all 17 tests, so I separately exercised the trimming test with an in-memory invocation stub and the production lesson parser, confirming all six assertions detect incorrect results. Lint and formatting passed.
 
 ## Dead ends
 
-The initial approval test counted repository setup commits, so the fixture's Git call history is now cleared before testing approval.
+none
 
 ## Second problems filed
 
-- box-001228-53e79898: Unfenced shakeout harnesses in tests/harness/shakeout/{driver,providers,stages}.py still expect stage artifacts in the main checkout.
-- box-001229-0761ea7c: The skipped, unfenced tests/integration/test_provider_cooldown_failover.py and tests/integration/test_daemon_composition.py still read harvest artifacts from the main checkout.
+none
 
 ## Resolved engine/model
 
@@ -23,5 +22,5 @@ The initial approval test counted repository setup commits, so the fixture's Git
 
 ## Predicted vs actual
 
-Expected 30 minutes, completed in approximately 13 minutes.
+30 minutes expected, approximately 2 minutes for the retry correction and verification.
 
