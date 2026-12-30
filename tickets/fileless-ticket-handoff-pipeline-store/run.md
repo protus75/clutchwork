@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-Reused validate_ticket for cycle detection to prevent grammar drift. Mutation checks confirmed the new assertions detect incorrect behavior, including partial merge commits. Coverage gates remain with Check.
+The previous implementation bypassed parse_ticket entirely, breaking the snapshot test's injected parser. Restoring the public parser call preserves existing callers and shared graph handling. Full-suite and coverage gates remain with Check.
 
 ## Dead ends
 
-Rejected duplicating cycle detection in lint_memory because validate_ticket already owns both ordering graphs.
+Rejected passing known_stems=None through the public parser because existing three-argument callers require the original call signature.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 15 minutes, completed within budget.
+Completed within the 15-minute expected budget.
 
