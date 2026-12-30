@@ -1,21 +1,16 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "4721a9bee794d8c8f36235b84237a759c65a0130",
+  "produced_at_sha": "1be642d6400157a4a74ffb7ddc4b673503295e0e",
   "stem": "retire-host-core-and-file-intake-commit-lock",
-  "attempt": 1,
+  "attempt": 2,
   "terminal": "premise_failed",
   "stage": "implement",
-  "verdict": "retry",
-  "lessons": [
-    "Fence gap, not an implementation defect. Before the retry, add tests/integration/test_multi_project_parallel_e2e.py to Scope in and Scope fence. It came in with the merge of multi-project-parallel-dispatch-merge and imports the retired CommitLock, so collection fails with ImportError.",
-    "In tests/integration/test_multi_project_parallel_e2e.py, delete `from clutch.lockfile import CommitLock` (line 18) and `from datetime import UTC, datetime` (line 11). Change line 51 to `Git(executor, env=env, timeout=30)`. Keep `import asyncio`: lines 36 and 106 still use it.",
-    "Add `tests/integration/test_multi_project_parallel_e2e.py` to the second `./dev.py test` line in ## Verification. Then run both Verification commands and confirm they pass.",
-    "Keep commit 4721a9bee and the earlier removals; the ticket's verification already passed on that branch. Before finishing, grep clutch/, eval/, hosts/ and tests/ for CommitLock, commit_lock and commit.lock. A match outside the fence means another fence repair, not a compatibility shim."
-  ],
-  "mechanical": null,
+  "verdict": "abandon-human",
+  "lessons": [],
+  "mechanical": "premise_bounce cap spent",
   "trimmed_lessons": [],
   "spec_version": "1.11",
-  "provider": "claude",
-  "model": "claude-opus-5-5"
+  "provider": null,
+  "model": null
 }
