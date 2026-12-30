@@ -4,8 +4,8 @@
 # purpose: Integration pytest setup: wraps each test phase in the I/O guard unless the file is in REAL_IO_TESTS, registers and skips tests marked disk_io_skip, and runs every test in its own empty working directory
 # relates: [tests/integration/test_disk_io_skip_list.py, docs/how-clutch-works.md]
 # owner: engine
-# verified: 690d3923
-# hash: 910b9692ff8fa98d273c10e1f4464d84160650adedb8f39c2259263acb466ced
+# verified: cbd550a3
+# hash: b724ca853ff27d93ebe7da01f912120e1359c32647c56b4e0a6ddcd43ed21934
 import pytest
 
 from clutch.ioguard import guard
@@ -13,6 +13,7 @@ from clutch.ioguard import guard
 REAL_IO_TESTS = (
     "test_exec_seam_reap.py",
     "test_exec_seam_unwind_capture.py",
+    "test_fileless_pipeline_e2e.py",
     "test_git.py",
     "test_git_merged_tickets.py",
     "test_git_tree_id.py",

@@ -416,6 +416,19 @@ class StateDB:
             row["payload"] = json.loads(row["payload_json"])
         return rows
 
+    def mark_ticket_already_satisfied(self, *, ticket_id, request_id=None):
+        with self._mutation("ticket.mark_already_satisfied", request_id) as (now, response):
+            if now:
+                ticket = self.get_ticket(ticket_id=ticket_id)
+                if not ticket:
+                    raise UnknownTicketError(ticket_id)
+                self._conn.execute("UPDATE tickets SET state='already_satisfied',updated_at=? WHERE ticket_id=?", [now, ticket_id])
+                queue, row_id = ticket["source_kind"], ticket["source_row_id"]
+                if queue in ("impromptu", "roadmap") and row_id is not None:
+                    self._conn.execute(f"UPDATE {_table(queue)} SET state='already_satisfied',merged_sha=NULL,updated_at=? WHERE row_id=?", [now, row_id])
+                response.update(ticket_id=ticket_id, project_id=ticket["project_id"], state="already_satisfied")
+            return response
+
     def mark_ticket_merged(self, *, ticket_id, merged_sha, request_id=None):
         with self._mutation("ticket.mark_merged", request_id) as (now, response):
             if now:
