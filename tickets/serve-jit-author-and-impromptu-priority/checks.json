@@ -1,0 +1,198 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "fbf2314b85830495118d7072de8ce7452a0f6f12",
+  "stem": "serve-jit-author-and-impromptu-priority",
+  "passed": true,
+  "changed_files": [
+    "clutch/pipeline.py",
+    "clutch/statedb.py",
+    "clutch/unified_serve.py",
+    "tests/integration/conftest.py",
+    "tests/integration/test_unified_serve_e2e.py",
+    "tests/unit/test_statedb_serve_state.py",
+    "tests/unit/test_unified_serve.py"
+  ],
+  "inserted_lines": 929,
+  "bypassed": [],
+  "reports": [
+    {
+      "code": "ruff-fix",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.014444
+    },
+    {
+      "code": "ruff-format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.269323
+    },
+    {
+      "code": "scope_fence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00001270882785320282
+    },
+    {
+      "code": "verification",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 5.108071491122246e-6
+    },
+    {
+      "code": "run_record",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.000011363998055458069
+    },
+    {
+      "code": "diff_budget",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.628883183002472e-6
+    },
+    {
+      "code": "core_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.00034541194327175617
+    },
+    {
+      "code": "bug_evidence",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 2.3078173398971558e-6
+    },
+    {
+      "code": "image_quality",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.601874828338623e-6
+    },
+    {
+      "code": "meta_drift",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 1.476844772696495e-6
+    },
+    {
+      "code": "unit",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 25.788643,
+        "passed": 2717,
+        "failed": 0,
+        "skipped": 0,
+        "slow": {
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.241706761298701,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.4269413552246988,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2995481719262898,
+          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.0948118828237057,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.0579684493131936,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.0500169268343598,
+          "tests/unit/test_index_sources.py::test_read_failures_preserve_rows": 1.015745600219816
+        }
+      },
+      "coverage": {
+        "percent": 81.24814374814375,
+        "files": {
+          "clutch/pipeline.py": 98.63481228668942,
+          "clutch/statedb.py": 95.97069597069597,
+          "clutch/unified_serve.py": 98.08612440191388
+        }
+      },
+      "duration_s": 25.821827
+    },
+    {
+      "code": "integration",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "timing": {
+        "seconds": 15.393422,
+        "passed": 338,
+        "failed": 0,
+        "skipped": 3290,
+        "slow": {
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8913551818113774,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3459695607889444,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.305776298744604,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0773561091627926,
+          "tests/integration/test_fileless_pipeline_e2e.py::test_fileless_retry": 1.0723693938925862,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0156687241978943
+        }
+      },
+      "duration_s": 15.416084
+    },
+    {
+      "code": "lint",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 0.078382
+    },
+    {
+      "code": "format",
+      "verdict": "pass",
+      "findings": [],
+      "autofix_applied": false,
+      "duration_s": 9.796849
+    }
+  ],
+  "seeds": [],
+  "verification": [
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_statedb_serve_state.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_statedb_serve_state.py\nbringing up nodes...\nbringing up nodes...\n\n.                                                                        [100%]\n1 passed in 1.08s\n",
+      "base_red": false,
+      "seconds": 9.746021
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/unit/test_unified_serve.py",
+        "tests/unit/test_fileless_pipeline.py",
+        "--cov=clutch.unified_serve",
+        "--cov=clutch.pipeline",
+        "--cov-branch",
+        "--cov-fail-under=90"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_unified_serve.py tests/unit/test_fileless_pipeline.py --cov=clutch.unified_serve --cov=clutch.pipeline --cov-branch --cov-fail-under=90\nbringing up nodes...\nbringing up nodes...\n\n................................................                         [100%]\n================================ tests coverage ================================\n_______________ coverage: platform linux, python 3.14.6-final-0 ________________\n\nName                      Stmts   Miss Branch BrPart  Cover\n-----------------------------------------------------------\nclutch/pipeline.py          241      2     52      2    99%\nclutch/unified_serve.py     304      1    114      7    98%\n-----------------------------------------------------------\nTOTAL                       545      3    166      9    98%\nRequired test coverage of 90% reached. Total coverage: 98.31%\n48 passed in 2.96s\n",
+      "base_red": false,
+      "seconds": 6.629224
+    },
+    {
+      "argv": [
+        "./dev.py",
+        "test",
+        "tests/integration/test_unified_serve_e2e.py",
+        "tests/integration/test_disk_io_skip_list.py",
+        "tests/integration/test_engine_text_verbs.py"
+      ],
+      "rc": 0,
+      "tail": "$ uv run pytest -q tests/integration/test_unified_serve_e2e.py tests/integration/test_disk_io_skip_list.py tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n....                                                                     [100%]\n4 passed in 1.74s\n",
+      "base_red": false,
+      "seconds": 6.818234
+    }
+  ]
+}
