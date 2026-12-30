@@ -5,8 +5,8 @@
 # purpose: Unit tests for the MCP server's mutation tools: ticket authoring, lint, ordering, verdicts, the suggestion box, triage, engine start and control, retro, and domain-error projection. They use fake process, lock, and provider seams.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/box.py, clutch/control.py, clutch/hostfiles.py, clutch/journal.py, clutch/lockfile.py]
 # owner: engine
-# verified: bac1a4c7
-# hash: 4a01ba4b4c65d1670c22b8f740dd2bcd0cc71651dc44293f836c7693cb866811
+# verified: 4309497d
+# hash: 4b5e88869741282a5cc5c3c6072e485a808affc0e2d49598c40da17f7f6ec498
 
 import asyncio
 import io
@@ -20,7 +20,7 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 
 from clutch import __main__ as entry
-from clutch import box, control, hostfiles, mcp, observe, retro, runner, serve, tickets, triage
+from clutch import box, control, mcp, observe, retro, runner, serve, tickets, triage
 from clutch.artifacts import Finding
 from clutch.journal import EventType, Journal
 from clutch.lockfile import CommitLockTimeout, LockHeld
@@ -372,7 +372,6 @@ def test_retro_idle_and_busy(rig, monkeypatch):
         tickets.IntakeRefused(Finding(code="intake", message="intake failed", paved_road="repair")),
         ProviderSetupError("provider unavailable"),
         ExecutableNotFound("missing executable"),
-        hostfiles.MarkerCorruption(),
     ],
 )
 def test_domain_errors(rig, monkeypatch, error):

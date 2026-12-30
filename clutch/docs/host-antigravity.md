@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide for installing and signing in to the Antigravity CLI (agy), declaring it in config.yaml, probing it and adding it to routing.
 relates: [clutch/providers.py, clutch/config.py, clutch/evidence/antigravity.py]
 owner: engine
-verified: b9709632
-hash: cefcfffb108a436d62d741e0a15086a8b84d6e2a2bb933006c42f923bb1d085b
+verified: 4309497d
+hash: ac810023e177d665ea0b55c726a63877f31c3008625574d7319661208da22008
 -->
 # Antigravity provider setup
 
@@ -20,4 +20,4 @@ models_by_tier: {low: gemini-3.8-flash-low, medium: gemini-4-neon-medium, high: 
 limits: {concurrency: 1, est_cost_per_call_usd: 0.25}
 ```
 
-Run `clutch provider probe antigravity` to check the login and models, then add `antigravity` as a routing candidate. `clutch host core` manages the `AGENTS.md` conduct file used by this provider. The stream reports token usage but no cost, so set `est_cost_per_call_usd` to the desired flat estimate and configure concurrency and token limits for your account.
+Run `clutch provider probe antigravity` to check the login and models, then add `antigravity` as a routing candidate. The stream reports token usage but no cost, so set `est_cost_per_call_usd` to the desired flat estimate and configure concurrency and token limits for your account.

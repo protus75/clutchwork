@@ -4,8 +4,8 @@
 # purpose: Shared in-memory CLI test helpers moved out of tests/integration/test_cli.py: config, env, plan and ticket text, a cli() runner patched onto FakeExec and GitFake, git output, journal and write helpers.
 # relates: [clutch/__main__.py, clutch/hostfiles.py, clutch/journal.py, clutch/llm.py, clutch/lockfile.py, clutch/runner.py, tests/config_fixture.py]
 # owner: engine
-# verified: 0a4d026b
-# hash: 3a7b1c09654568934eaa54181da9732046e1238792be89bcbb550b0724904fad
+# verified: 4309497d
+# hash: 46ec260599baff38208e2c5133ea2cd838b0b72f6ab7a1ed3642d138a4d80d0c
 from pathlib import Path
 from unittest.mock import patch
 
@@ -125,9 +125,7 @@ def root(tmp_path: Path) -> Path:
     from tests.stages_helpers import adopt_conduct
 
     adopt_conduct(root)
-    from clutch.hostfiles import render
-
-    (root / "AGENTS.md").write_bytes(render(b""))
+    (root / "AGENTS.md").touch()
     git_fake(root)
     return root
 

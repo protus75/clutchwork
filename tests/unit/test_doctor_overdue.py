@@ -5,8 +5,8 @@
 # purpose: Unit tests that host doctor shows retro and calibration overdue reminders as passing warnings only for readable history past the thresholds
 # relates: [clutch/doctor.py, tests/fakes.py, tests/unit/test_status_overdue.py]
 # owner: engine
-# verified: 45e4e081
-# hash: 89a8c606dd9c159aa13119960244f98fef3d6f098256340f4a7593f96d442c71
+# verified: 4309497d
+# hash: 9f21e4a556ac1a409cd1601efd25e37140b96808246d9e28cd27a96f4cf7d3aa
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,7 +36,6 @@ async def test_doctor_warns_only_for_readable_overdue_history(monkeypatch, past,
     monkeypatch.setattr(doctor, "load_config", lambda *a, **kw: config)
     monkeypatch.setattr(doctor, "inspect_lock", lambda *a: "available")
     monkeypatch.setattr(doctor, "Journal", lambda *a: journal)
-    monkeypatch.setattr(doctor, "stale_core", AsyncMock(return_value=[]))
     monkeypatch.setattr(doctor, "size_warning", lambda *a: None)
     monkeypatch.setattr(doctor, "judge_independence_finding", lambda *a: None)
     monkeypatch.setattr(doctor, "panel_slots_finding", lambda *a: None)
@@ -54,7 +53,4 @@ async def test_doctor_warns_only_for_readable_overdue_history(monkeypatch, past,
         ]
     elif not unreadable:
         # Wrong: change the below-threshold output or add empty reminder rows.
-        assert (
-            rendered
-            == "doctor: ok\nPASS venv: active Python venv\nPASS config: config schema is valid\nPASS git: git fixture\nPASS lock: available\nPASS journal: readable history (123 events)\nPASS core: routed conduct files are current\n"
-        )
+        assert rendered == "doctor: ok\nPASS venv: active Python venv\nPASS config: config schema is valid\nPASS git: git fixture\nPASS lock: available\nPASS journal: readable history (123 events)\n"

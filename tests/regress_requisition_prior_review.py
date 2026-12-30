@@ -5,8 +5,8 @@
 # purpose: Reproduce a review that forgets the preceding recorded finding.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/hostfiles.py, clutch/llm.py, clutch/providers.py]
 # owner: engine
-# verified: d7719818
-# hash: bacf3b50ad115a3474cd2ccb259ee154f244291e13f46f89cd50d0913ab8d946
+# verified: 4309497d
+# hash: 70c9f85a4f61e62ba803bc968d947e7f10ed1235661dfefa2795628ab4dfee70
 
 import contextlib
 import io
@@ -18,10 +18,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from clutch.__main__ import main as clutch_main
-from clutch.config import load_config
-from clutch.hostfiles import render
 from clutch.llm import FakeLLM
-from clutch.providers import routed_conduct_paths
 
 CONFIG = """schema_version: 1
 state_dir: .clutch/state
@@ -92,8 +89,6 @@ def main() -> None:
         (repo / "config.yaml").write_text(CONFIG)
         (repo / "CLUTCH_PLAN.md").write_text(PLAN)
         (repo / ".gitignore").write_text(".clutch/\n")
-        for path in routed_conduct_paths(load_config(None, cwd=repo), repo):
-            path.write_bytes(render(path.read_bytes() if path.exists() else b""))
         path = repo / "tickets/candidate/ticket.md"
         path.parent.mkdir(parents=True)
         path.write_text(TICKET.format(depends="none").replace("---\npriority: P2", "---\nstate: confirmed\nsource: human\npriority: P2", 1))

@@ -5,8 +5,8 @@
 # purpose: Shared stage-test scaffolding: fake-provider config, ticket and repo fixtures, a scripted agent, report contexts and a `run` helper that drives `run_stages` over in-memory seams.
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/driver.py, clutch/git.py, clutch/hostfiles.py, clutch/llm.py, clutch/providers.py, clutch/seams.py]
 # owner: engine
-# verified: 38957300
-# hash: 2773926930abf4b37d3d29debe4d72d8a91f2a02da7f70926f8779606f4a2222
+# verified: 4309497d
+# hash: 9af09053d0b02aa3522d1cee508fa5821f710f0908061d508f6f5a62c9c74f1c
 
 import asyncio
 import shutil
@@ -99,13 +99,12 @@ STEM = "add-thing"
 
 
 def adopt_conduct(root: Path) -> list[str]:
-    """Render each fixture's actual routes from its own project bytes before committing its base."""
-    from clutch.hostfiles import render
+    """Create plain conduct files for fixtures that track the configured routes."""
     from clutch.providers import routed_conduct_paths
 
     paths = routed_conduct_paths(load_config(None, cwd=root), root)
     for path in paths:
-        path.write_bytes(render(path.read_bytes() if path.exists() else b""))
+        path.touch()
     return [p.relative_to(root).as_posix() for p in paths]
 
 
@@ -152,7 +151,6 @@ def repo(tmp_path: Path) -> Path:
     (root / "clutch" / "thing.py").write_text("")
     (root / "config.yaml").write_text(CONFIG)
     (root / ".gitignore").write_text(".clutch/\n")
-    adopt_conduct(root)
     git_fake(root)
     return root
 

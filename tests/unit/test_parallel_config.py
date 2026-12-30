@@ -4,8 +4,8 @@
 # purpose: test parallel config
 # relates: [clutch/config.py, clutch/doctor.py]
 # owner: engine
-# verified: 9a610809
-# hash: 41f9e6a0f537fceb11b4f3a34652c924eea45bb1e3ad326359f97491467e34be
+# verified: 4309497d
+# hash: 6ce1a01954116cb618e442f5741de169d354a5c1db6411eac369a399ccd9ecbf
 import asyncio
 from datetime import datetime, timezone
 
@@ -57,17 +57,13 @@ class Exec:
         return 0, "git version fixture", ""
 
 
-def checks(tmp_path, monkeypatch):
-    async def current(*args):
-        return []
-
-    monkeypatch.setattr(doctor, "stale_core", current)
+def checks(tmp_path):
     return asyncio.run(doctor.check(repo=tmp_path, config_path=None, env={}, exec_=Exec(), clock=lambda: datetime(2026, 1, 1, tzinfo=timezone.utc), sleep=asyncio.sleep, in_venv=True))
 
 
-def test_doctor_mismatch(tmp_path, monkeypatch):
+def test_doctor_mismatch(tmp_path):
     write_config(tmp_path, {"enabled": True, "max_runs": 3})
-    results = checks(tmp_path, monkeypatch)
+    results = checks(tmp_path)
     row = results[-1]
     assert row.name == "parallel" and not row.passed
     assert all(word in row.detail for word in ("max_runs", "3", "target", "concurrency", "1", "lower", "raise"))
@@ -77,11 +73,11 @@ def test_doctor_mismatch(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     ("parallel", "concurrency", "route"), [({"enabled": True, "max_runs": 2}, 2, True), ({"enabled": False, "max_runs": 5}, 1, True), ({"enabled": True, "max_runs": 5}, 1, False)]
 )
-def test_doctor_no_row(tmp_path, monkeypatch, parallel, concurrency, route):
+def test_doctor_no_row(tmp_path, parallel, concurrency, route):
     write_config(tmp_path, parallel, concurrency=concurrency, route=route)
-    assert all(row.name != "parallel" for row in checks(tmp_path, monkeypatch))
+    assert all(row.name != "parallel" for row in checks(tmp_path))
 
 
-def test_doctor_invalid_config_has_no_parallel_row(tmp_path, monkeypatch):
+def test_doctor_invalid_config_has_no_parallel_row(tmp_path):
     (tmp_path / "config.yaml").write_text("schema_version: 1\n")
-    assert all(row.name != "parallel" for row in checks(tmp_path, monkeypatch))
+    assert all(row.name != "parallel" for row in checks(tmp_path))

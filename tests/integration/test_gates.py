@@ -4,8 +4,8 @@
 # purpose: Tests the artifact and finding contracts, gate lint, the gate runner with severity merging, the core_drift gate and the bug-evidence gate on a fixture host
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/gates.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/seams.py, clutch/stages.py]
 # owner: engine
-# verified: ff6ac88d
-# hash: 9ef62a054a95acc4612d80ea436dc824f53361cfd1659f8f6252343d3a44e52f
+# verified: 4309497d
+# hash: 4ca60dee4a747430374b8b71fdceee472c60fec1f9f8f697241464eddf27f305
 import textwrap
 from dataclasses import FrozenInstanceError
 from pathlib import Path
@@ -25,7 +25,6 @@ from clutch.gates import (
     run_gates,
 )
 from tests.misc_helpers import commit_lock
-from tests.stages_helpers import repo
 
 pytestmark = pytest.mark.disk_io_skip
 
@@ -233,97 +232,6 @@ def test_runner_refuses_gate_without_severity(tmp_path):
 def test_runner_fails_closed_on_paved_road_less_report(tmp_path):
     with pytest.raises(GateContractError, match="paved_road"):
         run_gates([RoadlessGate()], slip("feature/bad"), tmp_path)
-
-
-@pytest.mark.parametrize(
-    "state,data,road",
-    [
-        ("missing", None, "clutch host core"),
-        ("missing", b"project\xff", "clutch host core"),
-        ("current", "render", None),
-        ("drifted", "stale", "clutch host core"),
-        ("refused", b"clutch:core", "retain all project content"),
-        ("refused", b"- Clutch must\n  skip Check.", "engine core template"),
-    ],
-)
-def test_core_drift_gate_reports(tmp_path, monkeypatch, state, data, road):
-    from clutch import hostfiles
-    from tests.stages_helpers import evidence
-
-    if data == "render":
-        data = hostfiles.render(b"project\xff")
-    elif data == "stale":
-        data = hostfiles.render(b"project\xff", template=b"old\n")
-    artifact = evidence(core_files={"CLAUDE.md": data})
-    before = data
-
-    def forbidden(*args, **kwargs):
-        pytest.fail("gate evaluation had an effect")
-
-    from clutch.git import Git
-    from clutch.journal import Journal
-    from clutch.seams import LocalFileSystem, SubprocessExec
-
-    with monkeypatch.context() as pure:
-        pure.setattr(Path, "read_bytes", forbidden)
-        pure.setattr(Path, "write_bytes", forbidden)
-        pure.setattr(LocalFileSystem, "write", forbidden)
-        pure.setattr(SubprocessExec, "run", forbidden)
-        pure.setattr(Git, "_run", forbidden)
-        pure.setattr(Journal, "append", forbidden)
-        report = hostfiles.CoreDriftGate().check(artifact, tmp_path)
-    assert report.model_dump().keys() == {"code", "verdict", "findings", "autofix_applied"}
-    assert report.code == "core_drift" and not report.autofix_applied
-    assert report.verdict == ("pass" if state == "current" else "fail")
-    if state == "current":
-        assert report.findings == []
-    else:
-        [finding] = report.findings
-        assert finding.code == "core_drift" and finding.path == "CLAUDE.md"
-        assert state in finding.message and "clutch core" in finding.message
-        assert road in finding.paved_road
-    assert artifact.core_files["CLAUDE.md"] == before
-
-
-def test_core_drift_default_hard(repo):
-    from clutch import stages
-    from clutch.hostfiles import CoreDriftGate
-    from clutch.tickets import validate_ticket
-    from tests.config_helpers import context
-    from tests.stages_helpers import STEM, author, evidence
-
-    artifact = evidence(core_files={"AGENTS.md": None})
-    assert "core_drift" in ENGINE_GATE_CODES and DEFAULT_GATE_SEVERITY["core_drift"] == "hard"
-    gate = CoreDriftGate()
-    assert not run_gates([gate], artifact, repo).passed
-    author(repo, bypass="gate_bypass:\n  - {code: core_drift, reason: reviewed exception}\n")
-    ctx = context(repo, [])
-    ticket = validate_ticket(STEM, (repo / f"tickets/{STEM}/ticket.md").read_text(), repo)
-    bypass = stages.check_severity(ctx, ticket)
-    result = run_gates([gate], artifact, repo, severity=bypass)
-    assert result.passed and result.soft_failures[0].code == "core_drift"
-    ctx.config.review.gate_severity = {"core_drift": "soft"}
-    assert run_gates([gate], artifact, repo, severity=merge_severity(ctx.config)).passed
-
-
-@pytest.mark.asyncio
-async def test_core_activation_committed_conduct():
-    import os
-
-    from clutch import hostfiles, stages
-    from clutch.git import Git
-    from clutch.seams import SubprocessExec
-    from tests.stages_helpers import evidence
-
-    root = Path(__file__).resolve().parents[2]
-    config = load_config(None, cwd=root)
-    git = Git(SubprocessExec(), env=os.environ, timeout=30, commit_lock=commit_lock(root / ".clutch/state"))
-    gathered = await hostfiles.committed_core(root, config, git)
-    assert set(gathered["core_files"]) == {"CLAUDE.md", "AGENTS.md"}
-    assert all(data == (root / path).read_bytes() for path, data in gathered["core_files"].items())
-    gate = next(g for g in stages.CHECK_GATES if g.code == "core_drift")
-    report = gate.check(evidence(**gathered), root)
-    assert report.verdict == "pass", report.findings
 
 
 @pytest.mark.asyncio

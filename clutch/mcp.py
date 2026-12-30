@@ -20,7 +20,7 @@ import duckdb
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from clutch import ask, box, context, events, hostfiles, index, observe, roadmap, runner, seams, serve, stats, tickets
+from clutch import ask, box, context, events, index, observe, roadmap, runner, seams, serve, stats, tickets
 from clutch.box import UnknownBoxId
 from clutch.config import ConfigError, load_config, load_config_text
 from clutch.evidence import views
@@ -831,7 +831,6 @@ class ClutchMCPServer:
                 tickets.IntakeRefused,
                 ProviderSetupError,
                 ExecutableNotFound,
-                hostfiles.MarkerCorruption,
                 ConfigError,
                 JournalCorruption,
                 GitError,

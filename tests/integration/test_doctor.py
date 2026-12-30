@@ -5,8 +5,8 @@
 # purpose: Tests that host doctor runs its setup checks in order, reports failures, detects drift in the clutch core block and never writes anything.
 # relates: [clutch/__main__.py, clutch/doctor.py, clutch/journal.py, clutch/lockfile.py, clutch/providers.py, clutch/runner.py, clutch/seams.py]
 # owner: engine
-# verified: ae1a5a3b
-# hash: 16a7e4eefd9936c24185df3ca49f60b348cb781adcb1ad6076c10ad842b38324
+# verified: 4309497d
+# hash: fc57aeacf5ba59831c7924944ee7d53c816bc8eb0ccea16e18753f5beb8161b5
 
 import asyncio
 import sys
@@ -34,17 +34,6 @@ class Exec:
         if self.failure:
             raise ExecutableNotFound("git")
         return 0, "git version fixture\n", ""
-
-
-@pytest.fixture(autouse=True)
-def fake_core_for_existing_tests(monkeypatch, request):
-    if request.node.name.startswith("test_doctor_core_committed"):
-        return
-
-    async def current(*args):
-        return []
-
-    monkeypatch.setattr(doctor, "stale_core", current)
 
 
 def checks(root, *, venv=True, git_failure=False):
@@ -84,8 +73,8 @@ def test_doctor_check_order(root, monkeypatch):
     monkeypatch.setattr(doctor.Journal, "read", journal_check)
     results = checks(root, venv=False)
     assert order == ["config", "git", "lock", "journal"]
-    assert [r.name for r in results] == ["venv", "config", "git", "lock", "journal", "core"]
-    assert [r.passed for r in results] == [False, True, True, True, True, True]
+    assert [r.name for r in results] == ["venv", "config", "git", "lock", "journal"]
+    assert [r.passed for r in results] == [False, True, True, True, True]
     assert doctor.render(results) == (
         "doctor: failed\n"
         "FAIL venv: no active Python venv; run `uv run clutch host doctor`\n"
@@ -93,7 +82,6 @@ def test_doctor_check_order(root, monkeypatch):
         "PASS git: git version fixture\n"
         "PASS lock: no writer lock exists\n"
         "PASS journal: readable history (0 events)\n"
-        "PASS core: routed conduct files are current\n"
     )
     assert not (root / ".clutch").exists()
 
@@ -120,9 +108,9 @@ def test_doctor_failures(root, capsys, monkeypatch, failure):
         output = capsys.readouterr()
         assert output.err == "" and "Traceback" not in output.out
         lines = output.out.splitlines()
-        assert len(lines) == 7 and lines[0] == "doctor: failed"
-        assert [line.split()[1].rstrip(":") for line in lines[1:]] == ["venv", "config", "git", "lock", "journal", "core"]
-        assert lines[["venv", "config", "git", "lock", "journal", "core"].index(failure) + 1].startswith("FAIL")
+        assert len(lines) == 6 and lines[0] == "doctor: failed"
+        assert [line.split()[1].rstrip(":") for line in lines[1:]] == ["venv", "config", "git", "lock", "journal"]
+        assert lines[["venv", "config", "git", "lock", "journal"].index(failure) + 1].startswith("FAIL")
         if failure == "config":
             assert lines[3] == "FAIL git: not checked: config did not load; fix the config and rerun host doctor"
             assert all("FAIL" in line and "repair the selected config" in line for line in lines[4:])
@@ -172,33 +160,3 @@ def test_doctor_is_read_only(root, monkeypatch, capsys, history):
     finally:
         if holder.held:
             holder.release()
-
-
-@pytest.mark.parametrize("drifted", [False, True])
-def test_doctor_core_committed(root, drifted):
-    from clutch.seams import SubprocessExec
-    from tests.cli_helpers import git_out
-
-    if drifted:
-        path = root / "CLAUDE.md"
-        path.write_bytes(path.read_bytes().replace(b"## Engine conduct", b"## Old conduct", 1))
-        git_out(root, "add", "CLAUDE.md")
-        git_out(root, "commit", "-m", "drift conduct")
-    results = asyncio.run(doctor.check(repo=root, config_path=None, env=ENV, exec_=SubprocessExec(), clock=Clock(), sleep=asyncio.sleep, in_venv=True))
-    core = results[-1]
-    assert core.name == "core"
-    assert core.passed is not drifted
-    assert ("clutch host core" in core.detail) is drifted
-    if not drifted:
-        assert core.detail == "routed conduct files are current"
-
-
-def test_doctor_core_exception_is_reported(root, monkeypatch):
-    async def broken(*args):
-        raise RuntimeError("git probe failed")
-
-    monkeypatch.setattr(doctor, "stale_core", broken)
-    results = checks(root)
-    assert [r.name for r in results] == ["venv", "config", "git", "lock", "journal", "core"]
-    assert not results[-1].passed
-    assert results[-1].detail == "git probe failed; install git or fix PATH, then rerun host doctor"

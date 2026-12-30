@@ -4,8 +4,8 @@
 # purpose: Integration tests for clutch CLI verbs: ticket new and order, view status, engine run and retro, host doctor, core and docs, config migrate, and box suggest
 # relates: [clutch/__init__.py, clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/gates.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py]
 # owner: clutch/__main__.py
-# verified: 69d790e1
-# hash: f8f167958c2aa6a2cdf1ee1207d1652d1d1badb57419fea9ddcf9e3f800a18d1
+# verified: 4309497d
+# hash: 7ae64da98e0c61eeabec75097ed8403a5655ef2a83a588cca17f4d714d8ae1e3
 import asyncio
 import os
 import subprocess
@@ -20,7 +20,7 @@ from clutch.journal import EventType, Journal
 from clutch.lockfile import Lockfile, LockHeld
 from clutch.runner import Refusal
 from clutch.seams import SubprocessExec
-from tests.cli_helpers import CONFIG, ENV, PLAN, TICKET, Clock, Stages, cli, core_config, git_fake, git_out, journal, root, ticket, with_retro_driver, write
+from tests.cli_helpers import CONFIG, ENV, PLAN, TICKET, Clock, Stages, cli, git_fake, git_out, journal, root, ticket, with_retro_driver, write
 from tests.config_fixture import build_config
 from tests.misc_helpers import commit_lock
 
@@ -513,87 +513,7 @@ def test_doctor_cli(root, capsys):
     assert cli(root, "host", "doctor", stages=lambda c: pytest.fail("pipeline constructed")) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "doctor: ok"
-    assert [line.split(":", 1)[0] for line in lines[1:]] == [f"PASS {n}" for n in ("venv", "config", "git", "lock", "journal", "core")]
-
-
-@pytest.mark.parametrize(
-    "routes, expected",
-    [
-        ([("medium", "implement", ["claude"])], {"CLAUDE.md"}),
-        ([("medium", "implement", ["codex"])], {"AGENTS.md"}),
-        ([("medium", "implement", ["claude", "codex"])], {"CLAUDE.md", "AGENTS.md"}),
-        ([("medium", "implement", ["codex", "codex", "claude"]), ("high", "review", ["claude", "codex"])], {"CLAUDE.md", "AGENTS.md"}),
-    ],
-)
-def test_core_routed_conduct_files(tmp_path, monkeypatch, routes, expected):
-    import clutch.__main__ as module
-    from clutch import hostfiles
-    from tests.integration.test_hostfiles import RecordingFS
-
-    core_config(tmp_path, routes)
-    fs = RecordingFS()
-    monkeypatch.setattr(module, "LocalFileSystem", lambda: fs)
-    assert cli(tmp_path, "host", "core") == 0
-    assert {p.name for p, _ in fs.writes} == expected
-    assert len(fs.writes) == len(expected)
-    for name in ("CLAUDE.md", "AGENTS.md"):
-        path = tmp_path / name
-        assert path.exists() == (name in expected)
-        if path.exists():
-            assert path.read_bytes() == hostfiles.render(b"")
-    assert cli(tmp_path, "host", "core") == 0
-    assert len(fs.writes) == len(expected)
-    assert not (tmp_path / ".clutch").exists()
-
-
-def test_core_refusal_and_no_git(tmp_path, monkeypatch, capsys):
-    import clutch.__main__ as module
-    from clutch import gates, hostfiles
-    from clutch.seams import LocalFileSystem
-
-    config = core_config(tmp_path, [("medium", "implement", ["claude", "codex"])])
-    clean, corrupt = tmp_path / "CLAUDE.md", tmp_path / "AGENTS.md"
-    project = b"# Project\r\nkeep every byte"
-    clean.write_bytes(project)
-    corrupt.write_bytes(b"project\n<!-- clutch:core beg")
-    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
-
-    def forbidden(*args, **kwargs):
-        pytest.fail("core constructed git, journal, provider, pipeline, or gate work")
-
-    for name in ("Git", "Journal", "SubprocessExec", "ProviderLLM", "ProviderSession", "build_control"):
-        monkeypatch.setattr(module, name, forbidden)
-    monkeypatch.setattr(gates, "run_gates", forbidden)
-    replacements = []
-    original_replace = os.replace
-
-    def observe_replace(src, dst):
-        src, dst = Path(src), Path(dst)
-        assert src.parent == dst.parent
-        assert src.name == f".{dst.name}.tmp"
-        assert src.read_bytes() == hostfiles.render(before[dst])
-        assert dst.read_bytes() == before[dst]
-        replacements.append(dst)
-        original_replace(src, dst)
-
-    monkeypatch.setattr(os, "replace", observe_replace)
-    monkeypatch.setattr(module, "LocalFileSystem", LocalFileSystem)
-    assert main(["--config", str(config), "host", "core"], cwd=tmp_path, env=ENV, pipeline=forbidden) == 2
-    assert replacements == []
-    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
-    error = capsys.readouterr().err
-    assert "repair" in error and "retain all project content" in error and "retry host core" in error
-    # The paved road escapes marker-like project text without deleting its content.
-    repaired = before[corrupt].replace(b"clutch:core", b"clutch&#58;core")
-    corrupt.write_bytes(repaired)
-    before[corrupt] = repaired
-    assert main(["host", "core"], cwd=tmp_path, env=ENV, pipeline=forbidden) == 0
-    assert replacements == [clean, corrupt]
-    assert clean.read_bytes() == hostfiles.render(project)
-    assert corrupt.read_bytes() == hostfiles.render(repaired)
-    assert main(["host", "core"], cwd=tmp_path, env=ENV, pipeline=forbidden) == 0
-    assert replacements == [clean, corrupt]
-    assert {p.name for p in tmp_path.iterdir()} == {"config.yaml", "CLAUDE.md", "AGENTS.md"}
+    assert [line.split(":", 1)[0] for line in lines[1:]] == [f"PASS {n}" for n in ("venv", "config", "git", "lock", "journal")]
 
 
 @pytest.mark.parametrize("explicit", [False, True])
@@ -637,64 +557,6 @@ def test_migrate_config_before_load(tmp_path, monkeypatch, capsys, explicit):
     assert not (tmp_path / ".clutch").exists()
     if explicit:
         assert (tmp_path / "config.yaml").read_bytes() == b"unselected invalid config"
-
-
-def test_core_and_gate_share_routed_paths(tmp_path, monkeypatch):
-    from clutch import __main__ as module
-    from clutch import hostfiles, providers
-    from clutch.config import load_config
-    from tests.integration.test_hostfiles import RecordingFS
-    from tests.stages_helpers import evidence
-
-    config_path = core_config(tmp_path, [("medium", "implement", ["codex", "claude", "codex"])])
-    config = load_config(config_path, cwd=tmp_path)
-    resolver = providers.routed_conduct_paths
-    calls = []
-
-    def resolved(config, root):
-        paths = resolver(config, root)
-        calls.append(paths)
-        return paths
-
-    monkeypatch.setattr(providers, "routed_conduct_paths", resolved)
-    monkeypatch.setattr(module, "routed_conduct_paths", resolved)
-    project = b"# project\r\nbytes\xff without newline"
-    for path in resolver(config, tmp_path):
-        path.write_bytes(project)
-    fs = RecordingFS()
-    monkeypatch.setattr(module, "LocalFileSystem", lambda: fs)
-    assert cli(tmp_path, "host", "core") == 0
-    assert cli(tmp_path, "host", "core") == 0
-    g = Git(SubprocessExec(), env=ENV, timeout=30, commit_lock=commit_lock(tmp_path / ".clutch/state"))
-
-    async def check():
-        await g.init(tmp_path, branch="main")
-        await g.add(tmp_path, ["config.yaml", "CLAUDE.md", "AGENTS.md"])
-        await g.commit(tmp_path, "mechanical adoption")
-        gathered = await hostfiles.committed_core(tmp_path, config, g)
-        assert hostfiles.CoreDriftGate().check(evidence(**gathered), tmp_path).verdict == "pass"
-
-    asyncio.run(check())
-    assert calls == [resolver(config, tmp_path)] * 3
-    assert len(fs.writes) == 2
-    for path in resolver(config, tmp_path):
-        assert hostfiles.parse(path.read_bytes()) == (b"", b"\n\n" + project)
-    before = {p: p.read_bytes() for p in resolver(config, tmp_path)}
-    damaged = tmp_path / "CLAUDE.md"
-    damaged.write_bytes(before[damaged] + b"stray clutch:core")
-    corrupt = {p: p.read_bytes() for p in before}
-    assert cli(tmp_path, "host", "core") == 2
-    assert {p: p.read_bytes() for p in before} == corrupt and len(fs.writes) == 2
-
-    async def refusal():
-        await g.add(tmp_path, ["CLAUDE.md"])
-        await g.commit(tmp_path, "committed marker refusal")
-        gathered = await hostfiles.committed_core(tmp_path, config, g)
-        report = hostfiles.CoreDriftGate().check(evidence(**gathered), tmp_path)
-        [finding] = report.findings
-        assert finding.path == "CLAUDE.md" and "retain all project content" in finding.paved_road
-
-    asyncio.run(refusal())
 
 
 def test_suggest_publishes_while_writer_lock_is_held(root, capsys):

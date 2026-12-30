@@ -21,7 +21,7 @@ from uuid import uuid4
 import duckdb
 
 import clutch
-from clutch import antigravity, ask, context, control, drain, hostfiles, index, issue, observe, requisition, runner, seams, serve, tickets, triage
+from clutch import antigravity, ask, context, control, drain, index, issue, observe, requisition, runner, seams, serve, tickets, triage
 from clutch.box import BOX_DIR, Box, UnknownBoxId
 from clutch.config import ConfigError, ConfigSnapshot, load_config, load_config_text, migrate_config
 from clutch.daemon import DaemonCore, PauseConsumer, StartupBoundary, daemon_core
@@ -41,7 +41,6 @@ from clutch.providers import (
     ProviderSetupError,
     child_env,
     cli_status,
-    routed_conduct_paths,
     suggest_config,
     tool_env,
 )
@@ -520,22 +519,11 @@ def _parser() -> argparse.ArgumentParser:
     host = sub.add_parser(
         "host",
         help="check and set up the host checkout",
-        description="Check host setup, refresh managed conduct, install the Antigravity plugin and locate host guides.",
+        description="Check host setup, install the Antigravity plugin and locate host guides.",
         epilog="Examples:\nclutch host doctor\n  Inspect host setup.",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     host_sub = host.add_subparsers(dest="host_verb", required=True)
-    _command(
-        host_sub,
-        "core",
-        summary="refresh managed conduct in every routed agent's root file",
-        does="Insert or refresh the managed clutch:core block in each routed conduct file, inspecting every file before writing any.",
-        reads="Config and routed conduct files (CLAUDE.md for claude and qwen, AGENTS.md otherwise).",
-        writes="Each routed conduct file whose block is missing or stale; nothing when current.",
-        lock="None.",
-        exits="0 when refreshed or current; 2 on refusal (config error or corrupt markers).",
-        examples=["clutch host core"],
-    )
     _command(
         host_sub,
         "docs",
@@ -551,8 +539,8 @@ def _parser() -> argparse.ArgumentParser:
         host_sub,
         "doctor",
         summary="inspect setup without changing state",
-        does="Check setup, managed conduct blocks, parallel provider concurrency, graphics judge independence and panel provider concurrency, printing PASS or FAIL rows and WARN rows for overdue retro and calibration and Antigravity plugin drift; retro and calibration run only when invoked.",
-        reads="Config, git, the writer lock, journal, routed conduct files at HEAD and optional Antigravity MCP configuration.",
+        does="Check setup, parallel provider concurrency, graphics judge independence and panel provider concurrency, printing PASS or FAIL rows and WARN rows for overdue retro and calibration and Antigravity plugin drift; retro and calibration run only when invoked.",
+        reads="Config, git, the writer lock, journal and optional Antigravity MCP configuration.",
         writes="Nothing.",
         lock="None; probes the writer lock and fails while another process holds it.",
         exits="0 when every check passes; 2 when any fails.",
@@ -1685,10 +1673,6 @@ def main(
 
         return asyncio.run(probe())
 
-    def handle_core():
-        hostfiles.refresh(routed_conduct_paths(config, repo), LocalFileSystem())
-        return 0
-
     def handle_covmap():
         from clutch.covmap import build
 
@@ -2177,7 +2161,7 @@ def main(
         "meta": handle_meta,
         "training": handle_training,
         "evidence": handle_evidence,
-        "host": lambda: {"core": handle_core, "docs": handle_docs, "doctor": handle_doctor, "antigravity": handle_antigravity}[args.host_verb](),
+        "host": lambda: {"docs": handle_docs, "doctor": handle_doctor, "antigravity": handle_antigravity}[args.host_verb](),
         "coverage": lambda: {"map": handle_covmap, "gate": handle_covgate}[args.coverage_verb](),
         "ticket": lambda: {"new": handle_new, "lint": handle_lint, "review": handle_review, "order": handle_order, "confirm": handle_verdict, "reject": handle_verdict}[args.ticket_verb](),
         "box": lambda: {"suggest": handle_suggest, "triage": handle_triage, "dismiss": handle_dismiss, "issue": handle_issue}[args.box_verb](),
@@ -2207,7 +2191,7 @@ def main(
                 raise runner.Refusal("verdict requires an interactive terminal", "a human runs this in a terminal: `clutch ticket confirm|reject <stem>`")
         if (
             (args.verb == "coverage" and args.coverage_verb == "gate")
-            or (args.verb == "host" and args.host_verb in {"docs", "doctor", "antigravity"})
+            or args.verb == "host"
             or (args.verb == "provider" and args.provider_verb == "install")
             or (args.verb == "config" and args.config_verb in {"init", "migrate"})
             or (args.verb == "box" and args.box_verb == "issue")
@@ -2217,7 +2201,7 @@ def main(
         config = load_config(args.config, cwd=repo)
         if args.verb == "engine" and args.engine_verb in {"drain", "serve"} and args.detach:
             return handle_detach()
-        if args.verb in {"config", "provider", "host", "prompt"}:
+        if args.verb in {"config", "provider", "prompt"}:
             return handlers[args.verb]()
         exec_ = SubprocessExec()
         checkout = runner.Checkout(
@@ -2238,14 +2222,10 @@ def main(
             fs=LocalFileSystem(),
             clock=clock,
         )
-        if args.verb == "engine" and args.engine_verb in {"serve", "drain", "run"}:
-            messages = asyncio.run(hostfiles.stale_core(repo, config, checkout.git))
-            if messages:
-                raise runner.Refusal("; ".join(messages), f"run clutch host core, then commit the conduct files and retry engine {args.engine_verb}")
         return handlers[args.verb]()
     except UnknownBoxId as e:
         return _fail(args.verb, f"{e} -- name ids that clutch view status lists")
-    except (ConfigError, runner.Refusal, LockHeld, CommitLockTimeout, IntakeRefused, JournalCorruption, ProviderSetupError, ExecutableNotFound, hostfiles.MarkerCorruption) as e:
+    except (ConfigError, runner.Refusal, LockHeld, CommitLockTimeout, IntakeRefused, JournalCorruption, ProviderSetupError, ExecutableNotFound) as e:
         path = "engine retro" if args.verb == "engine" and args.engine_verb == "retro" else "coverage map" if args.verb == "coverage" and args.coverage_verb == "map" else args.verb
         road = f" -- repair the selected config and retry {path}" if path in {"engine retro", "coverage map"} and isinstance(e, ConfigError) else ""
         return _fail(args.verb, f"{e}{road}")

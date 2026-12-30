@@ -49,7 +49,6 @@ from clutch.driver import Driver, LlmStage
 from clutch.enginelog import engine_log_path
 from clutch.gates import BugEvidence, GateReport, RegressionRun, run_gates
 from clutch.git import Git, GitError
-from clutch.hostfiles import CORE_TEMPLATE, CoreDriftGate, committed_core
 from clutch.journal import EventType, last_transition, run_seq
 from clutch.journal import run_seq as journal_run_seq
 from clutch.llmeffect import llm_key, scoped_seq
@@ -940,9 +939,6 @@ class Evidence(FrozenModel):
     diff_budget: int = DIFF_BUDGET_INSERTED
     verification: list[CommandResult]
     run_record: str | None  # the lifted run.md text, None when absent
-    core_files: dict[str, bytes | None] = {}
-    core_template: bytes = CORE_TEMPLATE
-    core_findings: list[Finding] = []
     report_paths: list[str] = []
     report_findings: list[Finding] = []
     is_bug: bool = False
@@ -1162,7 +1158,6 @@ async def gather_safety_evidence(
 ) -> Evidence:
     """Gather the committed metadata once, without verification or base-worktree execution."""
     stem = ticket.stem
-    worktree = ctx.worktree(stem)
     run_md = ctx.repo / artifact_path(stem, RUN_FILE)
     changed = await ctx.git.diff_names(ctx.repo, MAIN, stem)
     return Evidence(
@@ -1177,7 +1172,6 @@ async def gather_safety_evidence(
         is_bug=ticket.frontmatter.kind == "bug",
         is_graphics=ticket.frontmatter.kind == "graphics",
         run_record=run_md.read_text() if run_md.is_file() else None,
-        **await committed_core(worktree, ctx.config, ctx.git),
     )
 
 
@@ -1714,12 +1708,11 @@ def write_image_previews(fs: FileSystem, evidence: Evidence, workspace: Path) ->
             fs.write(candidate.with_name(candidate.name + ".heatmap.png"), images.heatmap(inputs[0], candidate))
 
 
-CHECK_GATES: tuple[ScopeFenceGate | VerificationGate | RunRecordGate | DiffBudgetGate | CoreDriftGate | BugEvidenceGate | ImageQualityGate, ...] = (
+CHECK_GATES: tuple[ScopeFenceGate | VerificationGate | RunRecordGate | DiffBudgetGate | BugEvidenceGate | ImageQualityGate, ...] = (
     ScopeFenceGate(),
     VerificationGate(),
     RunRecordGate(),
     DiffBudgetGate(),
-    CoreDriftGate(),
     BugEvidenceGate(),
     ImageQualityGate(),
 )

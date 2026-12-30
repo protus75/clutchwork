@@ -4,8 +4,8 @@
 # purpose: Verifies the judge-independence finding when graphics implement and review route to the same model, and that doctor and ticket lint report it
 # relates: [clutch/__main__.py, clutch/doctor.py, clutch/journal.py, clutch/providers.py, tests/unit/test_graphics_kind.py]
 # owner: engine
-# verified: df236100
-# hash: 8947b0eaed326d2cefb9fbbb22589105aa973c57fa4be6402999e7c799ef3ae7
+# verified: 4309497d
+# hash: 7bcab5c945bd4b4cf96c577f1de6f25e634043705d64417e099c175abcfdf8a6
 from clutch.providers import judge_independence_finding
 from tests.git_fake import GitFake
 from tests.unit.test_route_kinds_filter import config
@@ -42,7 +42,6 @@ def test_doctor_and_lint(tmp_path, monkeypatch, capsys):
     cfg.state_dir = tmp_path / "state"
     clock = lambda: datetime(2026, 1, 1, tzinfo=UTC)  # noqa: E731
     monkeypatch.setattr(doctor, "load_config", lambda *args, **kwargs: cfg)
-    monkeypatch.setattr(doctor, "stale_core", AsyncMock(return_value=[]))
     exec_ = SimpleNamespace(run=AsyncMock(return_value=(0, "git version", "")))
 
     async def check():

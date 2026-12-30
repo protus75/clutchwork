@@ -5,8 +5,8 @@
 # purpose: Checks that provider calls never prune evidence automatically and that the size warning appears in view status and host doctor only above evidence.warn_gb
 # relates: [clutch/__main__.py, clutch/doctor.py, clutch/evidence/store.py, clutch/seams.py, tests/cli_helpers.py, tests/evidence_records.py]
 # owner: clutch/evidence/store.py
-# verified: 65b8038a
-# hash: c4d9808a275edd4e03a2f0e4e7e9d38ef1918e1e0cdd3cab87c395e702ef6f31
+# verified: 4309497d
+# hash: 3d27d9ec81b5854106ec621fc6ea73a4ad01cb78b6064d9f6fa101418fd63471
 
 import asyncio
 from unittest.mock import AsyncMock
@@ -51,7 +51,6 @@ def test_size_warning_doctor_and_status(tmp_path, monkeypatch, capsys):
     assert cli.main(["view", "status"], cwd=tmp_path) == 0
     assert [x for x in capsys.readouterr().out.splitlines() if x.startswith("evidence:")] == [f"evidence: {message}"]
     monkeypatch.setattr(doctor.Git, "_run", AsyncMock(return_value="git test"))
-    monkeypatch.setattr(doctor, "stale_core", AsyncMock(return_value=[]))
     results = asyncio.run(doctor.check(repo=tmp_path, config_path=None, env={}, exec_=None, clock=lambda: None, sleep=None, in_venv=True))
     output = doctor.render(results)
     assert output.startswith("doctor: ok\n")

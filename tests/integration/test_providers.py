@@ -4,8 +4,8 @@
 # purpose: Integration tests for provider routing, key scoping, secret redaction, claude and codex CLI adapter contracts, preflight, failure classification, eval budget ceilings and process-group cleanup
 # relates: [clutch/__main__.py, clutch/config.py, clutch/driver.py, clutch/effects.py, clutch/journal.py, clutch/llm.py, clutch/llmeffect.py]
 # owner: clutch/providers.py
-# verified: 38957300
-# hash: 07ea8ab74c9f650a64bcd62a5feee24dc618efdd1569ec90fef7cb022c508537
+# verified: 4309497d
+# hash: 1e49c3a2aa1ea69b991bfdde78e9629b0b7b05916bd6f961be0adae3cb69d879
 import asyncio
 import json
 import os
@@ -527,10 +527,6 @@ def test_cli_failure_classifier_is_active(tmp_path, monkeypatch):
     from clutch.driver import LlmStage
     from clutch.tickets import validate_ticket
 
-    async def current(*args):
-        return []
-
-    monkeypatch.setattr(__main__.hostfiles, "stale_core", current)
     config(tmp_path)
     hits, results = [], []
     original = CliAdapter.classify_failure

@@ -5,8 +5,8 @@
 # purpose: Closed, disposable production provider battery.
 # relates: [clutch/__main__.py, clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/hostfiles.py]
 # owner: engine
-# verified: d7719818
-# hash: d6319fdce2975c413c5bd949d7c20ef77244dcfeb6c70d7415ad9324e2736e51
+# verified: 4309497d
+# hash: fde27442785c34f6a23271fcef3e8bc03d945d7a665d50183f1f56bbdbf5e57e
 
 import asyncio
 import json
@@ -26,10 +26,9 @@ from clutch.artifacts import Artifact, FrozenModel, Harvest, NonBlank, _check_or
 from clutch.audit import audit_journal
 from clutch.config import load_config
 from clutch.git import Git
-from clutch.hostfiles import render
 from clutch.journal import EventType, Journal, render_ts, run_terminals
 from clutch.lockfile import Lockfile
-from clutch.providers import PROBE_PROMPT, routed_conduct_paths
+from clutch.providers import PROBE_PROMPT
 from clutch.seams import LocalFileSystem, SubprocessExec
 from clutch.tickets import intake, validate_ticket
 from tests.dispatch_settle import dispatch_settled
@@ -199,11 +198,8 @@ class _Member:
         }
         for path, data in files.items():
             self.fs.write(self.root / path, data.encode())
-        conduct = routed_conduct_paths(load_config(None, cwd=self.root), self.root)
-        for path in conduct:
-            self.fs.write(path, render(path.read_bytes() if path.exists() else b""))
         await self.git.init(self.root, branch="main")
-        await self.git.add(self.root, [*files, *(p.name for p in conduct)])
+        await self.git.add(self.root, list(files))
         await self.git.commit(self.root, "disposable battery baseline")
         checkout = runner.Checkout(self.root, load_config(None, cwd=self.root), self.env, self.exec, self.git, self.journal, self.fs, self.time, self.time.sleep)
 

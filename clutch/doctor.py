@@ -7,7 +7,6 @@ from clutch import antigravity
 from clutch.config import load_config
 from clutch.evidence.store import EvidenceStore, size_warning
 from clutch.git import Git
-from clutch.hostfiles import stale_core
 from clutch.journal import Journal
 from clutch.lockfile import CommitLock, LockHeld, _read_holder
 from clutch.providers import judge_independence_finding, panel_slots_finding
@@ -77,14 +76,6 @@ async def check(*, repo, config_path, env, exec_, clock, sleep, in_venv):
                 False,
                 f"{exc}; " + ("restore journal readability from backup and rerun host doctor" if name == "journal" else "wait for the writer to exit or stop it; never delete the lockfile"),
             )
-    if config is None:
-        row("core", False, "state directory unavailable; repair the selected config and rerun host doctor")
-    else:
-        try:
-            messages = await stale_core(repo, config, git)
-            row("core", not messages, "; ".join(messages) if messages else "routed conduct files are current")
-        except Exception as exc:
-            row("core", False, f"{exc}; install git or fix PATH, then rerun host doctor")
     if config is not None:
         fs = LocalFileSystem()
         store = EvidenceStore(config.state_dir, fs, fs.read_bytes, fs.size, lambda text: text)

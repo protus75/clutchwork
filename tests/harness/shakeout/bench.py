@@ -5,8 +5,8 @@
 # purpose: Disposable production composition for the shakeout battery: a git-backed bench repo with fake-provider config, advancing clock, scripted LLM and drain entry.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/drain.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/llm.py, clutch/providers.py]
 # owner: engine
-# verified: 6f94fa01
-# hash: 83fe87d5e20b8d716c3ddd11a8220caeb5254e5a7d532f69d7093aa3cecfcb39
+# verified: 4309497d
+# hash: 562f026bd923aa890ce508e4155da25d1c2b5daeb8b0b3ddcabe50b30f337b2e
 
 import asyncio
 import os
@@ -21,10 +21,9 @@ from clutch.__main__ import build_control
 from clutch.config import Config, load_config
 from clutch.drain import Report, drain
 from clutch.git import Git
-from clutch.hostfiles import render
 from clutch.journal import Journal
 from clutch.llm import LLM, FakeLLM, ScriptItem
-from clutch.providers import ProviderLLM, routed_conduct_paths
+from clutch.providers import ProviderLLM
 from clutch.runner import Checkout, Dispatch, bind, pipeline
 from clutch.seams import LocalFileSystem, SubprocessExec
 from tests.config_fixture import build_config
@@ -75,22 +74,10 @@ class Bench:
         self._checkout = self._compose(self.config)
 
     async def initialize(self) -> None:
-        conduct = routed_conduct_paths(load_config(None, cwd=self.repo), self.repo)
-        changed = []
-        for path in conduct:
-            previous = path.read_bytes() if path.exists() else b""
-            fresh = render(previous)
-            if fresh != previous:
-                self.fs.write(path, fresh)
-                changed.append(path.name)
         if self._initialized:
-            # Members can replace routing after their base exists; adopt those routes before dispatch.
-            if changed:
-                await self.git.add(self.repo, changed)
-                await self.git.commit(self.repo, "bench routed conduct", only=changed)
             return
         await self.git.init(self.repo, branch="main")
-        await self.git.add(self.repo, ["config.yaml", ".gitignore", *(p.name for p in conduct)])
+        await self.git.add(self.repo, ["config.yaml", ".gitignore"])
         await self.git.commit(self.repo, "bench base")
         self._initialized = True
 

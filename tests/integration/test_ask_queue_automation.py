@@ -4,15 +4,14 @@
 # purpose: Checks that the CLAUDE.md/AGENTS.md managed blocks, the rendered author/diagnose/running/supervision ask prompts and the roadmap facet carry the queue-automation conduct without the obsolete phase gates or owner pauses.
 # relates: [clutch/ask.py, clutch/hostfiles.py]
 # owner: engine
-# verified: 26524726
-# hash: baac66f68116093018aaf2600827baeea9eba6053ca16a6e84a17fcec607382a
+# verified: 4309497d
+# hash: f59881c844ddf7a6bd267ea051748ad10657bd0fef65f2d59ce7ca2e26cef3f2
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from clutch import ask
-from clutch.hostfiles import classify_core
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = SimpleNamespace(state_dir=ROOT / ".clutch", ask_notes=None)
@@ -21,8 +20,6 @@ CONFIG = SimpleNamespace(state_dir=ROOT / ".clutch", ask_notes=None)
 @pytest.mark.parametrize("name", ["CLAUDE.md", "AGENTS.md", "hosts/fixture/CLAUDE.md"])
 def test_conduct(name):
     data = (ROOT / name).read_bytes()
-    # A stale managed block or a surviving phase rule would override the queue.
-    assert classify_core(data).state == "current"
     assert b"Phase order" not in data
 
 

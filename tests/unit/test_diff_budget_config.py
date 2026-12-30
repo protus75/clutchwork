@@ -5,13 +5,12 @@
 # purpose: Checks that the configured review diff budget keeps the engine default, rejects zero or negative values, reaches the diff-budget gate through gathered evidence, and is enforced at its exact boundary.
 # relates: [clutch/config.py, clutch/stages.py, tests/git_fake.py]
 # owner: engine
-# verified: 448f6e4f
-# hash: c430adbd3cb8a7b89eae07385dc83fc2e9f6ece3a6ebb68971b0c75cd0679aba
+# verified: 4309497d
+# hash: 80ebdd6b07eabe2d1170944f18d5e72b96d475fcc20e9c98c0733992fcd16969
 
 import asyncio
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from pydantic import ValidationError
@@ -67,7 +66,6 @@ def test_gather_copies_configured_budget(tmp_path, monkeypatch):
         context={"base": tmp_path},
     )
     monkeypatch.setattr(Path, "is_file", lambda path: False)
-    monkeypatch.setattr(stages, "committed_core", AsyncMock(return_value={}))
     ctx = SimpleNamespace(repo=tmp_path, worktree=lambda stem: tmp_path, config=config, git=GitFake(rev_parse="head", diff="+one\n"))
     ticket = SimpleNamespace(stem="work", scope_fence=[], frontmatter=SimpleNamespace(kind="feature"))
     item = asyncio.run(stages.gather_safety_evidence(ctx, ticket, "ok"))

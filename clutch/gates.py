@@ -25,7 +25,6 @@ ENGINE_GATE_CODES: frozenset[str] = frozenset(
         "post_rebase_regate",
         "bug_evidence",
         "image_quality",
-        "core_drift",
         "correctness_review",
         "requisition_review",
     }

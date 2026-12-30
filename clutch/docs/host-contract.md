@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: a6bd6060
-hash: 9a2a0978d561c152be237175d21f2c1741a0ad00c4744880d7183d9b92d6d1bc
+verified: 4309497d
+hash: a42218dcb8b89b1906e2b426ad3a7fa96cfe384f48c8547fae895a42ab471667
 -->
 # Host contract
 
@@ -74,7 +74,7 @@ The Help command lists help topics, and hover help explains extension surfaces.
 
 ## Antigravity plugin
 
-Run `clutch host antigravity [--plugin-dir PATH] [--workspace]` to install the global plugin at `~/.gemini/config/plugins/clutchwork/`, choose another plugin directory, or write workspace skills under `.agents/skills/`. The plugin tracks the active project automatically through `hooks.json` and ships `rules/AGENTS.md` to open the dashboard on the tickets tab after an interactive chat drafts and lints a ticket. Antigravity automatically loads conduct files installed by `clutch host core`. After upgrades toggle [ClutchWork](customization://clutchwork) to reload the stdio MCP server. `clutch host doctor` warns about plugin MCP configuration drift or an unresolvable executable.
+Run `clutch host antigravity [--plugin-dir PATH] [--workspace]` to install the global plugin at `~/.gemini/config/plugins/clutchwork/`, choose another plugin directory, or write workspace skills under `.agents/skills/`. The plugin tracks the active project automatically through `hooks.json` and ships `rules/AGENTS.md` to open the dashboard on the tickets tab after an interactive chat drafts and lints a ticket. After upgrades toggle [ClutchWork](customization://clutchwork) to reload the stdio MCP server. `clutch host doctor` warns about plugin MCP configuration drift or an unresolvable executable.
 
 ## Python host test setup
 
@@ -135,12 +135,11 @@ inventory sends a ticket that would lower a threshold to a human.
 3. Use `clutch config init` to generate a starting configuration; see the [run guide](host-running.md).
 4. Copy or edit `config.yaml` using [Copyable configuration](#copyable-configuration).
 5. Run `clutch host doctor` and `clutch provider probe` to check the setup and providers; see the [run guide](host-running.md).
-6. Run `clutch host core` and commit the routed conduct files; see [Managed conduct](#managed-conduct-and-ticket-ownership).
-7. Author the first ticket with `clutch ticket new`, then run `clutch ticket lint` and `clutch ticket review`; see the [run guide](host-running.md).
-8. Run the ticket with `clutch engine drain` or `clutch engine serve`; see the [run guide](host-running.md).
+6. Author the first ticket with `clutch ticket new`, then run `clutch ticket lint` and `clutch ticket review`; see the [run guide](host-running.md).
+7. Run the ticket with `clutch engine drain` or `clutch engine serve`; see the [run guide](host-running.md).
 Optionally run `clutch host antigravity` to install the plugin and its MCP dashboard, or use `--workspace` for workspace skills.
 
-9. Confirm the ticket merged on main with `clutch view status`; see the [run guide](host-running.md).
+8. Confirm the ticket merged on main with `clutch view status`; see the [run guide](host-running.md).
 
 ## Operating facts
 
@@ -358,24 +357,7 @@ candidate refuse without writes. Create/select the file, supply the explicit
 integer, repair the named key and retry config migrate, or upgrade for a newer
 schema. Every future version bump must ship its migration step.
 
-## Managed conduct and ticket ownership
-
-Engine-owned `<!-- clutch:core begin -->` and `<!-- clutch:core end -->` lines
-delimit the managed conduct block; the remainder is project-owned content.
-The block carries only process rules that hold for every host; codebase rules belong in the project-owned remainder.
-Engine process wins over host content. Changes to the block follow its own `Engine conduct` rule: `clutch host core`
-inserts or refreshes it, then commit the routed files. Routed candidates select
-CLAUDE.md for provider names `claude` and `qwen`, AGENTS.md otherwise, deduplicated;
-unrouted provider declarations do not select files.
-First adoption with zero marker-like text inserts the block before every
-original byte. Refresh preserves prefix and suffix bytes without decoding them.
-Partial, duplicate, reversed, inline or stray marker text refuses; repair to
-exactly one complete begin line followed by one complete end line, retain
-project content outside it and escape stray marker text, then retry host core.
-Refresh inspects the entire selection before writing any file. Core drift
-requires `clutch host core`; uncommitted routed bytes must be committed or restored.
-Project remainder rules attempting to override engine process refuse: move
-them to the engine template or rewrite as project-content rules.
+## Ticket ownership
 
 Ticket frontmatter policy is additive-only, but today's parser is closed;
 there is no frontmatter schema migration mechanism. This is the full accepted

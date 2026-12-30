@@ -5,12 +5,10 @@
 # purpose: Keep contention guidance in its host and project rule homes.
 # relates: [clutch/hostfiles.py]
 # owner: clutch/hostfiles.py
-# verified: 148a8874
-# hash: 0a46fee088e4f69afbb3041c57ad8c7fb94b7a53ef9d39a4c57d30a5b0c47013
+# verified: 4309497d
+# hash: a9e480b2447670996a0554fc0780ae05558483932745ee13cac507812794530a
 
 from pathlib import Path
-
-from clutch import hostfiles
 
 ROOT = Path(__file__).resolve().parents[2]
 DO_NOT_GROW = (
@@ -39,13 +37,10 @@ def test_authoring_guide_states_contention_rules():
 
 def test_do_not_grow_list_is_a_repo_rule():
     for name in ("CLAUDE.md", "AGENTS.md"):
-        parsed = hostfiles.parse((ROOT / name).read_bytes())
-        assert parsed is not None
-        project = parsed[1].decode()
+        project = (ROOT / name).read_text()
         for path in DO_NOT_GROW:
             assert f"`{path}`" in project
         assert "`tests/unit/test_<module>_<behavior>.py`" in project
         assert "`tests/integration/test_<behavior>.py`" in project
     for path in DO_NOT_GROW:
         assert (ROOT / path).is_file()
-        assert path.encode() not in hostfiles.CORE_TEMPLATE

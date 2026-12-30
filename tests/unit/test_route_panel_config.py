@@ -4,8 +4,8 @@
 # purpose: test route panel config
 # relates: [clutch/config.py, clutch/doctor.py, clutch/providers.py, tests/unit/test_route_kinds_filter.py]
 # owner: engine
-# verified: 9a610809
-# hash: 62eac3304ce487c9b02008065d55de98b51b5a2929497ebb3ee2d99282967a0f
+# verified: 4309497d
+# hash: f25c3c5b1e0bbafc37edff9fee3b7b774ace3b5e3c30a08988cc3a3b2bfa3be7
 import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
@@ -78,7 +78,6 @@ def test_doctor_panel(tmp_path, monkeypatch):
     cfg = config(row())
     cfg.state_dir = tmp_path / "state"
     monkeypatch.setattr(doctor, "load_config", lambda *args, **kwargs: cfg)
-    monkeypatch.setattr(doctor, "stale_core", AsyncMock(return_value=[]))
     exec_ = SimpleNamespace(run=AsyncMock(return_value=(0, "git version", "")))
     clock = lambda: datetime(2026, 1, 1, tzinfo=UTC)  # noqa: E731
 

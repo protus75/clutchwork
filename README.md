@@ -27,7 +27,7 @@ Run its verbs as `uv run clutch <verb>`. Use `clutch meta refresh` to update con
 
 ## Set up a host
 
-Run `uv run clutch host doctor` and `uv run clutch provider probe`, then `uv run clutch host core` to write the managed conduct block into `CLAUDE.md` for Claude and Qwen Code or `AGENTS.md` for other CLIs. Commit the files. The block gives a chat agent rules for authoring and editing tickets with `clutch ticket new`, `clutch ticket lint`, and `clutch ticket review`, and for supervising a drain. Re-run `host core` after upgrading clutch: `engine drain`, `engine serve`, and `engine run` refuse to start while the block is stale.
+Run `uv run clutch host doctor` and `uv run clutch provider probe` to check the setup and providers.
 
 ```sh
 # Setup
@@ -36,7 +36,6 @@ uv run clutch provider install  # install provider CLIs into the host
 uv run clutch config update  # list current model names per provider
 uv run clutch host doctor   # inspect host setup
 uv run clutch provider probe   # probe declared providers and models
-uv run clutch host core     # refresh managed conduct files
 uv run clutch host antigravity  # optional Antigravity plugin
 ```
 
@@ -115,10 +114,9 @@ clutch provider install claude codex
 clutch config init --write
 clutch host doctor
 clutch provider probe
-clutch host core
 ```
 
-Review `config.yaml` and the generated conduct files, then commit them. Provider installation adds provider CLI dev dependencies to the host; an existing CLI on `PATH` can be used instead. To avoid a global tool installation, substitute `uvx --from clutchwork clutch` for `clutch` in these commands.
+Review `config.yaml` and commit it. Provider installation adds provider CLI dev dependencies to the host; an existing CLI on `PATH` can be used instead. To avoid a global tool installation, substitute `uvx --from clutchwork clutch` for `clutch` in these commands.
 
 In any configured workspace with the Antigravity plugin installed, ask the agent:
 
@@ -134,7 +132,7 @@ The ClutchWork Antigravity plugin is a thin wrapper (`plugin.json`, `mcp_config.
 
 ### Prerequisites and installation
 
-Install the Antigravity CLI (`agy`) and sign in (see [Antigravity provider setup](https://github.com/protus75/clutchwork/blob/main/clutch/docs/host-antigravity.md)), and configure a host repository with `config.yaml` and `clutch host core` (which installs the `AGENTS.md` conduct block Antigravity reads).
+Install the Antigravity CLI (`agy`) and sign in (see [Antigravity provider setup](https://github.com/protus75/clutchwork/blob/main/clutch/docs/host-antigravity.md)), and configure a host repository with `config.yaml`.
 
 - **Portable bundle (recommended)**: install directly from GitHub; the plugin runs its stdio MCP server in an isolated environment using `uvx --from clutchwork clutch mcp serve`:
 

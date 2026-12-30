@@ -5,8 +5,8 @@
 # purpose: Tests serve merge admission: queue routing, rebase and regate, red-streak and tree-mismatch holds, cleanup, refusals and conflict reruns
 # relates: [clutch/audit.py, clutch/caps.py, clutch/control.py, clutch/daemon.py, clutch/journal.py, clutch/lockfile.py, clutch/merge.py, clutch/mergequeue.py]
 # owner: clutch/mergequeue.py
-# verified: 4101c980
-# hash: 0e3b28a2ad545e2fa6581160846bdd743bcb6df2b809f2197d7d922031457b4d
+# verified: 4309497d
+# hash: 43beea91d589cb55995218865cc1e8465c49f673bc0d2fe6b78ea8259f653bbc
 
 import asyncio
 import json
@@ -544,7 +544,6 @@ async def test_serve_conflict_rerun_runs_after_admission_unwinds(root, monkeypat
                 "verification",
                 "run_record",
                 "diff_budget",
-                "core_drift",
                 "bug_evidence",
                 "image_quality",
                 "ticket_schema",

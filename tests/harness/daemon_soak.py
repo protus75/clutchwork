@@ -5,8 +5,8 @@
 # purpose: Deterministic production soak harness that runs serve through worker-kill recovery, conflict-resolution and semantic integration-red members across 24 simulated hours and returns a validated DaemonSoakReport
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py]
 # owner: engine
-# verified: 5214eb3e
-# hash: 16bcb7db60fadbe6decca7d75db25a38283d5d1e6b6664aa03bdd22c5bcc469e
+# verified: 4309497d
+# hash: d383d2a9470ad877b4cf5b432def8cebd786eca49d4d4b080f46b38eef865994
 
 import asyncio
 import json
@@ -26,11 +26,9 @@ from clutch.audit import audit_journal
 from clutch.config import load_config
 from clutch.evidence.store import CaptureNotFound
 from clutch.git import Git
-from clutch.hostfiles import render
 from clutch.journal import TERMINAL_STATES, EventType, Journal
 from clutch.llm import HANG, FakeLLM
 from clutch.mergequeue import CONFLICT_FACTS, MERGE_REGATE
-from clutch.providers import routed_conduct_paths
 from clutch.reconcile import RECOVERY_ALERT
 from clutch.seams import LocalFileSystem, SubprocessExec
 from clutch.stages import Invoice, read_review
@@ -264,11 +262,8 @@ class _Member:
         }
         for path, data in files.items():
             self.fs.write(self.root / path, data.encode())
-        conduct = routed_conduct_paths(load_config(None, cwd=self.root), self.root)
-        for path in conduct:
-            self.fs.write(path, render(path.read_bytes() if path.exists() else b""))
         await self.git.init(self.root, branch="main")
-        await self.git.add(self.root, [*files, *(p.name for p in conduct)])
+        await self.git.add(self.root, list(files))
         await self.git.commit(self.root, "synthetic soak baseline")
         config = load_config(None, cwd=self.root)
         self.checkout = runner.Checkout(self.root, config, self.env, self.exec, self.git, self.journal, self.fs, self.time, self.time.sleep)

@@ -5,8 +5,8 @@
 # purpose: The host guide provides a discoverable path to the first merge.
 # relates: []
 # owner: engine
-# verified: 148a8874
-# hash: d11a40f2cd31bcafa11e7cbf5a880cd4b9a6e39b3dd76015f47948a0bfaab4bb
+# verified: 4309497d
+# hash: 0e25096a9265e0eb8613779e678dfdc5efdd6ccb4693a7ff8084474a7a593609
 
 import re
 from pathlib import Path
@@ -27,8 +27,8 @@ def test_onboarding_and_operating_sections():
         sections[heading] = doc[start : start + end.start() if end else None]
 
     onboarding = sections[headings[0]]
-    assert len(re.findall(r"^\d+\. ", onboarding, re.M)) >= 8
-    verbs = ("clutch provider install", "clutch config init", "clutch host doctor", "clutch provider probe", "clutch host core", "clutch ticket new", "clutch ticket lint", "clutch ticket review")
+    assert re.findall(r"^(\d+)\. ", onboarding, re.M) == [str(n) for n in range(1, 9)]
+    verbs = ("clutch provider install", "clutch config init", "clutch host doctor", "clutch provider probe", "clutch ticket new", "clutch ticket lint", "clutch ticket review")
     positions = [onboarding.index(verb) for verb in verbs]
     assert positions == sorted(positions)
     assert re.search(r"clutch engine (?:drain|serve)", onboarding[positions[-1] :])

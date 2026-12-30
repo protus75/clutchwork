@@ -11,8 +11,8 @@ plan change first (the owning section names the set), then a deliberate edit her
 # purpose: Pins every closed vocabulary, enumerated set and shipped engine constant by exact value, and checks the seams refuse values outside those sets
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/author.py, clutch/baseline.py, clutch/box.py, clutch/caps.py, clutch/checkpoint.py, clutch/config.py]
 # owner: engine
-# verified: a6bd6060
-# hash: 8ee8dbd744e6fd5aed077615965e68d37cd0a4f931f05859e9c3eb459b72c817
+# verified: 4309497d
+# hash: 3c5e72048f36e8d72f28f9f7ff6251aace764015694dfc21feb8be52d334cb0f
 
 import typing
 from typing import get_args
@@ -160,7 +160,6 @@ def test_gates_closed_sets_and_constants():
         "meta_drift": "soft",
         "bug_evidence": "hard",
         "image_quality": "hard",
-        "core_drift": "hard",
         "correctness_review": "hard",
         "diff_budget": "hard",
         "post_rebase_regate": "hard",
@@ -175,7 +174,6 @@ def test_gates_closed_sets_and_constants():
             "meta_drift",
             "bug_evidence",
             "image_quality",
-            "core_drift",
             "correctness_review",
             "diff_budget",
             "post_rebase_regate",
@@ -315,7 +313,7 @@ def test_specs_closed_sets_and_constants():
 
 
 def test_stages_closed_sets_and_constants():
-    assert tuple(ident(g) for g in stages.CHECK_GATES) == ("ScopeFenceGate", "VerificationGate", "RunRecordGate", "DiffBudgetGate", "CoreDriftGate", "BugEvidenceGate", "ImageQualityGate")
+    assert tuple(ident(g) for g in stages.CHECK_GATES) == ("ScopeFenceGate", "VerificationGate", "RunRecordGate", "DiffBudgetGate", "BugEvidenceGate", "ImageQualityGate")
     assert stages.CHECK_SPEC_VERSION == 1
     assert stages.DIAGNOSIS_STUCK_S == 600.0
     assert stages.DIFF_BUDGET_INSERTED == 1500

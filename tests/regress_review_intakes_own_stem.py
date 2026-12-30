@@ -5,8 +5,8 @@
 # purpose: Reproduce review intaking another pending ticket.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/hostfiles.py, clutch/llm.py, clutch/providers.py]
 # owner: engine
-# verified: d7719818
-# hash: 6151951b031c99a19f717a4da437488845799140d3daf79283efa08a8fe88f03
+# verified: 4309497d
+# hash: b20930a86e418fd71bb1e713eb8a4a8f0618eb0cf93c379dc61a7700376d1c37
 
 import contextlib
 import io
@@ -18,10 +18,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from clutch.__main__ import main as clutch_main
-from clutch.config import load_config
-from clutch.hostfiles import render
 from clutch.llm import FakeLLM
-from clutch.providers import routed_conduct_paths
 
 CONFIG = """schema_version: 1
 state_dir: .clutch/state
@@ -92,8 +89,6 @@ def main() -> None:
         (repo / "config.yaml").write_text(CONFIG)
         (repo / "CLUTCH_PLAN.md").write_text(PLAN)
         (repo / ".gitignore").write_text(".clutch/\n")
-        for path in routed_conduct_paths(load_config(None, cwd=repo), repo):
-            path.write_bytes(render(path.read_bytes() if path.exists() else b""))
         env = {**os.environ, "GIT_AUTHOR_NAME": "test", "GIT_AUTHOR_EMAIL": "test@example.com", "GIT_COMMITTER_NAME": "test", "GIT_COMMITTER_EMAIL": "test@example.com"}
 
         def git(*args):

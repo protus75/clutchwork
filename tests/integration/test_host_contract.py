@@ -5,8 +5,8 @@
 # purpose: Executable host contract: checks that the YAML blocks and prose in host-contract.md match the config schema, migration, managed core, seam signatures, report fields and lockfile behavior
 # relates: [clutch/artifacts.py, clutch/config.py, clutch/covgate.py, clutch/gates.py, clutch/hostfiles.py, clutch/llm.py, clutch/lockfile.py]
 # owner: engine
-# verified: a6bd6060
-# hash: 29b8a06235b1c30542dec7efefc16144ae02f41a05799cb955f3aae88e2c402c
+# verified: 4309497d
+# hash: 03d836dd3e45409db686b4fdfa8c751885cbec1d47ca384c89a88d30f4b5c230
 
 import asyncio
 import copy
@@ -22,7 +22,7 @@ import pytest
 import yaml
 from pydantic import BaseModel
 
-from clutch import artifacts, config, covgate, gates, hostfiles, llm, providers, seams, tickets
+from clutch import artifacts, config, covgate, gates, llm, providers, seams, tickets
 from clutch.lockfile import Lockfile, LockHeld
 from clutch.mergequeue import MergeQueue
 
@@ -189,22 +189,12 @@ def test_host_contract_migration_and_managed_ownership(tmp_path):
         with pytest.raises(config.ConfigError):
             config.migrate_config(None, cwd=tmp_path, fs=fs)
         assert path.read_bytes() == before and fs.writes == []
-    project = b"project\xff\r\n"
-    adopted = hostfiles.render(project)
-    assert adopted.endswith(project)
-    assert hostfiles.render(adopted) == adopted
-    data = b"prefix\xff\n" + hostfiles.BEGIN + b"\nold\n" + hostfiles.END + b"\r\nsuffix\xfe"
-    assert hostfiles.parse(hostfiles.render(data)) == hostfiles.parse(data)
-    for corrupt in (hostfiles.BEGIN, hostfiles.END + hostfiles.BEGIN, adopted + hostfiles.END):
-        with pytest.raises(hostfiles.MarkerCorruption):
-            hostfiles.render(corrupt)
     cfg = load(tmp_path)
     assert providers.routed_conduct_paths(cfg, tmp_path) == (tmp_path / "AGENTS.md",)
     cfg.providers[0].name = "claude"
     for route in cfg.routing:
         route.candidates[0].provider = "claude"
     assert providers.routed_conduct_paths(cfg, tmp_path) == (tmp_path / "CLAUDE.md",)
-    assert "clutch host core" in hostfiles.classify_core(None).paved_road
     inventory(tickets.Frontmatter, yaml.safe_load(block("ticket-fields")))
     mentions(
         "additive-only",
@@ -213,9 +203,6 @@ def test_host_contract_migration_and_managed_ownership(tmp_path):
         "original bytes",
         "before any write",
         "no-op",
-        "zero marker-like text",
-        "without decoding",
-        "unrouted",
     )
 
 

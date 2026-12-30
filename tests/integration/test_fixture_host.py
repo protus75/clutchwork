@@ -5,8 +5,8 @@
 # purpose: Tests the disposable fixture host scaffold: config profile, closed scenario list, deterministic replay, regression and escape evidence, report bounds, CLI adapter roundtrip and dormancy
 # relates: [clutch/artifacts.py, clutch/author.py, clutch/config.py, clutch/git.py, clutch/hostfiles.py, clutch/llm.py, clutch/providers.py, clutch/seams.py]
 # owner: engine
-# verified: 58c46bba
-# hash: d8cffe10a2c5ddc9c509d275d77f4c6d8d2ef98f272fe9fdc15a9abaa08a6ece
+# verified: 4309497d
+# hash: cc8349a2653b601c732d3b14ec3e8dae35d3d0123a2c42cd0eb303ede20d94ec
 
 import asyncio
 import json
@@ -22,7 +22,6 @@ from clutch.artifacts import NonBlank, ReviewVerdict
 from clutch.author import AuthorReply
 from clutch.config import load_config
 from clutch.git import Git
-from clutch.hostfiles import classify_core
 from clutch.llm import LLMRequest
 from clutch.providers import ClaudeAdapter, ProviderCallError, ProviderLLM
 from clutch.seams import LocalFileSystem, SubprocessExec
@@ -101,7 +100,6 @@ def test_fixture_profile_loads(host):
     assert cfg.merge.safety_checks == ["fixture-smoke"] and cfg.merge.strategies == []
     assert cfg.engine_plane_safety_inventory == ["config.yaml", "CLAUDE.md", "bin/", "scripts.json", "scaffold.py", "check.py", "regression_test.py"]
     assert not any(p.startswith("fixtures/") for p in cfg.engine_plane_safety_inventory)
-    assert classify_core((host / "CLAUDE.md").read_bytes()).state == "current"
     assert not cfg.state_dir.exists() and not cfg.worktree_root.exists()
 
 

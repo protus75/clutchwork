@@ -5,8 +5,8 @@
 # purpose: Tests Implement -> Check -> Review stage transitions with the scripted fake LLM, including gates, outbox lifts, base-red verification and registered report artifacts
 # relates: [clutch/artifacts.py, clutch/box.py, clutch/config.py, clutch/driver.py, clutch/git.py, clutch/hostfiles.py, clutch/journal.py, clutch/llm.py]
 # owner: clutch/stages.py
-# verified: c62231b6
-# hash: c829f81102c38fb642051a6fd87a67546617782818c51f4f871b1b8762454783
+# verified: 4309497d
+# hash: 182a213b999861ebaf01f62c91701d74184be07431ecfab2b75aae9c8dff54f3
 
 import asyncio
 import json
@@ -58,7 +58,6 @@ from tests.stages_helpers import (
     TICKET,
     SampleReport,
     _report_bytes,
-    adopt_conduct,
     agent,
     author,
     evidence,

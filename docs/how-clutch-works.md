@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 690d3923
-hash: 2b4cc274fccc83dd7b565debbe424061cf4eb94510290ee740fc7bae3b0b2557
+verified: 4309497d
+hash: 54cec17c0a47cf5f5e1a117e4d16d9d60848f337cc5bf125fd2d3fc3f519d909
 -->
 # How ClutchWork works
 
@@ -43,7 +43,7 @@ Journal appends take a short-held exclusive `journal.lock` for tail repair, segm
 
 Exit codes are one contract for every verb: **0** success or quiescence, **1** a non-ok ticket
 outcome or a halted/killed run, **2** an engine refusal (bad config, lock held, invalid intake,
-journal corruption, provider setup, missing executable, corrupt conduct markers). A refusal
+journal corruption, provider setup, missing executable). A refusal
 prints `clutch <verb>: <message> -- <what to do instead>`.
 
 | Verb | Lock | What it does |
@@ -78,9 +78,8 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `coverage map` | no | Runs `review.coverage_map.argv` and writes `<state_dir>/coverage-map.json`; exits 0 on success or 2 on refusal. |
 | `coverage gate [--gate PATH] [--report PATH] -- <argv>` | no | Runs the unit-test command, then checks its fresh coverage report against `test-gate.toml` (default report `coverage.json`; paths relative to the invocation directory). Returns the command’s nonzero exit code, or 0 on coverage pass, 1 on threshold failures, or 2 for a refusal. |
 | `host antigravity [--plugin-dir PATH] [--workspace]` | no | Install the global Antigravity plugin or write workspace skills. `--verify` checks the installed plugin. |
-| `host doctor` | no | Checks venv, config load, git, lock probe, journal readability, core check, and parallel provider concurrency, graphics judge independence and panel provider concurrency checks. Warns about Antigravity plugin MCP configuration drift or an unresolvable executable, and when evidence exceeds its configured threshold or retro or calibration is overdue, without failing. Git is not probed if config fails to load. Exit 2 on any failure. |
+| `host doctor` | no | Checks venv, config load, git, lock probe, journal readability, parallel provider concurrency, graphics judge independence and panel provider concurrency. Warns about Antigravity plugin MCP configuration drift or an unresolvable executable, and when evidence exceeds its configured threshold or retro or calibration is overdue, without failing. Git is not probed if config fails to load. Exit 2 on any failure. |
 | `prompt <diagnose\|running\|review> <stem>` | no | Prints an operator prompt for an existing ticket without writing state; `diagnose` selects the running prompt for a live running ticket; `review` audits the ticket against merged code and every confirmed, unmerged ticket. |
-| `host core` | no | Rewrites the managed `clutch:core` block in each routed agent's conduct file (section 12). |
 | `provider probe [PROVIDER...]` | no | Probe declared providers and models; exits 1 when any probe fails and 2 for an undeclared provider name. |
 | `provider install [PROVIDER...]` | no | Installs named provider CLIs into the host project as pnpm dev dependencies, or with no names reports each adapter's package, location, and version; non-pnpm providers are installed separately. |
 | `config update` | no | Lists the model names each declared provider's CLI serves and compares them with `models_by_tier` and routing candidates; exit 0 when every name is current, 1 when a suggestion was printed. Writes nothing. |
@@ -334,7 +333,6 @@ conflict is simply refused.
 | `verification` | A Verification command fails and was green at the base; or `already_satisfied` came with a diff; or a required report is missing or invalid. |
 | `run_record` | `run.md` is missing, or lacks its six fixed sections in order, or has an unknown outcome. |
 | `diff_budget` | More inserted lines than `review.diff_budget_inserted` (default 1,500, from `clutch.config.DIFF_BUDGET_INSERTED`): split the ticket. |
-| `core_drift` | A routed conduct file's managed `clutch:core` block does not match the current template (section 12). |
 | `bug_evidence` | For `kind: bug` only: see section 5.2. |
 | `image_quality` | Judges command-mode graphics render artifacts with deterministic image checks. |
 
@@ -910,22 +908,13 @@ with the fix. The full field inventory is in `clutch/docs/host-contract.md`. Thi
 
 See the [host run guide](../clutch/docs/host-running.md) for invocation and operation.
 
-The block carries only process rules that hold for every host; codebase rules belong in the project-owned remainder. The block has four sections: `Ticket authoring` is for sessions writing tickets, `Diagnosis` is for sessions addressing failures, `Chat session conduct` is for interactive chat sessions, and `Engine conduct` is for ticket agents.
-
-- `clutch host core` writes the managed block between `<!-- clutch:core begin -->` and
-  `<!-- clutch:core end -->` in `CLAUDE.md` (for `claude` and `qwen`) or `AGENTS.md` (other CLIs), for each
-  routed provider. On first adoption the block goes above the existing content; after that only
-  the block is replaced. Project text outside the block is the host's, but a paragraph that
-  tells clutch how to run (for example "clutch must ...") is refused.
-- The `core_drift` gate fails a ticket when a routed conduct file's block is not current.
-- `engine serve`, `engine drain` and `engine run` refuse to start when a committed routed conduct block is stale; `host doctor` reports this as a `core` row.
 - `host doctor` checks a host's setup without changing anything and warns when evidence exceeds `evidence.warn_gb`.
 - The `clutch.testreport` pytest plugin accepts `--clutch-results PATH` and writes JSON with
   `schema_version: 3`, a `tests` map from pytest node IDs to `passed`, `failed`, or `skipped`,
   a matching `seconds` map, and session wall-clock `elapsed` in finite nonnegative seconds. The reader accepts only schema 3.
 - The `clutch.testguard` unit-run pytest plugin blocks process and network IO during test phases
   throughout setup, call, and teardown.
-- A host provides `config.yaml`, its conduct files, and its tickets. `clutch/docs/host-contract.md` is
+- A host provides `config.yaml` and its tickets. `clutch/docs/host-contract.md` is
   the full host-facing contract; Python hosts can use its `## Python host test setup`.
 - A clutch defect found in a host is named to the user in chat, never filed to the host Suggestion Box. Critical bugs and qualifying process gaps go upstream as a link `clutch box issue` prints for a person to review and submit; see [Reporting a clutch problem upstream](../clutch/docs/host-running.md#reporting-a-clutch-problem-upstream).
 
