@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "24fed7544a5ea9555f7cebc2bbdf6cf822b11345",
+  "produced_at_sha": "abab7f309957b579435286675c9b55887db9dc09",
   "stem": "fileless-ticket-handoff-pipeline-store",
-  "passed": false,
+  "passed": true,
   "changed_files": [
     "clutch/mcp.py",
     "clutch/service.py",
@@ -13,7 +13,7 @@
     "tests/unit/test_mcp_app_dashboard.py",
     "tests/unit/test_mcp_tools.py"
   ],
-  "inserted_lines": 403,
+  "inserted_lines": 406,
   "bypassed": [],
   "reports": [
     {
@@ -21,125 +21,97 @@
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.012931
+      "duration_s": 0.018703
     },
     {
       "code": "ruff-format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.012907
+      "duration_s": 0.016486
     },
     {
       "code": "scope_fence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.000014172866940498352
+      "duration_s": 0.000012109056115150452
     },
     {
       "code": "verification",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 4.48198989033699e-6
+      "duration_s": 4.193047061562538e-6
     },
     {
       "code": "run_record",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.000010497868061065674
+      "duration_s": 9.47597436606884e-6
     },
     {
       "code": "diff_budget",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.9229482859373093e-6
+      "duration_s": 1.8898863345384598e-6
     },
     {
       "code": "core_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.00036351103335618973
+      "duration_s": 0.00032229418866336346
     },
     {
       "code": "bug_evidence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.8221326172351837e-6
+      "duration_s": 1.9369181245565414e-6
     },
     {
       "code": "image_quality",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.284060999751091e-6
+      "duration_s": 1.3979151844978333e-6
     },
     {
       "code": "meta_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.4959368854761124e-6
+      "duration_s": 1.2880191206932068e-6
     },
     {
       "code": "unit",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_menu_admission.py::test_snapshot_reads_one_porcelain_and_shared_graphs[1-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_menu_admission.py::test_snapshot_reads_one_porcelain_and_shared_graphs[1-True] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        },
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_menu_admission.py::test_snapshot_reads_one_porcelain_and_shared_graphs[20-False] failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        }
-      ],
+      "verdict": "pass",
+      "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 24.859057,
-        "passed": 2661,
-        "failed": 3,
+        "seconds": 25.367791,
+        "passed": 2664,
+        "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.22920382511802,
-          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.3410212269518524,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.3040445221122354
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.028936268063262,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.254710346693173,
+          "tests/unit/test_evidence_warn_threshold.py::test_provider_preserves_old_blob": 1.2190362317487597
         }
       },
       "coverage": {
-        "percent": 80.69706118393397,
+        "percent": 80.69236941652974,
         "files": {
           "clutch/mcp.py": 96.30032644178455,
           "clutch/service.py": 92.3076923076923,
           "clutch/statedb.py": 95.73170731707317,
-          "clutch/tickets.py": 89.31564245810056
+          "clutch/tickets.py": 89.34540389972145
         }
       },
-      "duration_s": 43.683511
+      "duration_s": 25.401451
     },
     {
       "code": "integration",
@@ -147,32 +119,31 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 18.554555,
+        "seconds": 15.101662,
         "passed": 336,
         "failed": 0,
         "skipped": 3290,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8792680660262704,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.235840222099796,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.2131228691432625,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0054242019541562
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 1.8298136228695512,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.2077507798094302,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0037128129042685
         }
       },
-      "duration_s": 18.578212
+      "duration_s": 15.126342
     },
     {
       "code": "lint",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.082701
+      "duration_s": 0.085245
     },
     {
       "code": "format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 5.988586
+      "duration_s": 9.519704
     }
   ],
   "seeds": [],
@@ -189,9 +160,9 @@
         "tests/unit/test_mcp_app_dashboard.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_fileless_handoff_store.py tests/unit/test_statedb.py tests/unit/test_service.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_app_dashboard.py\nbringing up nodes...\nbringing up nodes...\n\n.................................................                        [100%]\n49 passed in 1.76s\n",
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_fileless_handoff_store.py tests/unit/test_statedb.py tests/unit/test_service.py tests/unit/test_mcp_tools.py tests/unit/test_mcp_surface_contract.py tests/unit/test_mcp_app_dashboard.py\nbringing up nodes...\nbringing up nodes...\n\n.................................................                        [100%]\n49 passed in 1.86s\n",
       "base_red": false,
-      "seconds": 6.513228
+      "seconds": 6.548271
     },
     {
       "argv": [
@@ -200,9 +171,9 @@
         "tests/integration/test_engine_text_verbs.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n.                                                                        [100%]\n1 passed in 0.96s\n",
+      "tail": "$ uv run pytest -q tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n.                                                                        [100%]\n1 passed in 0.90s\n",
       "base_red": false,
-      "seconds": 5.855203
+      "seconds": 5.914866
     }
   ]
 }
