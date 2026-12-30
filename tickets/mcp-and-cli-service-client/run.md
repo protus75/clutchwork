@@ -1,10 +1,10 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-Both verification commands passed sequentially with 50 unit and 6 integration tests. All 117 tests in the other affected files passed. The environment test caught a deliberate leak, which I reversed before verification.
+The branch already contained the service clients, environment isolation, documentation and tests. The dashboard count was the only remaining change. Ruff lint and format checks passed.
 
 ## Dead ends
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-About 2 minutes against 15 expected.
+Under 15 minutes against the 15-minute estimate.
 
