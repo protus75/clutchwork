@@ -1,21 +1,21 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "f0b1333fe765d3ab5708a9b9e425a19f92093c61",
+  "produced_at_sha": "66e3feaa812ad032a269d8b12c474079ab9a0792",
   "stem": "retire-host-core-and-file-intake",
-  "attempt": 0,
-  "terminal": "premise_failed",
-  "stage": "implement",
-  "verdict": "reject",
+  "attempt": 1,
+  "terminal": "gate_failed",
+  "stage": "check",
+  "verdict": "retry",
   "lessons": [
-    "The fence is incomplete: retiring the lifts breaks tests outside it, and editing them would hit 'Any file outside the scope fence is modified'. Amend the ticket fence before rerunning; the next attempt resumes from the failed branch rebased onto main.",
-    "Add the unit tests to the fence: tests/unit/test_mergequeue_retained_ticket.py (write the approval into the fixture worktree; read the ticket from main) and tests/unit/test_daemon_helpers.py (test_approve asserts a worktree review.md and no review commit).",
-    "Add to the fence the integration tests that read lifted artifacts from main: test_merge_model_resolve.py, test_second_problems.py, test_bug_gate.py, test_inbox.py (read run.md, checks.json and review.md from the worktree outbox), and test_image_candidates_select.py (create run.md in the worktree).",
-    "Add the harvest readers to the fence: test_kill_cli_activation.py, test_kill_failure_suppression.py, test_ladder.py, test_restart_timers.py, test_serve_admission.py, test_storm_notification_activation.py, test_watchdog_activation.py. Read the worktree harvest before cleanup and assert no harvest",
-    "Add tests/integration/test_reliability_battery.py to the fence and mutate the outbox artifacts the harness captures, since nothing is lifted to main anymore. Box-001222 (prior findings lost when the worktree is removed) stays filed; don't fold it in."
+    "Check failed in three unit tests outside the fence: tests/unit/test_runner_fence_gap_terminal.py, test_runner_rework_findings_terminal.py and test_supervise_merge_route.py. All three import `rig` from the fenced tests/unit/test_supervisor_trigger.py and unpack 4 values: `ctx, ticket, rework, _ =",
+    "When you drop the `monkeypatch.setattr(runner, \"lift_outbox\", lift)` line from rig in tests/unit/test_supervisor_trigger.py, keep rig returning a 4-tuple (ctx, ticket, rework, a fourth value). The three out-of-fence callers cannot be edited, so rig's return shape must not change.",
+    "After removing lift_outbox, rewrite the rig callers inside test_supervisor_trigger.py that use the fourth value (`lift.assert_*`, `lift.side_effect`). They should assert that rework.md is written to the worktree outbox with no lift. Do not touch the three unfenced test files.",
+    "Before committing, run `./dev.py test tests/unit` and not only the files listed in ## Verification. Check reruns the whole unit suite, and these failures came from unfenced importers of fenced test helpers. Grep tests/ for importers of each helper you edit: rig, order, event, approval and the"
   ],
   "mechanical": null,
   "trimmed_lessons": [
+    0,
     3
   ],
   "spec_version": "1.11",
