@@ -1,0 +1,25 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "eeac1896aa3d87196f55d09db5f45f81fcf011b3",
+  "stem": "retire-host-core-and-file-intake-lift",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "split",
+  "lessons": [
+    "Split out a prerequisite ticket that this one depends on. Review found that clutch/triage.py::_passed_surfaces, clutch/retro.py::production_evidence and clutch/stats.py (lines 204, 268, 305, 397) read only ticket-plane/{stem}/{attempt}/checks|review lift completions, and all three are outside the",
+    "The prerequisite ticket fences triage.py, retro.py and stats.py and moves escape attribution, scorecard and stats onto evidence that survives worktree removal. The review suggested journaled invoice/review bodies or squash trailers plus journaled LLM review completions. Tests must drive that real",
+    "In the lift ticket, do not add tests/loop_helpers.py::historical_outbox or any fake ticket-plane EFFECT_COMPLETION or git-show override. Do not change escape_rig's merge_base fake or filter tickets/ out of merge_squash. Review found these hid the triage and retro breakage.",
+    "Keep the e.body['result'].get('matches') requirement in the tests/harness/host_loop.py escape wait (line 209). In tests/integration/test_scorecard.py and test_triage.py, drop the historical_outbox injections. Assert against the evidence that production writes.",
+    "The run record says disk_io_skip markers skipped 582 integration tests, including the whole third ## Verification command. A later attempt must confirm that those suites actually run and pass, not count skips as passes."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [
+    0,
+    1
+  ],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
