@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 4309497d
-hash: 54cec17c0a47cf5f5e1a117e4d16d9d60848f337cc5bf125fd2d3fc3f519d909
+verified: 6e840fbf
+hash: ff69db108ad4985703a9d4bafd58672a42fb4f05e87438ca7de28fd21703f5c7
 -->
 # How ClutchWork works
 
@@ -58,6 +58,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `service ping` | no | Check the per-user service and start it with --start. |
 | `service status` | no | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | no | Stop the per-user service if running. |
+| `self upgrade` | no | Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service. |
 | `project add` | no | Register a project and auto-detect its check profile. Use --workspace DIR or CLUTCH_WORKSPACE to save workspace.yaml. Override the slug and branch with --slug and --branch. Defaults are the directory name and main. |
 | `project list` | no | List registered projects. Use --active-only to select active projects. |
 | `mcp hook-repo` | no | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |

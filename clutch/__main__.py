@@ -47,7 +47,7 @@ from clutch.providers import (
 from clutch.redact import Redactor
 from clutch.restart import Restart
 from clutch.seams import Clock, CommandNotifications, ExecutableNotFound, LocalFileSystem, ProcessExec, SubprocessExec
-from clutch.service import ServiceClient, ServiceError, ServiceUnavailable, default_socket_path
+from clutch.service import ServiceClient, ServiceError, ServiceUnavailable, default_socket_path, upgrade_self
 from clutch.statedb import default_db_path
 from clutch.status import admission_facts, latest_transitions, lint_admission, order_admission, overdue, project, reject_queue, render, review_admission
 from clutch.storm import StormLedger
@@ -370,6 +370,25 @@ def _parser() -> argparse.ArgumentParser:
         exits="0 on success; 2 on service error.",
         examples=["clutch service stop"],
     )
+    installation = sub.add_parser(
+        "self",
+        help="Manage the global Clutch installation",
+        description="Manage the global Clutch installation. Subcommands: upgrade.",
+        epilog="Examples:\nclutch self upgrade --from 0.8.0",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    upgrade = _command(
+        installation.add_subparsers(dest="self_verb", required=True),
+        "upgrade",
+        summary="upgrade the global tool and restart the per-user service",
+        does="Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service.",
+        reads="Local checkout or package version and per-user service socket.",
+        writes="Global tool environment, service files and JSON to stdout.",
+        lock="No checkout lock.",
+        exits="0 on success, 2 on invalid source, service or installer error.",
+        examples=["clutch self upgrade --from 0.8.0"],
+    )
+    upgrade.add_argument("--from", dest="source", required=True, metavar="PATH_OR_VERSION", help="local checkout path or package version to install")
     project = sub.add_parser(
         "project",
         help="Register and list projects",
@@ -1397,6 +1416,7 @@ def main(
     reexec: ProcessExec | None = None,
     spawn: Callable = seams.spawn_detached,
     service_client=None,
+    exec_: ProcessExec | None = None,
     terminal: tuple[Callable[[], bool], Callable[[str], str]] | None = None,
 ) -> int:
     invocation = list(argv) if argv is not None else sys.argv[1:]
@@ -1416,10 +1436,19 @@ def main(
     repo = Path(cwd) if cwd is not None else Path.cwd()
     env = dict(os.environ) if env is None else env
 
-    if args.verb in {"service", "project"}:
-        subverb = args.service_verb if args.verb == "service" else args.project_verb
+    if args.verb in {"service", "project", "self"}:
         if service_client is None:
             service_client = ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)
+        if args.verb == "self":
+            try:
+                result = asyncio.run(
+                    upgrade_self(source=args.source, service_client=service_client, exec_=exec_ or SubprocessExec(), env=env, socket_path=service_client.socket_path, cwd=repo, clock=clock)
+                )
+            except (ServiceError, OSError, ExecutableNotFound) as exc:
+                return _fail("self upgrade", str(exc))
+            print(json.dumps(result))
+            return 0
+        subverb = args.service_verb if args.verb == "service" else args.project_verb
         try:
             print(json.dumps(asyncio.run(_service_command(service_client, args, subverb, env))))
         except ServiceUnavailable as exc:

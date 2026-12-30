@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Mapping, Sequence
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Literal
 
@@ -131,12 +132,20 @@ def _payload(result, evidence):
 
 
 def _inventory(db, project_id):
+    projects = {p["id"]: p["slug"] for p in db.list_projects()}
+    current_slug = projects[project_id]
+    known_stems = []
     depends, before = {}, {}
-    for row in db.list_tickets(project_id=project_id):
+    for row in db.list_tickets():
+        slug = projects[row["project_id"]]
+        key = f"{slug}:{row['stem']}"
+        if row["project_id"] == project_id:
+            known_stems.append(row["stem"])
+        known_stems.append(key)
         spec = db.get_ticket_revision(ticket_id=row["ticket_id"], rev=row["current_rev"])["spec"]
-        depends[row["stem"]] = spec.get("depends", [])
-        before[row["stem"]] = spec.get("runs_before", [])
-    return dict(known_stems=list(depends), graphs=(depends, before))
+        depends[key] = [tickets._qualify_ref(ref, slug) for ref in spec.get("depends", ())]
+        before[key] = [tickets._qualify_ref(ref, slug) for ref in spec.get("runs_before", ())]
+    return dict(known_stems=known_stems, graphs=(depends, before), project_slug=current_slug)
 
 
 async def author_and_review(
@@ -147,7 +156,7 @@ async def author_and_review(
     base_sha = await git.rev_parse(repo, project["default_branch"])
     inventory = _inventory(db, project_id)
     args = dict(project=project, stem=stem, base_sha=base_sha)
-    text = _expect(await author_fn(**args, source_kind=source_kind, source_row_id=source_row_id, sibling_stems=inventory["known_stems"]), str)
+    text = _expect(await author_fn(**args, source_kind=source_kind, source_row_id=source_row_id, sibling_stems=[s for s in inventory["known_stems"] if ":" not in s]), str)
     draft, findings = tickets.lint_memory(stem, text, repo, **inventory)
     if draft is None:
         raise PipelineError("Malformed draft", [f.model_dump() for f in findings])
@@ -219,7 +228,21 @@ async def run_implement(*, db: StateDB, git: Git, worktrees_root, ticket_id, att
     return _record(db, ticket, attempt_no, worktree, sha, "run_record", status, payload)
 
 
-async def run_check(*, db: StateDB, git: Git, exec_: ProcessExec, ticket_id, attempt_no, worktree, env: Mapping[str, str] | None = None) -> dict:
+async def _host_commands(profile, exec_, worktree, env, host_command_lock):
+    commands = []
+    # Workspace CheckProfile supplies one argv. Direct registrations can group multiple gates.
+    gates = profile.get("gate_argv", [])
+    if gates and isinstance(gates[0], str):
+        gates = [gates]
+    async with host_command_lock or nullcontext():
+        for argv in [profile.get("test_argv"), *gates]:
+            if argv:
+                rc, _, _ = await exec_.run(argv, cwd=worktree, env=target_env(env or {}, profile), timeout=None)
+                commands.append(dict(argv=argv, rc=rc))
+    return commands
+
+
+async def run_check(*, db: StateDB, git: Git, exec_: ProcessExec, ticket_id, attempt_no, worktree, env: Mapping[str, str] | None = None, host_command_lock=None) -> dict:
     ticket, revision = _current(db, ticket_id)
     profile = json.loads(db.get_project(project_id=ticket["project_id"])["check_profile_json"])
     sha = await git.rev_parse(worktree, "HEAD")
@@ -227,15 +250,7 @@ async def run_check(*, db: StateDB, git: Git, exec_: ProcessExec, ticket_id, att
     findings = check_fence_files(files, revision["fence"])
     if _read(db, ticket_id, attempt_no, "run_record")["outcome"] == "already_satisfied" and files:
         findings.append(dict(code="already_satisfied", message="already_satisfied requires an empty diff", paved_road="Reply ok for a branch with changes"))
-    commands = []
-    # Workspace CheckProfile supplies one argv. Direct registrations can group multiple gates.
-    gates = profile.get("gate_argv", [])
-    if gates and isinstance(gates[0], str):
-        gates = [gates]
-    for argv in [profile.get("test_argv"), *gates]:
-        if argv:
-            rc, _, _ = await exec_.run(argv, cwd=worktree, env=target_env(env or {}, profile), timeout=None)
-            commands.append(dict(argv=argv, rc=rc))
+    commands = await _host_commands(profile, exec_, worktree, env, host_command_lock)
     passed = not findings and all(c["rc"] == 0 for c in commands)
     payload = dict(passed=passed, branch_sha=sha, changed_files=files, fence_findings=findings, commands=commands)
     return _record(db, ticket, attempt_no, worktree, sha, "checks", "ok" if passed else "snag", payload)
@@ -290,7 +305,7 @@ async def run_rework(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, 
     return _record(db, ticket, attempt_no, worktree, branch_sha, "rework", "ok" if valid else "snag", payload)
 
 
-async def merge_squash(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree) -> dict:
+async def merge_squash(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, exec_: ProcessExec | None = None, env: Mapping[str, str] | None = None, host_command_lock=None) -> dict:
     ticket, revision = _current(db, ticket_id)
     project = db.get_project(project_id=ticket["project_id"])
     repo = Path(project["root_path"])
@@ -302,10 +317,16 @@ async def merge_squash(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree
     files = await git.diff_names(worktree, revision["base_sha"], "HEAD")
     if findings := check_fence_files(files, revision["fence"]):
         raise PipelineError("Forbidden merge paths", findings)
+    if exec_ is not None:
+        head_before = await git.rev_parse(repo, project["default_branch"])
     try:
         await git.rebase(worktree, project["default_branch"])
     except RebaseRefused as exc:
         raise PipelineError("Rebase refused") from exc
+    if exec_ is not None and head_before != revision["base_sha"]:
+        commands = await _host_commands(json.loads(project["check_profile_json"]), exec_, worktree, env, host_command_lock)
+        if any(command["rc"] for command in commands):
+            raise PipelineError("Post-rebase checks failed")
     message = squash_commit_message(project["slug"], ticket["stem"], revision["spec"]["goal"], sha, source_kind=ticket["source_kind"], source_row_id=ticket["source_row_id"])
     merged = await git.merge_squash(repo, branch, message)
     await git.worktree_remove(repo, worktree)
@@ -377,6 +398,8 @@ async def execute_fileless_ticket(
     evidence: EvidenceStore | None = None,
     env: Mapping[str, str] | None = None,
     max_attempts=2,
+    host_command_lock=None,
+    merge_fn=None,
 ) -> PipelineOutcome:
     ticket, revision = _current(db, ticket_id)
     stem, project_id = ticket["stem"], ticket["project_id"]
@@ -394,14 +417,17 @@ async def execute_fileless_ticket(
         if record["outcome"] in ("premise_failed", "incomplete"):
             return PipelineOutcome(**outcome, state=record["outcome"], summary=record["summary"])
         stage["worktree"] = worktree
-        checks = await run_check(**stage, git=git, exec_=exec_, env=env)
+        checks = await run_check(**stage, git=git, exec_=exec_, env=env, host_command_lock=host_command_lock)
         if checks["passed"]:
             if record["outcome"] == "already_satisfied":
                 await settle_already_satisfied(**stage, git=git)
                 return PipelineOutcome(**outcome, state="already_satisfied", summary=record["summary"])
             review = await run_review(**stage, git=git, review_fn=code_review_fn, evidence=evidence)
             if review["verdict"] == "approve":
-                merged = await merge_squash(**stage, git=git)
+                if merge_fn is None:
+                    merged = await merge_squash(**stage, git=git)
+                else:
+                    merged = await merge_fn(**stage, git=git, exec_=exec_, env=env, host_command_lock=host_command_lock)
                 return PipelineOutcome(**outcome, state="merged", merged_sha=merged["merged_sha"], summary=review["summary"])
         if attempt == max_attempts or diagnose_fn is None:
             return PipelineOutcome(**outcome, state="escalated")

@@ -5,13 +5,16 @@ import asyncio
 import fcntl
 import json
 import os
+import re
 import sys
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
 from clutch.journal import render_ts
-from clutch.seams import spawn_detached
+from clutch.seams import ProcessExec, spawn_detached
 from clutch.statedb import DuplicateProjectError, DuplicateRowError, RevisionConflictError, StateDB, UnknownProjectError, UnknownRowError, UnknownTicketError, default_data_dir, default_db_path
 from clutch.workspace import WorkspaceError, check_digest, default_workspace_dir, parse_impromptu, parse_roadmap, write_view
 
@@ -255,7 +258,19 @@ class ServiceDispatcher:
 
 
 class StateService:
-    def __init__(self, db_path, socket_path, *, lock_path=None, clock=lambda: datetime.now(UTC), server_factory=asyncio.start_unix_server, chmod=os.chmod, workspace_dir=None):
+    def __init__(
+        self,
+        db_path,
+        socket_path,
+        *,
+        lock_path=None,
+        clock=lambda: datetime.now(UTC),
+        server_factory=partial(asyncio.start_unix_server, cleanup_socket=False),
+        chmod=os.chmod,
+        workspace_dir=None,
+        on_drain: Callable[[], Awaitable[None]] | None = None,
+    ):
+        self.on_drain = on_drain
         self.workspace_dir = workspace_dir
         self.socket_path = Path(socket_path)
         self.lock = ServiceLock(lock_path or default_lock_path(Path(db_path)), clock=clock, socket_path=socket_path, db_path=db_path)
@@ -300,11 +315,15 @@ class StateService:
                 for writer in self.clients:
                     writer.close()
                 await self.server.wait_closed()
-                self.socket_path.unlink(missing_ok=True)
-                self.server = None
+            if self.on_drain is not None:
+                await self.on_drain()
         finally:
             try:
                 self.db.close()
+                # Socket removal signals that the writer has finished draining.
+                if self.server:
+                    self.socket_path.unlink(missing_ok=True)
+                    self.server = None
             finally:
                 self.lock.release()
 
@@ -383,6 +402,57 @@ class ServiceClient:
 
     async def ping(self, *, ensure_started=False):
         return await self.call("ping", ensure_started=ensure_started)
+
+
+def resolve_upgrade_target(source: str) -> str:
+    source = source.strip()
+    if not source:
+        raise ServiceError("Supply an upgrade path or version", code="INVALID_REQUEST")
+    path = Path(source).expanduser()
+    if source.startswith((".", "/", "~")) or path.exists():
+        if not path.exists():
+            raise ServiceError(f"Upgrade path does not exist: {source}", code="INVALID_REQUEST")
+        return str(path.resolve())
+    if re.fullmatch(r"\d+\.\d+\.\d+[a-zA-Z0-9.+-]*", source):
+        return f"clutchwork=={source}"
+    return source
+
+
+async def upgrade_self(
+    *,
+    source: str,
+    service_client: ServiceClient,
+    exec_: ProcessExec,
+    env: Mapping[str, str],
+    socket_path: Path,
+    cwd: Path | None = None,
+    sleep=asyncio.sleep,
+    clock=lambda: datetime.now(UTC),
+    drain_timeout: float = 30.0,
+) -> dict:
+    target = resolve_upgrade_target(source)
+    argv = ["uv", "tool", "install", "--force", "--reinstall", target]
+    try:
+        await service_client.call("shutdown", ensure_started=False)
+    except ServiceUnavailable:
+        was_running = False
+    else:
+        was_running = True
+        start = clock()
+        while True:
+            try:
+                await service_client.ping(ensure_started=False)
+            except ServiceUnavailable:
+                if not Path(socket_path).exists():
+                    break
+            if (clock() - start).total_seconds() >= drain_timeout:
+                raise ServiceError("Timed out waiting for service to drain and stop", code="INTERNAL_ERROR")
+            await sleep(0.05)
+    rc, out, err = await exec_.run(argv, cwd=cwd or Path.cwd(), env=dict(env), timeout=None)
+    if rc:
+        raise ServiceError(f"Upgrade failed (exit {rc}): {(err or out).strip()}", code="INTERNAL_ERROR")
+    service = await service_client.ping(ensure_started=True)
+    return dict(status="upgraded", source=source, target=target, argv=argv, was_running=was_running, service=service)
 
 
 def main(argv=None, *, run_service=None):

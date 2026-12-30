@@ -92,6 +92,7 @@ uv run clutch mcp serve  # run the stdio MCP server
 uv run clutch service ping --start  # Check the per-user service and start it with --start
 uv run clutch service status --project demo  # Show service, projects and tickets
 uv run clutch service stop  # Stop the per-user service if running
+uv run clutch self upgrade --from <path-or-version>  # Drain, upgrade the global tool and restart the service
 uv run clutch project add ./demo  # Auto-detect checks and save the profile with --workspace DIR
 uv run clutch project list --active-only  # List registered projects
 uv run clutch view status   # show the journal projection

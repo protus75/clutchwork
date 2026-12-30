@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 4309497d
-hash: e6e1f28df576d2dfde2d8960a0efafc31def314720ff3c21d3bcc43cbe7c5b1a
+verified: 6e840fbf
+hash: 9d383d031c838221306ca5220a377dced4ebd870c8df0a25628f5104e20beec8
 -->
 # Running ClutchWork on a host
 
@@ -24,6 +24,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `service ping` | Yes | Check the per-user service and start it with --start. |
 | `service status` | Yes | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | Yes | Stop the per-user service if running. |
+| `self upgrade` | Yes | Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service. |
 | `project add` | Yes | Register a project and auto-detect its check profile. Use --workspace DIR or CLUTCH_WORKSPACE to save workspace.yaml. Override the slug and branch with --slug and --branch. Defaults are the directory name and main. |
 | `project list` | Yes | List registered projects. Use --active-only to select active projects. |
 | `mcp hook-repo` | Yes | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |

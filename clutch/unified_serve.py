@@ -2,7 +2,7 @@
 
 import asyncio
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from collections.abc import Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
@@ -149,6 +149,33 @@ def select_dispatch(ordered: Sequence[DispatchCandidate], flying: Sequence[Dispa
     return selected
 
 
+class ProjectMergeQueue:
+    def __init__(self, project_id: str, merge_fn=pipeline.merge_squash):
+        self.project_id = project_id
+        self.merge_fn = merge_fn
+        self.pending = deque()
+        self.worker = None
+
+    async def submit(self, **kwargs) -> dict:
+        future = asyncio.get_running_loop().create_future()
+        self.pending.append((kwargs, future))
+        if self.worker is None or self.worker.done():
+            self.worker = asyncio.create_task(self._run())
+        return await asyncio.shield(future)
+
+    async def _run(self):
+        while self.pending:
+            kwargs, future = self.pending.popleft()
+            try:
+                future.set_result(await self.merge_fn(**kwargs))
+            except Exception as exc:
+                future.set_exception(exc)
+
+    async def drain(self) -> None:
+        while self.worker and not self.worker.done():
+            await asyncio.shield(self.worker)
+
+
 class UnifiedServe:
     def __init__(
         self,
@@ -203,6 +230,19 @@ class UnifiedServe:
         self.failed_authors: set[Key] = set()
         self.flying: dict[str, asyncio.Task[pipeline.PipelineOutcome]] = {}
         self.active: dict[str, DispatchCandidate] = {}
+
+        self.host_command_locks: dict[str, asyncio.Lock] = {}
+        self.merge_queues: dict[str, ProjectMergeQueue] = {}
+
+    def host_command_lock(self, project_id: str) -> asyncio.Lock:
+        if project_id not in self.host_command_locks:
+            self.host_command_locks[project_id] = asyncio.Lock()
+        return self.host_command_locks[project_id]
+
+    def merge_queue(self, project_id: str) -> ProjectMergeQueue:
+        if project_id not in self.merge_queues:
+            self.merge_queues[project_id] = ProjectMergeQueue(project_id)
+        return self.merge_queues[project_id]
 
     @property
     def effective_author_ahead(self):
@@ -300,10 +340,10 @@ class UnifiedServe:
                     continue
                 items.append(QueueItem(queue=queue, target_paths=self.target_paths_fn(row), **{k: v for k, v in row.items() if k in QueueItem.model_fields}))
         urgent = self.tier0_fn()
-        return order_candidates(items, roadmap, tier0_keys=urgent), urgent, existing, waiting
+        return order_candidates(items, roadmap, tier0_keys=urgent), urgent, existing, waiting, settled
 
     async def author_frontier(self) -> list[str]:
-        items, _, existing, waiting = self._frontier()
+        items, _, existing, waiting, _ = self._frontier()
         slots = self.effective_author_ahead - len(waiting)
         occupied = defaultdict(list)
         for active in self.active.values():
@@ -370,11 +410,11 @@ class UnifiedServe:
     async def step(self) -> ServeStepSummary:
         completed = await self._harvest()
         authored = await self.author_frontier()
-        items, urgent, _, waiting = self._frontier()
+        items, urgent, _, waiting, settled = self._frontier()
         ready = []
         for item in items:
             revision = waiting.get((item.project_slug, item.stem))
-            if revision:
+            if revision and all(normalize_ref(item.project_slug, dep) in settled for dep in revision["spec"].get("depends", ())):
                 ready.append(DispatchCandidate(ticket_id=revision["ticket_id"], tier=_tier(item, urgent), fence=revision["fence"], **item.model_dump(include=set(DispatchCandidate.model_fields))))
         dispatched = []
         refreshed = []
@@ -390,6 +430,9 @@ class UnifiedServe:
             revision = self.db.get_ticket_revision(ticket_id=tid)
             if revision["rev"] != waiting[key]["rev"]:
                 refreshed.append(tid)
+                if any(normalize_ref(candidate.project_slug, dep) not in settled for dep in revision["spec"].get("depends", ())):
+                    ready.remove(candidate)
+                    continue
                 # A repair may have widened the original fence.
                 updated = candidate.model_copy(update={"fence": tuple(revision["fence"])})
                 ready[ready.index(candidate)] = updated
@@ -398,7 +441,10 @@ class UnifiedServe:
                     continue
             ready.remove(candidate)
             self.active[tid] = candidate
-            self.flying[tid] = asyncio.create_task(pipeline.execute_fileless_ticket(ticket_id=tid, **self.execution))
+            pid = candidate.project_id
+            self.flying[tid] = asyncio.create_task(
+                pipeline.execute_fileless_ticket(ticket_id=tid, host_command_lock=self.host_command_lock(pid), merge_fn=self.merge_queue(pid).submit, **self.execution)
+            )
             dispatched.append(tid)
         if not self.flying and not waiting and not authored and not dispatched:
             self.drift_backoff = False
@@ -429,4 +475,5 @@ class UnifiedServe:
         if self.flying:
             await asyncio.wait(self.flying.values())
             outcomes.extend(await self._harvest())
+        await asyncio.gather(*(queue.drain() for queue in self.merge_queues.values()))
         return outcomes

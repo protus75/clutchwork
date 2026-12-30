@@ -417,7 +417,18 @@ def _boundary_findings(body: str, path: str) -> list[Finding]:
     return findings
 
 
-def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool, known_stems: Collection[str] | None = None) -> Ticket:
+def _valid_ref(ref: str, *, qualified: bool) -> bool:
+    if qualified and ":" in ref:
+        project, _, target = ref.partition(":")
+        return bool(STEM.fullmatch(project) and STEM.fullmatch(target))
+    return bool(STEM.fullmatch(ref))
+
+
+def _qualify_ref(ref: str, project_slug: str) -> str:
+    return ref if ":" in ref else f"{project_slug}:{ref}"
+
+
+def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool, known_stems: Collection[str] | None = None, project_slug: str | None = None) -> Ticket:
     """Validate one ticket against the full ticket grammar; raise TicketInvalid with every finding.
 
     `repo` resolves `Context` / `On-demand` existence and ordering stems.
@@ -466,9 +477,9 @@ def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool, known_ste
         findings += errs
         if items != ["none"]:
             for dep in items:
-                if dep == stem:
+                if dep == stem or (known_stems is not None and project_slug is not None and dep == f"{project_slug}:{stem}"):
                     findings.append(_f(f"`## Depends on` names the ticket itself ({dep!r})", "drop the self-edge", path))
-                elif not STEM.fullmatch(dep) or not (dep in known_stems if known_stems is not None else (tickets_root / dep / TICKET_FILE).is_file()):
+                elif not _valid_ref(dep, qualified=known_stems is not None) or not (dep in known_stems if known_stems is not None else (tickets_root / dep / TICKET_FILE).is_file()):
                     findings.append(_f(f"`## Depends on` stem {dep!r} does not resolve to an existing ticket", f"name an existing `{TICKETS_DIR}/<stem>/` dir, or `none`", path))
                 else:
                     depends.append(dep)
@@ -480,9 +491,9 @@ def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool, known_ste
         if not items:
             findings.append(_f("`## Runs before` has no stems", "list existing ticket stems as bullets, or remove the section", path))
         for target in items:
-            if target == stem:
+            if target == stem or (known_stems is not None and project_slug is not None and target == f"{project_slug}:{stem}"):
                 findings.append(_f(f"`## Runs before` names the ticket itself ({target!r})", "drop the self-edge", path))
-            elif target == "none" or not STEM.fullmatch(target) or not (target in known_stems if known_stems is not None else (tickets_root / target).is_dir()):
+            elif target == "none" or not _valid_ref(target, qualified=known_stems is not None) or not (target in known_stems if known_stems is not None else (tickets_root / target).is_dir()):
                 findings.append(_f(f"`## Runs before` stem {target!r} does not resolve to an existing ticket dir", "name an existing `tickets/<stem>/` dir, or remove the section", path))
             else:
                 runs_before.append(target)
@@ -714,22 +725,24 @@ def _graph(repo: Path, section: str = "Depends on") -> dict[str, list[str]]:
     return edges
 
 
-def validate_ticket(stem: str, text: str, repo: Path, *, _settled: bool = False, graphs=None, known_stems: Collection[str] | None = None) -> Ticket:
+def validate_ticket(stem: str, text: str, repo: Path, *, _settled: bool = False, graphs=None, known_stems: Collection[str] | None = None, project_slug: str | None = None) -> Ticket:
     """The full intake lint: grammar and acyclicity."""
     if known_stems is None and not _settled:
         ticket = parse_ticket(stem, text, repo)
     else:
-        ticket = _parse_ticket(stem, text, repo, evidence=not _settled, known_stems=known_stems)
+        ticket = _parse_ticket(stem, text, repo, evidence=not _settled, known_stems=known_stems, project_slug=project_slug)
     if known_stems is not None and graphs is None:
         graphs = ({}, {})
-    edges = dict(graphs[0]) if graphs is not None else _graph(repo)
-    edges[stem] = list(ticket.depends)
-    if cycle := depends_cycle(stem, edges):
-        raise TicketInvalid([_f(f"`## Depends on` closes a cycle: {' -> '.join(cycle)}", "drop the edge that inverts the intended order", ticket_path(stem))])
-    edges = dict(graphs[1]) if graphs is not None else _graph(repo, "Runs before")
-    edges[stem] = list(ticket.runs_before)
-    if cycle := depends_cycle(stem, edges):
-        raise TicketInvalid([_f(f"`## Runs before` closes a cycle: {' -> '.join(cycle)}", "drop the edge that inverts the intended order", ticket_path(stem))])
+    for index, (section, refs) in enumerate((("Depends on", ticket.depends), ("Runs before", ticket.runs_before))):
+        edges = dict(graphs[index]) if graphs is not None else _graph(repo, section)
+        key = stem
+        if known_stems is not None and project_slug is not None:
+            key = _qualify_ref(stem, project_slug)
+            edges = {_qualify_ref(k, project_slug): [_qualify_ref(r, project_slug) for r in targets] for k, targets in edges.items()}
+            refs = tuple(_qualify_ref(r, project_slug) for r in refs)
+        edges[key] = list(refs)
+        if cycle := depends_cycle(key, edges):
+            raise TicketInvalid([_f(f"`## {section}` closes a cycle: {' -> '.join(cycle)}", "drop the edge that inverts the intended order", ticket_path(stem))])
     return ticket
 
 
@@ -741,11 +754,18 @@ def _regular_evidence(path: Path, directory: Path) -> bool:
 
 
 def lint_memory(
-    stem: str, text: str, repo: Path, *, known_stems: Collection[str] = (), graphs: tuple[Mapping[str, Sequence[str]], Mapping[str, Sequence[str]]] = ({}, {}), evidence: bool = False
+    stem: str,
+    text: str,
+    repo: Path,
+    *,
+    known_stems: Collection[str] = (),
+    graphs: tuple[Mapping[str, Sequence[str]], Mapping[str, Sequence[str]]] = ({}, {}),
+    evidence: bool = False,
+    project_slug: str | None = None,
 ) -> tuple[Ticket | None, list[Finding]]:
     """Lint supplied markdown using only the caller's ticket inventory and ordering graphs."""
     try:
-        ticket = validate_ticket(stem, text, repo, _settled=not evidence, known_stems=known_stems, graphs=graphs)
+        ticket = validate_ticket(stem, text, repo, _settled=not evidence, known_stems=known_stems, graphs=graphs, project_slug=project_slug)
     except TicketInvalid as exc:
         return None, exc.findings
     return ticket, lint_findings(ticket, repo)
