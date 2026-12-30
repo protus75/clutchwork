@@ -1,0 +1,21 @@
+{
+  "artifact_schema_version": 1,
+  "produced_by_spec_version": 1,
+  "produced_at_sha": "fbf2314b85830495118d7072de8ce7452a0f6f12",
+  "stem": "serve-jit-author-and-impromptu-priority",
+  "attempt": 0,
+  "terminal": "gate_failed",
+  "stage": "review",
+  "verdict": "retry",
+  "lessons": [
+    "In clutch/unified_serve.py `_harvest`, pop the task from `self.flying` and `self.active` before calling `task.result()`, so a raising task never stays reserved and its fence leaves `occupied`.",
+    "Wrap `task.result()` in try/except for `PipelineError` and other exceptions. On error, call `db.set_ticket_state(ticket_id=..., state=\"escalated\")` and record a `PipelineOutcome(state=\"escalated\")` so `step()` never re-raises and serve keeps running.",
+    "Make `run(stop_event)` and `run_until_idle` wait for every remaining in-flight task even when one of them raised, with zero cancellations, as the ticket's clean-drain requirement says.",
+    "Add a test to tests/unit/test_unified_serve.py where a fake `merge_squash` or `implement_fn` raises `PipelineError`. Assert the ticket state becomes `escalated`, it is not re-dispatched, and the remaining tickets still dispatch and merge."
+  ],
+  "mechanical": null,
+  "trimmed_lessons": [],
+  "spec_version": "1.11",
+  "provider": "claude",
+  "model": "claude-opus-5-5"
+}
