@@ -63,6 +63,10 @@ class DuplicateRowError(StateDBError):
     pass
 
 
+class UnknownTicketError(StateDBError):
+    pass
+
+
 class UnknownRowError(StateDBError):
     pass
 
@@ -79,6 +83,12 @@ class RevisionConflictError(StateDBError):
 
 def _json(value):
     return json.dumps(value, allow_nan=False)
+
+
+def _decode_revision(row):
+    for key in ("spec", "fence", "boundary"):
+        row[key] = json.loads(row[key + "_json"])
+    return row
 
 
 class StateDB:
@@ -378,12 +388,55 @@ class StateDB:
     def list_tickets(self, *, project_id=None, state=None):
         return self._rows("SELECT * FROM tickets WHERE project_id=coalesce(?,project_id) AND state=coalesce(?,state) ORDER BY project_id,stem", [project_id, state])
 
+    def get_ticket(self, *, ticket_id=None, project_id=None, stem=None):
+        if ticket_id is not None and project_id is None and stem is None:
+            rows = self._rows("SELECT * FROM tickets WHERE ticket_id=?", [ticket_id])
+        elif ticket_id is None and project_id is not None and stem is not None:
+            rows = self._rows("SELECT * FROM tickets WHERE project_id=? AND stem=?", [project_id, stem])
+        else:
+            raise ValueError("Supply ticket_id alone or project_id and stem")
+        return rows[0] if rows else None
+
+    def get_ticket_revision(self, *, ticket_id, rev=None):
+        rows = self._rows("SELECT r.* FROM ticket_revisions r JOIN tickets t USING(ticket_id) WHERE ticket_id=? AND r.rev=coalesce(?,t.current_rev)", [ticket_id, rev])
+        return _decode_revision(rows[0]) if rows else None
+
+    def list_ticket_revisions(self, *, ticket_id):
+        return [_decode_revision(row) for row in self._rows("SELECT * FROM ticket_revisions WHERE ticket_id=? ORDER BY rev", [ticket_id])]
+
+    def list_attempts(self, *, ticket_id):
+        return self._rows("SELECT * FROM attempts WHERE ticket_id=? ORDER BY attempt_no", [ticket_id])
+
+    def list_stage_handoffs(self, *, ticket_id, attempt_no=None, stage=None):
+        rows = self._rows(
+            "SELECT * FROM stage_handoffs WHERE ticket_id=? AND attempt_no=coalesce(?,attempt_no) AND stage=coalesce(?,stage) ORDER BY attempt_no,created_at",
+            [ticket_id, attempt_no, stage],
+        )
+        for row in rows:
+            row["payload"] = json.loads(row["payload_json"])
+        return rows
+
+    def mark_ticket_merged(self, *, ticket_id, merged_sha, request_id=None):
+        with self._mutation("ticket.mark_merged", request_id) as (now, response):
+            if now:
+                if not isinstance(merged_sha, str) or not merged_sha.strip():
+                    raise ValueError("Supply a non-blank merged_sha")
+                ticket = self.get_ticket(ticket_id=ticket_id)
+                if not ticket:
+                    raise UnknownTicketError(ticket_id)
+                self._conn.execute("UPDATE tickets SET state='merged',updated_at=? WHERE ticket_id=?", [now, ticket_id])
+                queue, row_id = ticket["source_kind"], ticket["source_row_id"]
+                if queue in ("impromptu", "roadmap") and row_id is not None:
+                    self._conn.execute(f"UPDATE {_table(queue)} SET state='merged',merged_sha=?,updated_at=? WHERE row_id=?", [merged_sha, now, row_id])
+                response.update(ticket_id=ticket_id, project_id=ticket["project_id"], state="merged", merged_sha=merged_sha)
+            return response
+
     def record_handoff(self, *, ticket_id, attempt_no, rev, worktree_path, branch_sha, stage, status, rung, payload, evidence_call_id=None, request_id=None):
         with self._mutation("handoff.record", request_id) as (now, response):
             if now:
                 owner = self._conn.execute("SELECT project_id FROM tickets WHERE ticket_id=?", [ticket_id]).fetchone()
                 if not owner:
-                    raise ValueError("Unknown ticket")
+                    raise UnknownTicketError(ticket_id)
                 started = self._conn.execute("SELECT started_at FROM attempts WHERE ticket_id=? AND attempt_no=?", [ticket_id, attempt_no]).fetchone()
                 self._conn.execute(
                     "INSERT OR REPLACE INTO attempts VALUES (?,?,?,?,?,?,?,?,?,?)",

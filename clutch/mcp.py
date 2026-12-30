@@ -110,6 +110,23 @@ class RoadmapRowUpsert(ImpromptuAdd):
     row_id: int | None = None
 
 
+class WorkerHandoff(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ticket_id: str
+    attempt_no: int = Field(ge=1)
+    rev: int = Field(ge=1)
+    worktree_path: str
+    branch_sha: str
+    outcome: Literal["ok", "already_satisfied", "premise_failed", "incomplete"]
+    summary: str
+    rejected_simpler_approach: str
+    verification_ran: list[str] = []
+    findings: list[dict[str, Any]] = []
+    second_problems: list[str] = []
+    evidence_call_id: str | None = None
+    rung: str = "implement"
+
+
 class WorkspaceImport(BaseModel):
     model_config = ConfigDict(extra="forbid")
     queue: Literal["impromptu", "roadmap"]
@@ -257,6 +274,7 @@ TOOLS: dict[str, ToolSpec] = {
     "clutch_impromptu_add": ToolSpec(ImpromptuAdd, ("model", "app")),
     "clutch_roadmap_row_upsert": ToolSpec(RoadmapRowUpsert, ("model", "app")),
     "clutch_row_order": ToolSpec(RowOrder, ("model", "app")),
+    "clutch_worker_handoff": ToolSpec(WorkerHandoff, ("model", "app")),
     "clutch_workspace_import": ToolSpec(WorkspaceImport, ("model", "app")),
     "clutch_project_list": ToolSpec(ProjectList, ("model", "app")),
     "clutch_open_dashboard": ToolSpec(Dashboard, ("model", "app")),
@@ -496,6 +514,7 @@ class ClutchMCPServer:
             "clutch_roadmap_row_upsert": "roadmap.upsert",
             "clutch_row_order": "row.order",
             "clutch_workspace_import": "workspace.import",
+            "clutch_worker_handoff": "worker.handoff",
         }
         if name in methods:
             value = asyncio.run(self._service_client().call(methods[name], args.model_dump(exclude_none=True)))

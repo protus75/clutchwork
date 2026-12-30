@@ -417,7 +417,7 @@ def _boundary_findings(body: str, path: str) -> list[Finding]:
     return findings
 
 
-def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool) -> Ticket:
+def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool, known_stems: Collection[str] | None = None) -> Ticket:
     """Validate one ticket against the full ticket grammar; raise TicketInvalid with every finding.
 
     `repo` resolves `Context` / `On-demand` existence and ordering stems.
@@ -468,7 +468,7 @@ def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool) -> Ticket
             for dep in items:
                 if dep == stem:
                     findings.append(_f(f"`## Depends on` names the ticket itself ({dep!r})", "drop the self-edge", path))
-                elif not STEM.fullmatch(dep) or not ((tickets_root / dep / TICKET_FILE).is_file()):
+                elif not STEM.fullmatch(dep) or not (dep in known_stems if known_stems is not None else (tickets_root / dep / TICKET_FILE).is_file()):
                     findings.append(_f(f"`## Depends on` stem {dep!r} does not resolve to an existing ticket", f"name an existing `{TICKETS_DIR}/<stem>/` dir, or `none`", path))
                 else:
                     depends.append(dep)
@@ -482,7 +482,7 @@ def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool) -> Ticket
         for target in items:
             if target == stem:
                 findings.append(_f(f"`## Runs before` names the ticket itself ({target!r})", "drop the self-edge", path))
-            elif target == "none" or not STEM.fullmatch(target) or not (tickets_root / target).is_dir():
+            elif target == "none" or not STEM.fullmatch(target) or not (target in known_stems if known_stems is not None else (tickets_root / target).is_dir()):
                 findings.append(_f(f"`## Runs before` stem {target!r} does not resolve to an existing ticket dir", "name an existing `tickets/<stem>/` dir, or remove the section", path))
             else:
                 runs_before.append(target)
@@ -499,7 +499,7 @@ def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool) -> Ticket
                 findings += errs
             elif Path(source).parent == Path("clutch/specs") and source.endswith(".md"):
                 findings.append(_f(f"`## Context` cites the prompt spec {item}; prompt-spec files are never Context", "list the spec under `## On-demand` and fence it", path))
-            elif not (repo / source).is_file():
+            elif (known_stems is not None and Path(source).is_relative_to(TICKETS_DIR)) or not (repo / source).is_file():
                 findings.append(
                     _f(
                         f"`## Context` path {item!r} does not exist as a file",
@@ -540,7 +540,7 @@ def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool) -> Ticket
         for item in items:
             if errs := _repo_path(item, "On-demand", path):
                 findings += errs
-            elif not (repo / item).is_file():
+            elif (known_stems is not None and Path(item).is_relative_to(TICKETS_DIR)) or not (repo / item).is_file():
                 findings.append(_f(f"`## On-demand` path {item!r} does not exist", "list only EXISTING files the implementer reads from the worktree", path))
             elif not any(item == f or item.startswith(f.rstrip("/") + "/") for f in fence):
                 findings.append(_f(f"`## On-demand` path {item!r} is not covered by `## Scope fence`", "fence it, or move a read-only reference to `## Context`", path))
@@ -607,13 +607,13 @@ def _parse_ticket(stem: str, text: str, repo: Path, *, evidence: bool) -> Ticket
         regression=regression,
         carries=carries,
     )
-    if evidence and (findings := evidence_findings(ticket, repo)):
+    if evidence and (findings := evidence_findings(ticket, repo, paths=() if known_stems is not None else None)):
         raise TicketInvalid(findings)
     return ticket
 
 
-def parse_ticket(stem: str, text: str, repo: Path) -> Ticket:
-    return _parse_ticket(stem, text, repo, evidence=True)
+def parse_ticket(stem: str, text: str, repo: Path, *, known_stems: Collection[str] | None = None) -> Ticket:
+    return _parse_ticket(stem, text, repo, evidence=True, known_stems=known_stems)
 
 
 def _regression(text: str, path: str) -> tuple[tuple[str, ...], tuple[str, ...], list[Finding]]:
@@ -714,9 +714,14 @@ def _graph(repo: Path, section: str = "Depends on") -> dict[str, list[str]]:
     return edges
 
 
-def validate_ticket(stem: str, text: str, repo: Path, *, _settled: bool = False, graphs=None) -> Ticket:
+def validate_ticket(stem: str, text: str, repo: Path, *, _settled: bool = False, graphs=None, known_stems: Collection[str] | None = None) -> Ticket:
     """The full intake lint: grammar and acyclicity."""
-    ticket = _parse_ticket(stem, text, repo, evidence=False) if _settled else parse_ticket(stem, text, repo)
+    if known_stems is None and not _settled:
+        ticket = parse_ticket(stem, text, repo)
+    else:
+        ticket = _parse_ticket(stem, text, repo, evidence=not _settled, known_stems=known_stems)
+    if known_stems is not None and graphs is None:
+        graphs = ({}, {})
     edges = dict(graphs[0]) if graphs is not None else _graph(repo)
     edges[stem] = list(ticket.depends)
     if cycle := depends_cycle(stem, edges):
@@ -733,6 +738,17 @@ def validate_ticket(stem: str, text: str, repo: Path, *, _settled: bool = False,
 
 def _regular_evidence(path: Path, directory: Path) -> bool:
     return path.is_file() and not any(p.is_symlink() for p in (path, *path.parents) if p.is_relative_to(directory))
+
+
+def lint_memory(
+    stem: str, text: str, repo: Path, *, known_stems: Collection[str] = (), graphs: tuple[Mapping[str, Sequence[str]], Mapping[str, Sequence[str]]] = ({}, {}), evidence: bool = False
+) -> tuple[Ticket | None, list[Finding]]:
+    """Lint supplied markdown using only the caller's ticket inventory and ordering graphs."""
+    try:
+        ticket = validate_ticket(stem, text, repo, _settled=not evidence, known_stems=known_stems, graphs=graphs)
+    except TicketInvalid as exc:
+        return None, exc.findings
+    return ticket, lint_findings(ticket, repo)
 
 
 def lint_findings(ticket: Ticket, repo: Path) -> list[Finding]:

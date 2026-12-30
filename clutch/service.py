@@ -12,10 +12,12 @@ from uuid import uuid4
 
 from clutch.journal import render_ts
 from clutch.seams import spawn_detached
-from clutch.statedb import DuplicateProjectError, DuplicateRowError, RevisionConflictError, StateDB, UnknownProjectError, UnknownRowError, default_data_dir, default_db_path
+from clutch.statedb import DuplicateProjectError, DuplicateRowError, RevisionConflictError, StateDB, UnknownProjectError, UnknownRowError, UnknownTicketError, default_data_dir, default_db_path
 from clutch.workspace import WorkspaceError, check_digest, default_workspace_dir, parse_impromptu, parse_roadmap, write_view
 
-ERROR_CODES = frozenset({"DUPLICATE_ROW", "UNKNOWN_ROW", "WORKSPACE_ERROR", "INVALID_REQUEST", "UNKNOWN_METHOD", "DUPLICATE_PROJECT", "UNKNOWN_PROJECT", "REVISION_CONFLICT", "INTERNAL_ERROR"})
+ERROR_CODES = frozenset(
+    {"UNKNOWN_TICKET", "DUPLICATE_ROW", "UNKNOWN_ROW", "WORKSPACE_ERROR", "INVALID_REQUEST", "UNKNOWN_METHOD", "DUPLICATE_PROJECT", "UNKNOWN_PROJECT", "REVISION_CONFLICT", "INTERNAL_ERROR"}
+)
 
 
 def default_socket_path(env=None, home=None):
@@ -109,6 +111,13 @@ class ServiceDispatcher:
             "project.get": db.get_project,
             "ticket.upsert": db.upsert_ticket,
             "ticket.list": db.list_tickets,
+            "ticket.get": db.get_ticket,
+            "ticket.revision": db.get_ticket_revision,
+            "ticket.revisions": db.list_ticket_revisions,
+            "ticket.attempts": db.list_attempts,
+            "ticket.mark_merged": db.mark_ticket_merged,
+            "handoff.list": db.list_stage_handoffs,
+            "worker.handoff": self._worker_handoff,
             "handoff.record": db.record_handoff,
             "verdict.apply": db.apply_verdict,
             "events.list": db.list_events,
@@ -133,10 +142,13 @@ class ServiceDispatcher:
             elif method in ("impromptu.add", "roadmap.upsert", "row.order", "workspace.import", "workspace.status"):
                 result = self._workspace(method, str(identity), **params)
             elif method in self.methods:
-                if method in ("project.register", "ticket.upsert", "handoff.record", "verdict.apply"):
+                if method in ("project.register", "ticket.upsert", "handoff.record", "worker.handoff", "ticket.mark_merged", "verdict.apply"):
                     params = dict(params)
                     params.setdefault("request_id", str(identity))
                 result = self.methods[method](**params)
+                if not result and method in ("ticket.get", "ticket.revision", "ticket.revisions", "ticket.attempts", "handoff.list") and params.get("ticket_id") is not None:
+                    if not self.db.get_ticket(ticket_id=params["ticket_id"]):
+                        raise UnknownTicketError(params["ticket_id"])
             else:
                 return {"id": identity, "error": {"code": "UNKNOWN_METHOD", "message": method}}
             return {"id": identity, "result": result}
@@ -145,6 +157,7 @@ class ServiceDispatcher:
             for error, name in (
                 (DuplicateProjectError, "DUPLICATE_PROJECT"),
                 (DuplicateRowError, "DUPLICATE_ROW"),
+                (UnknownTicketError, "UNKNOWN_TICKET"),
                 (UnknownRowError, "UNKNOWN_ROW"),
                 (WorkspaceError, "WORKSPACE_ERROR"),
                 (UnknownProjectError, "UNKNOWN_PROJECT"),
@@ -155,6 +168,53 @@ class ServiceDispatcher:
                     code = name
                     break
             return {"id": identity, "error": {"code": code, "message": str(exc)}}
+
+    def _worker_handoff(
+        self,
+        *,
+        ticket_id,
+        attempt_no,
+        rev,
+        worktree_path,
+        branch_sha,
+        outcome,
+        summary,
+        rejected_simpler_approach,
+        verification_ran,
+        findings=None,
+        second_problems=None,
+        evidence_call_id=None,
+        rung="implement",
+        request_id=None,
+    ):
+        if outcome not in ("ok", "already_satisfied", "premise_failed", "incomplete"):
+            raise ValueError("Supply ok, already_satisfied, premise_failed or incomplete")
+        if any(type(n) is not int or n < 1 for n in (attempt_no, rev)):
+            raise ValueError("Supply positive integers for attempt_no and rev")
+        if not all(isinstance(s, str) and s.strip() for s in (ticket_id, worktree_path, branch_sha, summary, rejected_simpler_approach, rung)):
+            raise ValueError("Supply non-blank ticket_id, worktree_path, branch_sha, summary, rejected_simpler_approach and rung")
+        if not isinstance(verification_ran, list) or not all(isinstance(command, str) for command in verification_ran):
+            raise ValueError("Supply verification_ran as a list of strings")
+        if any(value is not None and not isinstance(value, list) for value in (findings, second_problems)):
+            raise ValueError("Supply findings and second_problems as lists")
+        if evidence_call_id is not None and not isinstance(evidence_call_id, str):
+            raise ValueError("Supply evidence_call_id as a string")
+        payload = dict(
+            outcome=outcome, summary=summary, rejected_simpler_approach=rejected_simpler_approach, verification_ran=verification_ran, findings=findings or [], second_problems=second_problems or []
+        )
+        return self.db.record_handoff(
+            ticket_id=ticket_id,
+            attempt_no=attempt_no,
+            rev=rev,
+            worktree_path=worktree_path,
+            branch_sha=branch_sha,
+            stage="run_record",
+            status="completed" if outcome in ("ok", "already_satisfied") else outcome,
+            rung=rung,
+            payload=payload,
+            evidence_call_id=evidence_call_id,
+            request_id=request_id,
+        )
 
     def _workspace(self, method, identity, *, workspace=None, **params):
         directory = Path(workspace) if workspace else self.workspace_dir
