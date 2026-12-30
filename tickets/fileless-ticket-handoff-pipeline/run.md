@@ -4,11 +4,11 @@ ok
 
 ## Surprises / judgment calls
 
-Workspace CheckProfile defines gate_argv as a single argument list, so the pipeline preserves that format while accepting multiple gate commands from direct registrations. Evidence references are inspected through service RPCs and their blobs through EvidenceStore.
+The prior implementation already satisfied the production contract, so this retry changed only the unit test file.
 
 ## Dead ends
 
-Reusing the legacy stages would require target-repository ticket files, so the new pipeline uses the existing storage and execution seams directly.
+Keeping Mock(spec=Git) would violate the adoption gate and bypass the shared fake’s signature checks.
 
 ## Second problems filed
 
@@ -22,5 +22,5 @@ none
 
 ## Predicted vs actual
 
-Expected 20 minutes and completed within budget.
+The 20-minute budget was sufficient for the retry.
 
