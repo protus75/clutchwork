@@ -11,33 +11,32 @@ kind: feature
 ## Context
 - docs/workspace-mcp-plan.md#3.5
 - docs/workspace-mcp-plan.md#3.8
-- docs/workspace-mcp-plan.md#4.
 - docs/document-agent/plan.md#1. Dimensions, triggers, and tag-named files
 - docs/document-agent/type/plan.md
 - clutch/specs/doc/facets/type/roadmap.md
-- clutch/statedb.py
-- clutch/workspace.py
-- clutch/service.py::ServiceDispatcher
+- clutch/statedb.py::VALID_REVIEW_STATUSES
+- clutch/statedb.py::_SCHEMA
+- clutch/statedb.py::StateDB._save_rows
+- clutch/statedb.py::StateDB.set_revision_review_status
+- clutch/workspace.py::write_view
+- clutch/workspace.py::check_digest
 - clutch/service.py::ERROR_CODES
+- clutch/service.py::ServiceDispatcher
 - clutch/unified_serve.py::UnifiedServe.refresh_revision
 - clutch/unified_serve.py::UnifiedServe._frontier
 - clutch/mcp.py::TOOLS
 - clutch/mcp.py::ClutchMCPServer.call_tool
-- clutch/__main__.py::_command
-- clutch/__main__.py::_parser
-- clutch/__main__.py::main
 - clutch/index.py::_extract
-- clutch/docs/host-running.md
-- README.md
-- docs/how-clutch-works.md#2.1 Verbs
 - test-gate.toml
 - tests/integration/conftest.py::REAL_IO_TESTS
+
+## On-demand
+- clutch/__main__.py
+- clutch/docs/host-running.md
+- README.md
+- docs/how-clutch-works.md
 - tests/unit/test_mcp_app_dashboard.py
 - tests/unit/test_mcp_tools.py
-- tests/unit/test_main_help.py
-- tests/unit/test_host_running.py
-- tests/unit/test_readme.py
-- tests/integration/test_ask_queue_automation.py
 
 ## Goal / Why
 Deliver `docs/workspace-mcp-plan.md` Phase 5 (`docs/roadmap.md` row 242): ship `clutch/fold.py`, the minimal tag-keyed document facets and trigger (`clutch/specs/doc/facets/type/plan.md`, extended `clutch/specs/doc/facets/type/roadmap.md`, and `clutch/specs/doc/triggers/revise.md`), the explicit `clutch_roadmap_fold` MCP tool, and the `clutch roadmap fold` CLI subcommand so settled edits across one or more `<project>/docs/*.md` and `<workspace>/docs/*.md` files fold into project-routed `roadmap_rows` in `StateDB` with `doc_provenance` tracking, cross-project `Depends on` edges, atomic `<workspace>/roadmap.md` rendering, and `stale_plan` invalidation of affected authored-unrun tickets.
