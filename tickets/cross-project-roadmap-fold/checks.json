@@ -1,9 +1,9 @@
 {
   "artifact_schema_version": 1,
   "produced_by_spec_version": 1,
-  "produced_at_sha": "384e1e97df8dac9a64eeb926f3f83187b4ba76ed",
+  "produced_at_sha": "516cb71f17feb619d78b5a2148a9073a6f3dfe85",
   "stem": "cross-project-roadmap-fold",
-  "passed": false,
+  "passed": true,
   "changed_files": [
     "README.md",
     "clutch/__main__.py",
@@ -21,9 +21,10 @@
     "tests/integration/test_cross_project_roadmap_fold_e2e.py",
     "tests/unit/test_cross_project_roadmap_fold.py",
     "tests/unit/test_mcp_app_dashboard.py",
-    "tests/unit/test_mcp_tools.py"
+    "tests/unit/test_mcp_tools.py",
+    "tests/unit/test_roadmap_no_phase_gates.py"
   ],
-  "inserted_lines": 879,
+  "inserted_lines": 882,
   "bypassed": [],
   "reports": [
     {
@@ -31,94 +32,85 @@
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.013251
+      "duration_s": 6.154182
     },
     {
       "code": "ruff-format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.013105
+      "duration_s": 9.761975
     },
     {
       "code": "scope_fence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.0000192900188267231
+      "duration_s": 0.00002570892684161663
     },
     {
       "code": "verification",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 5.837064236402512e-6
+      "duration_s": 5.689915269613266e-6
     },
     {
       "code": "run_record",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.000011947005987167358
+      "duration_s": 0.000017704907804727554
     },
     {
       "code": "diff_budget",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 2.054031938314438e-6
+      "duration_s": 2.2221356630325317e-6
     },
     {
       "code": "bug_evidence",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.3869721442461014e-6
+      "duration_s": 1.6200356185436249e-6
     },
     {
       "code": "image_quality",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.434003934264183e-6
+      "duration_s": 1.3611279428005219e-6
     },
     {
       "code": "meta_drift",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 1.8470454961061478e-6
+      "duration_s": 1.5320256352424622e-6
     },
     {
       "code": "unit",
-      "verdict": "fail",
-      "findings": [
-        {
-          "code": "unit",
-          "path": null,
-          "line": null,
-          "message": "tests/unit/test_roadmap_no_phase_gates.py::test_roadmap_commands failed on rerun",
-          "paved_road": "fix the failing test",
-          "kind": null,
-          "unit": null
-        }
-      ],
+      "verdict": "pass",
+      "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 22.93397,
-        "passed": 2717,
-        "failed": 1,
+        "seconds": 16.520447,
+        "passed": 2718,
+        "failed": 0,
         "skipped": 0,
         "slow": {
-          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.175845842109993,
-          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2094213380478323,
-          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.133233374916017,
-          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.1008880720473826,
-          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.009766527917236
+          "tests/unit/test_main_help.py::test_commands_have_description_and_examples": 2.253093214938417,
+          "tests/unit/test_stage_events_seam.py::test_stage_event_writers_are_confined_to_driver_stage": 1.255571613786742,
+          "tests/unit/test_index_sources.py::test_incremental_box_and_embeddings": 1.2027446730062366,
+          "tests/unit/test_spool_store_switch.py::test_harvest_filters_and_skips_unreadable": 1.170498379971832,
+          "tests/unit/test_unified_serve.py::test_window_and_skips": 1.1363059098366648,
+          "tests/unit/test_index_neighbors.py::test_ranking_filters_ties_and_read_only": 1.0669841431081295
         }
       },
       "coverage": {
-        "percent": 81.54957079173268,
+        "percent": 81.542202409461,
         "files": {
           "clutch/__main__.py": 83.03393213572855,
           "clutch/fold.py": 98.18181818181819,
@@ -128,7 +120,7 @@
           "clutch/unified_serve.py": 98.30148619957536
         }
       },
-      "duration_s": 42.246479
+      "duration_s": 16.564637
     },
     {
       "code": "integration",
@@ -136,35 +128,34 @@
       "findings": [],
       "autofix_applied": false,
       "timing": {
-        "seconds": 14.897784,
+        "seconds": 18.899403,
         "passed": 335,
         "failed": 0,
         "skipped": 2834,
         "slow": {
-          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.114662118954584,
-          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.419603417860344,
-          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3288924561347812,
-          "tests/integration/test_multi_project_parallel_e2e.py::test_parallel_projects": 1.2438145182095468,
-          "tests/integration/test_fileless_pipeline_e2e.py::test_fileless_retry": 1.0315739230718464,
-          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.0256588929332793,
-          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0045118229463696
+          "tests/integration/test_journal.py::test_concurrent_processes_keep_every_append": 2.0825134709011763,
+          "tests/integration/test_daemon_helpers_sources.py::test_source_import_closure_without_core": 1.3665718289557844,
+          "tests/integration/test_shared_fakes_guard.py::test_shared_fakes_guard": 1.3213139367289841,
+          "tests/integration/test_multi_project_parallel_e2e.py::test_parallel_projects": 1.1502832579426467,
+          "tests/integration/test_projection_helpers_source.py::test_projection_owners": 1.04890674399212,
+          "tests/integration/test_exec_seam_unwind_capture.py::test_timeout_captures_stdout_and_stderr": 1.0044426487293094
         }
       },
-      "duration_s": 14.919772
+      "duration_s": 18.922711
     },
     {
       "code": "lint",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 0.061705
+      "duration_s": 6.05313
     },
     {
       "code": "format",
       "verdict": "pass",
       "findings": [],
       "autofix_applied": false,
-      "duration_s": 10.023691
+      "duration_s": 6.474973
     }
   ],
   "seeds": [],
@@ -187,9 +178,9 @@
         "--cov-fail-under=90"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_cross_project_roadmap_fold.py tests/unit/test_statedb.py tests/unit/test_statedb_serve_state.py tests/unit/test_service.py tests/unit/test_workspace_store.py tests/unit/test_unified_serve.py --cov=clutch.fold --cov=clutch.statedb --cov=clutch.service --cov=clutch.unified_serve --cov-branch --cov-fail-under=90\nbringing up nodes...\nbringing up nodes...\n\n..............................................................           [100%]\n================================ tests coverage ================================\n_______________ coverage: platform linux, python 3.14.6-final-0 ________________\n\nName                      Stmts   Miss Branch BrPart  Cover\n-----------------------------------------------------------\nclutch/fold.py              156      2     64      2    98%\nclutch/service.py           335     19     96     16    91%\nclutch/statedb.py           442     16    174     23    93%\nclutch/unified_serve.py     345      5    126      9    97%\n-----------------------------------------------------------\nTOTAL                      1278     42    460     50    94%\nRequired test coverage of 90% reached. Total coverage: 94.48%\n62 passed in 3.16s\n",
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_cross_project_roadmap_fold.py tests/unit/test_statedb.py tests/unit/test_statedb_serve_state.py tests/unit/test_service.py tests/unit/test_workspace_store.py tests/unit/test_unified_serve.py --cov=clutch.fold --cov=clutch.statedb --cov=clutch.service --cov=clutch.unified_serve --cov-branch --cov-fail-under=90\nbringing up nodes...\nbringing up nodes...\n\n..............................................................           [100%]\n================================ tests coverage ================================\n_______________ coverage: platform linux, python 3.14.6-final-0 ________________\n\nName                      Stmts   Miss Branch BrPart  Cover\n-----------------------------------------------------------\nclutch/fold.py              156      2     64      2    98%\nclutch/service.py           335     19     96     16    91%\nclutch/statedb.py           442     16    174     23    93%\nclutch/unified_serve.py     345      5    126      9    97%\n-----------------------------------------------------------\nTOTAL                      1278     42    460     50    94%\nRequired test coverage of 90% reached. Total coverage: 94.48%\n62 passed in 3.25s\n",
       "base_red": false,
-      "seconds": 7.243093
+      "seconds": 6.9692
     },
     {
       "argv": [
@@ -199,12 +190,13 @@
         "tests/unit/test_mcp_tools.py",
         "tests/unit/test_main_help.py",
         "tests/unit/test_host_running.py",
-        "tests/unit/test_readme.py"
+        "tests/unit/test_readme.py",
+        "tests/unit/test_roadmap_no_phase_gates.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_tools.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py\nbringing up nodes...\nbringing up nodes...\n\n......................................                                   [100%]\n38 passed in 2.09s\n",
+      "tail": "$ uv run pytest -q -p clutch.testguard tests/unit/test_mcp_app_dashboard.py tests/unit/test_mcp_tools.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_roadmap_no_phase_gates.py\nbringing up nodes...\nbringing up nodes...\n\n.............................................                            [100%]\n45 passed in 2.31s\n",
       "base_red": false,
-      "seconds": 6.285285
+      "seconds": 10.311077
     },
     {
       "argv": [
@@ -217,9 +209,9 @@
         "tests/integration/test_engine_text_verbs.py"
       ],
       "rc": 0,
-      "tail": "$ uv run pytest -q tests/integration/test_cross_project_roadmap_fold_e2e.py tests/integration/test_help.py tests/integration/test_ask_queue_automation.py tests/integration/test_disk_io_skip_list.py tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n.................                                                        [100%]\n17 passed in 1.46s\n",
+      "tail": "$ uv run pytest -q tests/integration/test_cross_project_roadmap_fold_e2e.py tests/integration/test_help.py tests/integration/test_ask_queue_automation.py tests/integration/test_disk_io_skip_list.py tests/integration/test_engine_text_verbs.py\nbringing up nodes...\nbringing up nodes...\n\n.................                                                        [100%]\n17 passed in 1.56s\n",
       "base_red": false,
-      "seconds": 10.029693
+      "seconds": 6.455467
     }
   ]
 }
