@@ -1,18 +1,20 @@
 ## Outcome
 
-premise_failed
+ok
 
 ## Surprises / judgment calls
 
-All three Verification commands exited successfully in sequence, with 263 unit tests passed, 8 integration tests passed and 616 integration tests skipped by disk_io_skip. The skipped readers remain incompatible with lift retirement. No additional changes were made to the existing commits.
+All four sequential Verification commands succeeded with 271 passed and 790 skipped. Supplemental execution reproduced 45 skipped-test failures on base db8e17848. The diagnosis trimming assertions passed when the missing fixture Git commits were supplied in scratch. Lint and formatting passed for all nine changed files.
 
 ## Dead ends
 
-none
+Removing the entire shakeout run-record setup commit also removed its ticket admission, so the fixture now commits only the ticket and writes the run record inside the active worktree.
 
 ## Second problems filed
 
-none
+- box-001230-9db9045a: The skipped diagnosis and daemon tests mix fake Git or filesystem setup with production reads, leaving required committed tickets or files unavailable.
+- box-001231-c52384af: The skipped provider cooldown tests fail during preflight because their fixture lacks CODEX_KEY.
+- box-001232-ddd5ccc1: Several skipped shakeout members lack committed fixture tickets, and three retain failing terminal expectations even with committed fixtures.
 
 ## Resolved engine/model
 
@@ -22,5 +24,5 @@ none
 
 ## Predicted vs actual
 
-The ticket budget was 30 minutes. Retry inspection and verification took under five minutes.
+The ticket estimated 30 minutes and the retry finished within that budget.
 
