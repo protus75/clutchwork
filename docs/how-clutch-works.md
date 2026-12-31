@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: ef7bdc3c
-hash: 6c2510fa32ce84dcec07446d61ccd26485ad558c4849d5f5284dd86b37c27bba
+verified: 1ebfe501
+hash: 676ba504d1b982a546a58b9d4ec350275c35c6fdc0ee870aeaae1bd929a392e0
 -->
 # How ClutchWork works
 
@@ -85,6 +85,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `provider install [PROVIDER...]` | no | Installs named provider CLIs into the host project as pnpm dev dependencies, or with no names reports each adapter's package, location, and version; non-pnpm providers are installed separately. |
 | `config update` | no | Lists the model names each declared provider's CLI serves and compares them with `models_by_tier` and routing candidates; exit 0 when every name is current, 1 when a suggestion was printed. Writes nothing. |
 | `config init [--write]` | no | Prints a suggested `config.yaml` built from the provider CLIs found (project or system) and the model names they serve, validated with the real loader; `--write` publishes it when no `config.yaml` exists. Undetermined models are written as `OPERATOR-SETS-THIS`. |
+| `doc facets [--dimension DIM] [--trigger TRIG] [--json]` | no | List shipped triggers and facet summaries without configuration. Exits 0 on success or 2 for invalid filters or specs. |
 | `help [command ...]` | no | Prints command help and examples from each command parser in `clutch/__main__.py`; `--help` or `-h` before a command does the same. Exits 0, or 2 for an unknown command. |
 | `host docs` | no | Prints the installed host guide paths and their purposes. |
 | `config migrate` | no | Migrates a `schema_version: 0` config to the current schema. |
@@ -933,3 +934,15 @@ Findings `git_failed`, `embed_failed`, `call_unreadable`, `box_unreadable`, `vss
 `clutch index query <text> [--limit N]` searches repository chunks read-only without a lock, using embeddings when available and full-text search otherwise. It prints `index query: found` and selector lines with metadata, or `index query: none`; both exit 0. Invalid input, a missing or unreadable index, or unavailable full-text search exits 2 with a remedy. The limit defaults to 10 and accepts 1 through 50.
 
 `clutch context suggest <stem>` reads a draft and the index without a lock, returning up to five co-changed files and five matching sections. It prints `context suggest: suggested` and lines `- <selector>  # <reason>`, or `context suggest: none` when empty (both exit 0 by default; `--require` makes an empty result exit 1). Invalid input or config is `refused`; a missing index is `no_index` (run `clutch index build`); an unreadable index is `index_unreadable` (retry after the running refresh finishes, or run `clutch index build` if a table is missing). These refusals exit 2 on stderr. Remove the reason tail before pasting a selector into Context.
+
+## 15. Documents
+
+`clutch doc facets` lists the closed trigger vocabulary and groups facets by dimension.
+`create` (alias `draft`) and `derive` use type, audience and tone. `review` uses the review
+dimension, which currently ships without lenses. `revise` (alias `fold`) takes no facets.
+`render` uses format and theme. Themes require HTML or PDF.
+
+The registry in `clutch/docs_agent/facets.py` resolves a selection by reading only
+`triggers/<trigger>.md` and the selected `facets/<dimension>/<tag>.md` files under
+`clutch/specs/doc/`. It checks applicability and dependencies before returning the instructions.
+Use `clutch doc facets --trigger render --dimension format --json` to see format tags and summaries.

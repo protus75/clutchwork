@@ -7,15 +7,28 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import duckdb
-import yaml
 
+from clutch.docs_agent.facets import (
+    DEFAULT_DOC_SPECS_DIR,
+    FacetError,
+)
+from clutch.docs_agent.facets import (
+    FACETS as FACETS,
+)
+from clutch.docs_agent.facets import (
+    TRIGGER_ALIASES as TRIGGER_ALIASES,
+)
+from clutch.docs_agent.facets import (
+    TRIGGER_FILES as TRIGGERS,  # noqa: F401
+)
+from clutch.docs_agent.facets import (
+    load_facet as _load_facet,
+)
+from clutch.docs_agent.facets import (
+    load_trigger as _load_trigger,
+)
 from clutch.index import _extract
 from clutch.tickets import KINDS, PRIORITIES
-
-DEFAULT_DOC_SPECS_DIR = Path(__file__).parent / "specs" / "doc"
-FACETS = {"type/plan": "facets/type/plan.md", "type/roadmap": "facets/type/roadmap.md"}
-TRIGGERS = {"revise": "triggers/revise.md"}
-TRIGGER_ALIASES = {"fold": "revise"}
 
 
 class FoldError(ValueError):
@@ -70,28 +83,20 @@ class FoldInput:
     milestone: str | None
 
 
-def _load(key, registry, specs_dir, field):
-    try:
-        _, header, body = (specs_dir / registry[key]).read_text(encoding="utf-8").split("---", 2)
-        metadata = yaml.safe_load(header)
-        if not isinstance(metadata, dict) or metadata.get(field) != key:
-            raise ValueError(key)
-        return FacetDoc(key, metadata, body.strip())
-    except (OSError, ValueError, yaml.YAMLError) as exc:
-        raise FoldError(f"Check {registry[key]} frontmatter and contents") from exc
-
-
 def load_facet(key, *, specs_dir=DEFAULT_DOC_SPECS_DIR):
-    if key not in FACETS:
-        raise FoldError(f"Choose a facet from {', '.join(FACETS)}")
-    return _load(key, FACETS, specs_dir, "facet")
+    try:
+        doc = _load_facet(key, specs_dir=specs_dir)
+    except FacetError as exc:
+        raise FoldError(str(exc)) from exc
+    return FacetDoc(doc.key, doc.metadata, doc.body)
 
 
 def load_trigger(key, *, specs_dir=DEFAULT_DOC_SPECS_DIR):
-    key = TRIGGER_ALIASES.get(key, key)
-    if key not in TRIGGERS:
-        raise FoldError(f"Choose a trigger from {', '.join([*TRIGGERS, *TRIGGER_ALIASES])}")
-    return _load(key, TRIGGERS, specs_dir, "trigger")
+    try:
+        doc = _load_trigger(key, specs_dir=specs_dir)
+    except FacetError as exc:
+        raise FoldError(str(exc)) from exc
+    return FacetDoc(doc.key, doc.metadata, doc.body)
 
 
 def resolve_doc_scope(path, projects, workspace_dir):

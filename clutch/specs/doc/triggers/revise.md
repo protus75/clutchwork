@@ -3,6 +3,7 @@ trigger: revise
 version: "1.0"
 summary: Fold settled plan edits into the workspace roadmap on explicit request.
 aliases: [fold]
+dimensions: []
 applies_to: [doc_fold]
 ---
 

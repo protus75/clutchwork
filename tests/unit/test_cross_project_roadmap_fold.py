@@ -4,8 +4,8 @@
 # purpose: Unit tests for cross-project document folding. They cover facet and trigger loading, deciding which project owns a document, read-only index queries, dry-run previews, rejecting invalid rows, keeping merged and in-flight rows unchanged, invalidating stale_plan tickets, and the fold paths in the service, MCP and CLI, including after a service restart.
 # relates: [clutch/__main__.py, clutch/fold.py, clutch/mcp.py, clutch/pipeline.py, clutch/service.py, clutch/statedb.py, clutch/unified_serve.py]
 # owner: engine
-# verified: 30698958
-# hash: 18706f56936d1d46b7527ef60d00133c8ed555f2a052eb97e91d0ce70997b23f
+# verified: 1ebfe501
+# hash: 470e25be4c28b761aaa7526a4582e78315320b608f755b56ca0c42d382c299a0
 import asyncio
 import hashlib
 import json
@@ -45,7 +45,8 @@ def plans(tmp_path):
     for field, key in [("facet", "type/plan"), ("facet", "type/roadmap"), ("trigger", "revise")]:
         path = specs / (field + "s") / (key + ".md")
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(f"---\n{field}: {key}\n---\nGuide for {key}")
+        applies = "doc_fold" if field == "trigger" else "create, derive"
+        path.write_text(f'---\n{field}: {key}\nversion: "1.0"\nsummary: Guide\naliases: []\napplies_to: [{applies}]\n---\nGuide for {key}')
     with StateDB(tmp_path / "db", connect=lambda _: duckdb.connect(":memory:")) as db:
         for slug in ["proj-a", "proj-b"]:
             db.register_project(slug=slug, root_path=tmp_path / slug)

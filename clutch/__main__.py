@@ -325,6 +325,28 @@ def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="clutch", usage="%(prog)s [-h] [--config CONFIG] <command> ...", description="Host guides: clutch host docs")
     ap.add_argument("--config", type=Path, help="config path (default: config.yaml at the checkout root)")
     sub = ap.add_subparsers(dest="verb", required=True, metavar="<command>")
+    doc = sub.add_parser(
+        "doc",
+        help="inspect and work with document-agent facets and triggers",
+        description="Inspect document instructions. Subcommands: facets.",
+        epilog="Examples:\nclutch doc facets",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    doc_sub = doc.add_subparsers(dest="doc_verb", required=True)
+    facets = _command(
+        doc_sub,
+        "facets",
+        summary="List document triggers and facets",
+        does="List document triggers and facet summaries by dimension.",
+        reads="Shipped document specifications. No config required.",
+        writes="Standard output only.",
+        lock="None.",
+        exits="0 on success, 2 for an invalid filter or specification.",
+        examples=["clutch doc facets", "clutch doc facets --dimension type", "clutch doc facets --trigger render --json"],
+    )
+    facets.add_argument("--dimension", help="Show facets in this dimension")
+    facets.add_argument("--trigger", help="Show this trigger and applicable facets (draft and fold aliases accepted)")
+    facets.add_argument("--json", action="store_true", help="Print JSON")
     service = sub.add_parser(
         "service",
         help="Inspect and control the per-user service",
@@ -1435,6 +1457,24 @@ def main(
     if invocation and invocation[0] in ("--help", "-h"):
         invocation = ["help", *invocation[1:]]
     args = parser.parse_args(invocation)
+    if args.verb == "doc":
+        from clutch.docs_agent.facets import FacetError, list_facets
+
+        try:
+            listing = list_facets(dimension=args.dimension, trigger=args.trigger)
+        except FacetError as exc:
+            return _fail("doc facets", str(exc))
+        if args.json:
+            print(json.dumps(listing))
+        else:
+            print("Triggers")
+            for key, summary in listing["triggers"].items():
+                print(f"  {key}: {summary}")
+            for dimension, entries in listing["facets"].items():
+                print(dimension)
+                for tag, summary in entries.items():
+                    print(f"  {dimension}/{tag}: {summary}")
+        return 0
     if args.verb == "help":
         target = parser
         for word in args.command:

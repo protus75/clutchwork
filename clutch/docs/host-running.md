@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: e6fac1ac
-hash: abb25dc0f2367a8be3f6f07c127a1552f72efdf40dc0876413af230512a4f701
+verified: 1ebfe501
+hash: 5862de5821f6ea36c3b8d52e7b1c28c2da38ed71fb2b4cafa1837a388d57aa64
 -->
 # Running ClutchWork on a host
 
@@ -43,6 +43,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `provider install` | Yes | Install named provider CLIs into the host project as pnpm dev dependencies; with no names, report each adapter's package, location, and version; non-pnpm providers are installed separately. |
 | `config init` | Yes | Print a suggested `config.yaml` from the provider CLIs found and the models they serve; `--write` creates `config.yaml` when none exists. |
 | `config update` | Yes | List the model names each declared provider serves and say which configured names are current, replaced, or not served; reports names as unverified when the listing is empty with a problem; writes nothing. |
+| `doc facets` | Yes | List document triggers and facets without configuration or a lock. Filter with `--dimension` or `--trigger` and use `--json` for structured output. |
 | `help` | Yes | Print a command's help and examples; `clutch --help <command>` does the same. |
 | `host docs` | Yes | Print the installed host guide paths and their purposes. |
 | `config migrate` | Yes | Validate and migrate an older config. |

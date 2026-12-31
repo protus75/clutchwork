@@ -216,6 +216,8 @@ The host guides ship inside the installed package; `uv run clutch host docs` pri
 - [Training data guide](https://github.com/protus75/clutchwork/blob/main/clutch/docs/host-training.md).
 - [How clutch works](https://github.com/protus75/clutchwork/blob/main/docs/how-clutch-works.md): how clutch behaves today. Tickets keep it current.
 
+Run `uv run clutch doc facets` to list document triggers and facets. Use `--trigger render --json` to inspect output formats and themes.
+
 ## Developing clutch
 
 This section is for working on clutch's own repository, where every clutch verb runs from the checkout as `uv run clutch <verb>`, as in a host:
