@@ -4,8 +4,8 @@
 # purpose: Unit tests for the fileless pipeline stages (author/review, implement, fence checks, diagnose/rework retry, already-satisfied settle, merge refusals and squash merge) using mocked git and process exec.
 # relates: [clutch/git.py, clutch/pipeline.py, clutch/seams.py, clutch/statedb.py, tests/unit/test_fileless_handoff_store.py]
 # owner: engine
-# verified: 1f0f2752
-# hash: fcee05939c9f778a22b29bb89321ab05011173cc340fc451e0873e6af19d0fa4
+# verified: 82b501a7
+# hash: 91b7799698fc4d792acc61ca89592132806cb11007867fcff3de35ecc89a902b
 from unittest.mock import Mock, call
 
 import pytest
@@ -79,7 +79,7 @@ class Rig:
 
     async def req(self, *, project, stem, base_sha, ticket_text):
         self.calls.append("req")
-        return p.RequisitionResult(verdict=self.verdict, summary="draft", provider="local", model="small", raw_output=b"req")
+        return p.RequisitionResult(verdict=self.verdict, reason_code="out-of-scope" if self.verdict == "rma" else None, summary="draft", provider="local", model="small", raw_output=b"req")
 
     async def implement(self, *, ticket, revision, attempt_no, worktree, branch, context, lessons):
         self.calls.append(("worker", attempt_no, revision["rev"], branch, context, lessons))
@@ -149,7 +149,7 @@ async def test_author_and_review(rig):
         on_demand=["extra.py"],
         verification=[["python", "app.py"]],
         lint_findings=[],
-        requisition=dict(verdict="approve", summary="draft", findings=[], provider="local", model="small", evidence_ref="ref-req"),
+        requisition=dict(verdict="approve", reason_code=None, summary="draft", findings=[], provider="local", model="small", evidence_ref="ref-req"),
     )
 
 

@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 1ebfe501
-hash: 676ba504d1b982a546a58b9d4ec350275c35c6fdc0ee870aeaae1bd929a392e0
+verified: 82b501a7
+hash: b04a52c86b237f0e9fceb2768f040bf707253351d58ef47e3d01a53d63641d57
 -->
 # How ClutchWork works
 
@@ -727,6 +727,8 @@ Problems found while working are filed, not fixed in the current diff. Classes: 
 - `tombstone`: the message is already covered by a merged or committed ticket. A third
   re-report reopens it. Retro recurrences use the same re-report rule.
 - `declined`: record a decision in `tickets/decisions/<id>.md`.
+
+Triage records a `reason_code` alongside the rationale in `tombstone` and `declined` decision files. Requisition review requires the same field for `rma` rejections. The closed vocabulary in `clutch/box.py` consists of `already-covered`, `not-worth-churn`, `too-speculative`, `stale`, and `out-of-scope`. In `state.duckdb`, box resolutions store the code in the message payload and requisition reviews store it in the ticket revision.
 
 The Triage prompt embeds a `neighbors` block of nearest indexed box messages, roadmap rows and decision records; `unavailable: ...` or `none` indicates no usable neighbor evidence, never a failure. A `majority-verdict` panel on the triage route runs N member calls per message and settles from the majority verdict, breaking ties in the order `declined`, `tombstone`, `author` so a tie never authors; a non-`ok` member leaves the message pending, while infrastructure failures are dropped as in diagnosis.
 

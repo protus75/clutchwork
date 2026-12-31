@@ -4,8 +4,8 @@
 # purpose: Unit tests for the tests/loop_helpers.py exports (Rig, the fake Time clock, the ticket text builder, the scheduler import closure, and the triage, terminal, restart and serve helpers), checking that fixtures write only under tmp_path, never touch real git, and match what serve_rig re-exports
 # relates: [tests/fakes.py, tests/loop_helpers.py]
 # owner: engine
-# verified: 810808b8
-# hash: c3962b2d4728240d7a45b6bdc6b3d03c3f044be963cc1a24b74be05dc86e95a2
+# verified: 82b501a7
+# hash: 8e8096ccec0bb1bc581ff362d7cc706e29cb9e033f19392760ac4b9fca5d2461
 import asyncio
 from datetime import UTC, datetime, timedelta
 
@@ -102,11 +102,11 @@ def test_triage_exports():
 def test_triage_reply():
     # Rules out losing supplied evidence/link/days or serializing a verdict differently.
     assert loop_helpers.reply("declined", link="known", summary="specific", evidence=["trace"], days=9) == (
-        '{"verdict": "declined", "link": "known", "summary": "specific", "rationale": "Observed and classified", "evidence": ["trace"], "reopen_after_days": 9}'
+        '{"verdict": "declined", "link": "known", "summary": "specific", "rationale": "Observed and classified", "evidence": ["trace"], "reopen_after_days": 9, "reason_code": "not-worth-churn"}'
     )
     # Rules out using the days argument for author verdicts.
     assert loop_helpers.reply("author", days=9) == (
-        '{"verdict": "author", "link": null, "summary": "Triage\'s own summary", "rationale": "Observed and classified", "evidence": [], "reopen_after_days": null}'
+        '{"verdict": "author", "link": null, "summary": "Triage\'s own summary", "rationale": "Observed and classified", "evidence": [], "reopen_after_days": null, "reason_code": null}'
     )
 
 

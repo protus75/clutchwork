@@ -4,8 +4,8 @@
 # purpose: Tests triage settling with a single model and with a majority-verdict panel, covering majority votes, tie-breaks and links, dropped or failed members, the panel_facts journal signal, and the reopen and rejected-link guards
 # relates: [clutch/artifacts.py, clutch/driver.py, clutch/panel.py, clutch/triage.py, tests/unit/test_route_kinds_filter.py]
 # owner: engine
-# verified: 90b9b520
-# hash: 13d7a92c24d54ab741b4e26c6c1ab378113c40020f5f2f3cea90504edf872df7
+# verified: 82b501a7
+# hash: 98103ec71ed3fd8ab5e687658aa23b897c628ff94386895f88fc8e858bb24426
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -25,7 +25,15 @@ def cfg(size=None):
 
 
 def reply(verdict, label, link=None, days=14):
-    return triage.TriageReply(verdict=verdict, link=link, summary="S" + label, rationale="R" + label, evidence=["e" + label], reopen_after_days=None if verdict == "author" else days)
+    return triage.TriageReply(
+        verdict=verdict,
+        reason_code=None if verdict == "author" else "stale",
+        link=link,
+        summary="S" + label,
+        rationale="R" + label,
+        evidence=["e" + label],
+        reopen_after_days=None if verdict == "author" else days,
+    )
 
 
 def member(value):

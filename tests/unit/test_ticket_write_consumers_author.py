@@ -5,8 +5,8 @@
 # purpose: Checks that Author publication, compensating rollback after a failure, and decision-record writes all happen inside the atomic Git commit_edit writer lock.
 # relates: [clutch/author.py, clutch/git.py, clutch/seams.py, clutch/triage.py, tests/fakes.py, tests/unit/test_author_roadmap_row.py]
 # owner: engine
-# verified: 73ec5da9
-# hash: ed1047fe589071bcd9d55e8ba7b0623d67cbe801c6f66efb13b99cd5a9f5f11a
+# verified: 82b501a7
+# hash: fd7617767bba90a94d476f49926a7fdde3e0777f472eeab6f2d86620470e34b8
 
 from pathlib import Path
 from types import SimpleNamespace
@@ -192,7 +192,7 @@ async def test_decision_record_writes_under_lock(tmp_path, caller):
     elif caller == "failure":
         await author.failure_declined(checkout, driver, box, item, "distinct failure")
     else:
-        reply = triage.TriageReply(verdict="declined", link=None, summary="distinct triage", rationale="classified", evidence=[], reopen_after_days=9)
+        reply = triage.TriageReply(verdict="declined", reason_code="not-worth-churn", link=None, summary="distinct triage", rationale="classified", evidence=[], reopen_after_days=9)
         await triage._record(checkout, driver, box, item.id, "declined", item.id, reply, "raw")
     assert len(writes) == 1  # Rules out both caller and callback writing.
     assert (b"distinct record bytes" if caller == "direct" else b"distinct failure" if caller == "failure" else b"distinct triage") in writes[0][1]

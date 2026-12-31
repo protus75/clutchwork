@@ -2,7 +2,7 @@
 llm_surface: requisition_review
 tier: high
 effort: high
-version: "3.29"
+version: "3.30"
 ---
 ## Role
 
@@ -65,11 +65,14 @@ Reply with ONLY one JSON object, no prose before or after:
 The first character of your reply is `{` and the last is `}`; no prose, markdown or code fence surrounds the object, and reasoning goes in `summary`.
 
 {"verdict": "approve" | "snag" | "rma",
+ "reason_code": "already-covered" | "not-worth-churn" | "too-speculative" | "stale" | "out-of-scope" | null,
  "summary": "<non-blank sentence>",
  "dependents": [{"path": "<test path>", "status": "fenced" | "unaffected", "reason": "<non-blank explanation>"}],
  "findings": [{"code": "<non-blank>", "message": "<non-blank>",
                "paved_road": "<non-blank repair instruction>",
                "path": "<file or null>", "line": <integer >= 1 or null>}]}
+
+`reason_code` must be null for `approve` and one of the five listed strings for `rma`. For `snag`, omit it or supply a listed string or null.
 
 Every finding requires `code`, `message`, and `paved_road`; `path` and `line` are optional,
 respectively a string or null and an integer >= 1 or null. No other keys are allowed.

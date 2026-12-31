@@ -5,8 +5,8 @@
 # purpose: Unit tests that triage's merged and decisions prompt blocks each stay within their own budget, keep the newest entries with an omitted-count marker, and still check omitted old links and records during resolution.
 # relates: [clutch/box.py, clutch/journal.py, clutch/specs/__init__.py, clutch/triage.py]
 # owner: engine
-# verified: 4c414d36
-# hash: 9d442478658e56832d0b2181e09b583e790facea393a4a239dc96c1f283b0788
+# verified: 82b501a7
+# hash: 0a3cc75083b7ed0e795606b8269bf81aa43af203417e6b198e4594cb0b6ddbfb
 
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -62,7 +62,7 @@ def settle(tmp_path, monkeypatch):
             result.prompt = stage.render(None, [])
             if link is None:
                 return SimpleNamespace(outcome="failed")
-            reply = triage.TriageReply(verdict="tombstone", link=link, summary="duplicate", rationale="seen", evidence=[], reopen_after_days=30)
+            reply = triage.TriageReply(verdict="tombstone", reason_code="already-covered", link=link, summary="duplicate", rationale="seen", evidence=[], reopen_after_days=30)
             return SimpleNamespace(outcome="ok", artifact=reply)
 
         result.run = AsyncMock(side_effect=run)

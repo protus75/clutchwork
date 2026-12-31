@@ -4,8 +4,8 @@
 # purpose: test triage tombstone rejected
 # relates: [clutch/triage.py]
 # owner: clutch/triage.py
-# verified: b1bfcbf6
-# hash: 39b8bd549882b42a04b91465f1ec7ab16458b9a4dcc0de856e234d2a8fcf80ac
+# verified: 82b501a7
+# hash: 18db4267bae7f4d1b7c0b56d4adefbf1e7c5c79346b52e3ac18a22182973b09d
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -38,7 +38,7 @@ async def test_tombstone_rejected(monkeypatch, rejected, expected, tmp_path):
     )
     box = SimpleNamespace(pending=lambda: [message], messages=lambda: [message], root=tmp_path)
     checkout = SimpleNamespace(repo=tmp_path, config=SimpleNamespace(routing_default_tier="medium", routing=[]))
-    response = triage.TriageReply(verdict="tombstone", link="target", summary="summary", rationale="reason", evidence=["original"], reopen_after_days=30)
+    response = triage.TriageReply(verdict="tombstone", reason_code="already-covered", link="target", summary="summary", rationale="reason", evidence=["original"], reopen_after_days=30)
     driver = SimpleNamespace(run=AsyncMock(return_value=SimpleNamespace(outcome="ok", artifact=response)))
     monkeypatch.setattr(triage, "recover_retro_ticket", AsyncMock(return_value=None))
     monkeypatch.setattr(triage, "read_registry", lambda repo: [])

@@ -4,8 +4,8 @@
 # purpose: Unit tests for prompt spec lint, loading, rendering, data-block quoting and render bounds, plus the rule text and version pins of the shipped resolve, implement, requisition_review, diagnose and review specs
 # relates: [clutch/specs/__init__.py]
 # owner: clutch/specs/__init__.py
-# verified: 26524726
-# hash: 9c2a591f693f3e3668c251ef8c56745b3c7e0ca338560f94c2c1b62effaf42f2
+# verified: 82b501a7
+# hash: 4d562e16b5d11fb33c5449494d0fc53eaeee2b64797a0a7fc0579f74e4651d22
 from pathlib import Path
 
 import pytest
@@ -30,7 +30,7 @@ from clutch.specs import (
 
 def test_spec_lint_accepts_the_implement_and_requisition_specs():
     specs = Path(__file__).resolve().parents[2] / "clutch" / "specs"
-    for name, version in (("resolve", "1.0"), ("implement", None), ("requisition_review", "3.29"), ("diagnose", "1.11")):
+    for name, version in (("resolve", "1.0"), ("implement", None), ("requisition_review", "3.30"), ("diagnose", "1.11")):
         text = (specs / f"{name}.md").read_text()
         assert lint_spec(text) == []
         if version is not None:

@@ -4,13 +4,17 @@
 # purpose: Shared builders for scripted requisition, review and implement LLM replies used by stage tests
 # relates: [clutch/requisition.py, clutch/artifacts.py, clutch/stages.py, tests/unit/test_stage_replies.py]
 # owner: engine
-# verified: 9b76d3e1
-# hash: 0a1c194457b884faefc3b3c3dc42af9ff81cf4d731336d77e520b5c056e76eff
+# verified: 82b501a7
+# hash: 4a19d6ac2e719b0cf0dd7d2f469668853ba615fcc7b03436ac854dbec871a5f5
 import json
 
 
-def requisition_reply(verdict, findings=None, dependents=None):
+def requisition_reply(verdict, findings=None, dependents=None, reason_code=None):
     result = {"verdict": verdict, "summary": "reviewed", "findings": findings or []}
+    if verdict == "rma":
+        result["reason_code"] = reason_code or "out-of-scope"
+    elif reason_code is not None:
+        result["reason_code"] = reason_code
     if dependents is not None:
         result["dependents"] = dependents
     return json.dumps(result)

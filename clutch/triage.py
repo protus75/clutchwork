@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from clutch.artifacts import Cost, NonBlank, StageResult
 from clutch.author import author, commit_record, committed, failure_declined, is_rejected, list_open_tickets, neighbors_block, recover_retro_ticket
-from clutch.box import BOX_DIR, Box, DecisionRecord, RereportJournal, Resolution, UnknownBoxId, Verdict, read_registry, record_path, render_record
+from clutch.box import BOX_DIR, Box, DecisionRecord, DeclineReasonCode, RereportJournal, Resolution, UnknownBoxId, Verdict, read_registry, record_path, render_record
 from clutch.driver import Driver, LlmStage
 from clutch.git import GitError
 from clutch.inbox import ingest, report_data
@@ -38,11 +38,14 @@ class TriageReply(BaseModel):
     link: str | None
     summary: NonBlank
     rationale: NonBlank
+    reason_code: DeclineReasonCode | None = None
     evidence: list[str]
     reopen_after_days: Annotated[int, Field(ge=1)] | None
 
     @model_validator(mode="after")
     def _coherent(self) -> "TriageReply":
+        if (self.reason_code is not None) != (self.verdict != "author"):
+            raise ValueError("reason_code is required exactly for tombstone and declined")
         if (self.link is not None) != (self.verdict == "tombstone"):
             raise ValueError("link is required exactly for tombstone")
         if self.verdict == "tombstone" and not self.link.strip():
@@ -71,7 +74,7 @@ async def _record(
 ) -> str:
     record_id = f"{kind}-{message_id}"
     assert reply.reopen_after_days is not None
-    record = DecisionRecord(id=record_id, kind=kind, link=link, reopen_after_days=reply.reopen_after_days)
+    record = DecisionRecord(id=record_id, kind=kind, link=link, reopen_after_days=reply.reopen_after_days, reason_code=reply.reason_code)
     await commit_record(checkout, driver, record_id, render_record(record, _body(reply, message_id, raw_summary)).encode())
     box.resolve(message_id, Resolution(kind=kind, link=record_id))
     return f"{message_id}: {kind} -> {record_id}"
@@ -116,7 +119,9 @@ async def dismiss(checkout: Checkout, ids) -> list[str]:
         if admission.outcome == "noop":
             lines.append(admission.message)
             continue
-        reply = TriageReply(verdict="declined", link=None, summary="Dismissed by the operator.", rationale="The operator dismissed this message.", evidence=[], reopen_after_days=30)
+        reply = TriageReply(
+            verdict="declined", reason_code="not-worth-churn", link=None, summary="Dismissed by the operator.", rationale="The operator dismissed this message.", evidence=[], reopen_after_days=30
+        )
         lines.append(await _record(checkout, driver, box, id, "declined", id, reply, message.summary))
     return lines
 
@@ -260,6 +265,7 @@ async def _settle_pass(checkout, driver, box, spec, history, pass_no, ids):
             if message.verdict.produced_by_spec_version != spec.meta.version:
                 reply = TriageReply(
                     verdict="declined",
+                    reason_code="stale",
                     link=None,
                     summary="Recorded author verdict superseded",
                     rationale="The triage policy changed before the Author stage handled this message.",
@@ -354,7 +360,7 @@ async def _settle_pass(checkout, driver, box, spec, history, pass_no, ids):
             # Every tombstone verdict would reuse the committed record's id, even
             # when it names another link. Reopening preserves that record's bytes.
             if message.reopen and reply.verdict == "tombstone":
-                reply = reply.model_copy(update={"verdict": "author", "link": None, "reopen_after_days": None})
+                reply = reply.model_copy(update={"verdict": "author", "link": None, "reopen_after_days": None, "reason_code": None})
             if reply.verdict == "author":
                 box.record_verdict(message.id, Verdict(verdict="author", produced_by_spec_version=spec.meta.version, rationale=reply.rationale))
                 outcome = await author(checkout, driver, box, box.get(message.id), pass_no)

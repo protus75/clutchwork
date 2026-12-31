@@ -4,8 +4,8 @@
 # purpose: test panel combiners
 # relates: [clutch/artifacts.py, clutch/panel.py, clutch/triage.py]
 # owner: engine
-# verified: 9a610809
-# hash: 7d554378ca46b98629a047594572d4660b25e1a63ca3263a633054f200247add
+# verified: 82b501a7
+# hash: f43f16e39b98deb696adaa178c34cd0454075733e2a021de4aa8788acfb9d6c2
 import pytest
 from pydantic import ValidationError
 
@@ -57,7 +57,10 @@ def test_majority_and_ties():
     assert majority_verdict(replies[:2], DIAGNOSIS_ORDER, [member("retry"), member("escalate", model="other")])[1].agreement_kind == "models"
     with pytest.raises(ValueError):
         majority_verdict(replies[:2], ("retry",), [member("retry"), member("escalate")])
-    triage = [TriageReply(verdict=v, link=None, summary="s", rationale="r", evidence=[], reopen_after_days=None if v == "author" else 1) for v in ("author", "declined")]
+    triage = [
+        TriageReply(verdict=v, reason_code=None if v == "author" else "stale", link=None, summary="s", rationale="r", evidence=[], reopen_after_days=None if v == "author" else 1)
+        for v in ("author", "declined")
+    ]
     assert majority_verdict(triage, TRIAGE_ORDER, [member(r.verdict) for r in triage])[0] is triage[1]
 
 

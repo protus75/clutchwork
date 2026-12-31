@@ -5,8 +5,8 @@
 # purpose: Shared test scaffolding for the scheduler, triage, restart and serve tests: a fake clock, ticket text builder, scheduler and watcher Rig, import-closure walker, triage escape rigs, repository, orphan and held fixtures, and serve graph, admission, notify and upgrade helpers
 # relates: [clutch/config.py, clutch/journal.py, clutch/scheduler.py, clutch/seams.py, clutch/tickets.py, clutch/watcher.py, tests/cli_helpers.py]
 # owner: engine
-# verified: bc1825a8
-# hash: a4a7d23004122ab763478f85a32ff09954d622d9f9bdfafa35b75534652ebbd9
+# verified: 82b501a7
+# hash: 63631bb4ef6aaa73abeafc06eb63b0364c5c846fe6915ad915ba783847b07938
 
 import ast
 import asyncio
@@ -181,9 +181,19 @@ def enqueue(box: Box, summary: str) -> str:
     return box.enqueue(message_class="suggestion", origin="test", summary=summary)[0]
 
 
-def reply(verdict: str, *, link=None, summary="Triage's own summary", evidence=None, days=30) -> str:
+def reply(verdict: str, *, link=None, summary="Triage's own summary", evidence=None, days=30, reason_code=None) -> str:
+    if reason_code is None:
+        reason_code = {"tombstone": "already-covered", "declined": "not-worth-churn"}.get(verdict)
     return json.dumps(
-        {"verdict": verdict, "link": link, "summary": summary, "rationale": "Observed and classified", "evidence": evidence or [], "reopen_after_days": None if verdict == "author" else days}
+        {
+            "verdict": verdict,
+            "link": link,
+            "summary": summary,
+            "rationale": "Observed and classified",
+            "evidence": evidence or [],
+            "reopen_after_days": None if verdict == "author" else days,
+            "reason_code": reason_code,
+        }
     )
 
 

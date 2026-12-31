@@ -10,9 +10,11 @@ from uuid import uuid4
 
 import duckdb
 
+from clutch.box import DECLINE_REASON_CODES, MESSAGE_CLASSES, DeclineReasonCode
 from clutch.journal import render_ts
 from clutch.tickets import KINDS, PRIORITIES
 
+VALID_BOX_STATES = frozenset({"pending", "ticket", "tombstone", "declined"})
 VALID_REVIEW_STATUSES = frozenset({"pending", "approve", "snag", "rma", "needs_refresh", "stale_plan"})
 VALID_TICKET_STATES = frozenset({"draft", "confirmed", "rejected", "merged", "already_satisfied", "snag", "rma", "escalated", "premise_failed", "incomplete"})
 
@@ -47,6 +49,10 @@ def default_db_path(env=None, home=None):
 
 
 class StateDBError(Exception):
+    pass
+
+
+class UnknownBoxItemError(StateDBError):
     pass
 
 
@@ -553,11 +559,85 @@ class StateDB:
                 response.update(project_id=owner[0], ticket_id=ticket_id, attempt_no=attempt_no, stage=stage, status=status, rev=rev)
             return response
 
-    def apply_verdict(self, *, project_id, ticket_id, action, expected_rev, reason="", request_id=None):
+    def add_suggestion_box_item(self, *, box_id, project_id, message_class, summary, payload=None, request_id=None) -> dict:
+        with self._mutation("box.add", request_id) as (now, response):
+            if now:
+                if project_id is None or not self.get_project(project_id=project_id):
+                    raise UnknownProjectError(project_id)
+                if not all(isinstance(v, str) and v.strip() for v in (box_id, summary)):
+                    raise ValueError("Supply a nonblank box_id and summary")
+                if message_class not in MESSAGE_CLASSES:
+                    raise ValueError(f"Expected a message class in {MESSAGE_CLASSES}")
+                if payload is None:
+                    payload = {}
+                if not isinstance(payload, dict):
+                    raise ValueError("Supply a payload dict")
+                if self.get_suggestion_box_item(box_id=box_id):
+                    raise DuplicateRowError(box_id)
+                self._conn.execute("INSERT INTO suggestion_box VALUES (?,?,?,?,?,?,?,?)", [box_id, project_id, message_class, summary, _json(payload), "pending", now, now])
+                response.update(self.get_suggestion_box_item(box_id=box_id))
+            return response
+
+    def get_suggestion_box_item(self, *, box_id) -> dict | None:
+        rows = self._rows("SELECT * FROM suggestion_box WHERE box_id=?", [box_id])
+        if not rows:
+            return None
+        return dict(rows[0], payload=json.loads(rows[0]["payload_json"]))
+
+    def list_suggestion_box(self, *, project_id=None, state=None) -> list[dict]:
+        if state is not None and (not isinstance(state, str) or state not in VALID_BOX_STATES):
+            raise ValueError(f"Expected a state in {VALID_BOX_STATES}")
+        rows = self._rows("SELECT * FROM suggestion_box WHERE project_id=coalesce(?,project_id) AND state=coalesce(?,state) ORDER BY created_at,box_id", [project_id, state])
+        return [dict(row, payload=json.loads(row["payload_json"])) for row in rows]
+
+    def resolve_suggestion_box_item(self, *, box_id, state, link, rationale, reason_code: DeclineReasonCode | None = None, request_id=None) -> dict:
+        with self._mutation("box.resolve", request_id) as (now, response):
+            if now:
+                if state not in ("ticket", "tombstone", "declined"):
+                    raise ValueError("Expected ticket, tombstone or declined")
+                if not all(isinstance(v, str) and v.strip() for v in (link, rationale)):
+                    raise ValueError("Supply a nonblank link and rationale")
+                if state == "ticket":
+                    if reason_code is not None:
+                        raise ValueError("ticket requires a null reason_code")
+                elif reason_code not in DECLINE_REASON_CODES:
+                    raise ValueError(f"Expected a reason_code in {DECLINE_REASON_CODES}")
+                item = self.get_suggestion_box_item(box_id=box_id)
+                if item is None:
+                    raise UnknownBoxItemError(box_id)
+                if item["state"] != "pending":
+                    raise ValueError("Only pending items can be resolved")
+                payload = item["payload"]
+                payload["resolution"] = dict(kind=state, link=link, rationale=rationale, reason_code=reason_code)
+                self._conn.execute("UPDATE suggestion_box SET payload_json=?,state=?,updated_at=? WHERE box_id=?", [_json(payload), state, now, box_id])
+                response.update(self.get_suggestion_box_item(box_id=box_id))
+            return response
+
+    def decline_reason_counts(self, *, project_id=None) -> dict[str, int]:
+        rows = self._rows(
+            """
+            SELECT code, count(*) AS total FROM (
+                SELECT json_extract_string(payload_json, '$.resolution.reason_code') AS code
+                FROM suggestion_box WHERE state IN ('declined','tombstone') AND project_id=coalesce(?,project_id)
+                UNION ALL
+                SELECT json_extract_string(spec_json, '$.requisition.reason_code') AS code
+                FROM ticket_revisions JOIN tickets USING(ticket_id)
+                WHERE review_status='rma' AND project_id=coalesce(?,project_id)
+            ) GROUP BY code""",
+            [project_id, project_id],
+        )
+        counts = {row["code"]: row["total"] for row in rows}
+        return {code: counts.get(code, 0) for code in DECLINE_REASON_CODES}
+
+    def apply_verdict(self, *, project_id, ticket_id, action, expected_rev, reason="", reason_code: DeclineReasonCode | None = None, request_id=None):
         with self._mutation("verdict.apply", request_id) as (now, response):
             if now:
                 if action not in ("confirm", "reject"):
                     raise ValueError("Expected confirm or reject")
+                if reason_code is not None:
+                    if action != "reject" or reason_code not in DECLINE_REASON_CODES:
+                        raise ValueError(f"Only reject accepts a reason_code from {DECLINE_REASON_CODES}")
+                    response["reason_code"] = reason_code
                 row = self._conn.execute("SELECT project_id,current_rev FROM tickets WHERE ticket_id=?", [ticket_id]).fetchone()
                 if not row or row[0] != project_id:
                     raise UnknownProjectError(project_id)

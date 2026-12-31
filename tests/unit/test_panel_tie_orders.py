@@ -4,8 +4,8 @@
 # purpose: Verify total panel verdict tie orders.
 # relates: [clutch/artifacts.py, clutch/panel.py, clutch/triage.py]
 # owner: engine
-# verified: d262e447
-# hash: 8cc6cf21a18ed98526a1c0d2c2cb450f0901314aa25250d91ce5c59d288b9065
+# verified: 82b501a7
+# hash: f9899fdc3275a7aec7a3566932e5ee79d6a31eede472f0a3509bde0d8527aa37
 from itertools import combinations
 from typing import get_args
 
@@ -21,7 +21,18 @@ def test_orders_and_ties():
     assert len(TRIAGE_ORDER) == 3 and set(TRIAGE_ORDER) == set(get_args(TriageReply.model_fields["verdict"].annotation))
     for order, factory in (
         (DIAGNOSIS_ORDER, lambda v: DiagnosisReply(verdict=v, lessons=["lesson"])),
-        (TRIAGE_ORDER, lambda v: TriageReply(verdict=v, link="decision" if v == "tombstone" else None, summary="s", rationale="r", evidence=[], reopen_after_days=None if v == "author" else 1)),
+        (
+            TRIAGE_ORDER,
+            lambda v: TriageReply(
+                verdict=v,
+                reason_code=None if v == "author" else "stale",
+                link="decision" if v == "tombstone" else None,
+                summary="s",
+                rationale="r",
+                evidence=[],
+                reopen_after_days=None if v == "author" else 1,
+            ),
+        ),
     ):
         for n in range(2, min(3, len(order)) + 1):
             for values in combinations(order, n):

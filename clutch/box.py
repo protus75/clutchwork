@@ -29,6 +29,8 @@ def _repo_path(value: str) -> str:
 
 
 RepoPath = Annotated[str, AfterValidator(_repo_path)]
+DeclineReasonCode = Literal["already-covered", "not-worth-churn", "too-speculative", "stale", "out-of-scope"]
+DECLINE_REASON_CODES: tuple[DeclineReasonCode, ...] = get_args(DeclineReasonCode)
 MESSAGE_CLASSES = get_args(MessageClass)
 DECISIONS_DIR = "tickets/decisions"
 
@@ -76,6 +78,13 @@ class Verdict(StrictModel):
     verdict: Literal["author", "tombstone", "declined"]
     produced_by_spec_version: NonBlank
     rationale: NonBlank
+    reason_code: DeclineReasonCode | None = None
+
+    @model_validator(mode="after")
+    def _check_reason(self) -> "Verdict":
+        if self.verdict == "author" and self.reason_code is not None:
+            raise ValueError("author requires a null reason_code")
+        return self
 
 
 class Resolution(StrictModel):
@@ -428,6 +437,7 @@ class DecisionRecord(StrictModel):
     kind: Literal["declined", "tombstone"]
     link: NonBlank
     reopen_after_days: Annotated[int, Field(ge=1)]
+    reason_code: DeclineReasonCode | None = None
 
 
 def record_path(id: str) -> Path:
@@ -435,7 +445,7 @@ def record_path(id: str) -> Path:
 
 
 def render_record(record: DecisionRecord, body: str) -> str:
-    return f"---\n{yaml.safe_dump(record.model_dump(), sort_keys=False)}---\n{body}"
+    return f"---\n{yaml.safe_dump(record.model_dump(exclude_none=True), sort_keys=False)}---\n{body}"
 
 
 def parse_record(text: str) -> tuple[DecisionRecord, str]:

@@ -6,10 +6,11 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from clutch import tickets
 from clutch.artifacts import Finding
+from clutch.box import DeclineReasonCode
 from clutch.evidence.store import EvidenceStore
 from clutch.git import Git, GitError, RebaseRefused
 from clutch.providers import ENGINE_ENV_VARS
@@ -37,7 +38,15 @@ class _Verdict(_Result):
 
 
 class RequisitionResult(_Verdict):
-    pass
+    reason_code: DeclineReasonCode | None = None
+
+    @model_validator(mode="after")
+    def _check_reason(self) -> "RequisitionResult":
+        if self.verdict == "approve" and self.reason_code is not None:
+            raise ValueError("approve requires a null reason_code")
+        if self.verdict == "rma" and self.reason_code is None:
+            raise ValueError("rma requires a reason_code")
+        return self
 
 
 class ReviewResult(_Verdict):

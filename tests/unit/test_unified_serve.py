@@ -4,8 +4,8 @@
 # purpose: Unit tests for unified serve: path and reference helpers, candidate ordering and dispatch selection, the author-ahead window, terminal outcomes, refresh before implement, preemption, and backfill, all using fake git and workers.
 # relates: [clutch/pipeline.py, clutch/seams.py, clutch/statedb.py, clutch/unified_serve.py, tests/git_fake.py, tests/unit/test_fileless_handoff_store.py]
 # owner: engine
-# verified: a6535506
-# hash: a352d69dff86b3bb4044fc17c3ea999428f7f732ec4967b4a3efd23f836e24fe
+# verified: 82b501a7
+# hash: a60d5261c80769b28b9439ba83c09e0d458bfc31bc7d3b45d222d36ca0bfc1d5
 import asyncio
 from unittest.mock import AsyncMock, Mock
 
@@ -127,7 +127,7 @@ async def test_window_and_skips(serve, tmp_path):
 
     serve.author_fn = author
     serve.target_paths_fn = lambda row: ["one.py"] if row["stem"] == "conflict" else [row["content"]]
-    serve.req_review_fn.side_effect = [p.RequisitionResult(verdict="rma", summary="no")] + [serve.req_review_fn.return_value] * 5
+    serve.req_review_fn.side_effect = [p.RequisitionResult(verdict="rma", reason_code="out-of-scope", summary="no")] + [serve.req_review_fn.return_value] * 5
     await serve.author_frontier()
     serve.req_review_fn.side_effect = None
     # Reject counting failed drafts, ignoring dependencies, or exceeding the window on a second pass.
@@ -205,7 +205,10 @@ async def test_refresh_before_implement(serve, tmp_path, mode):
         (tmp_path / "app.py").unlink()
         (tmp_path / "new.py").touch()
     if mode in ("repair", "invalid", "rma", "snag"):
-        serve.req_review_fn.side_effect = [p.RequisitionResult(verdict="snag" if mode == "snag" else "rma", summary="bad", findings=[{"reason": "drift"}]), serve.req_review_fn.return_value]
+        serve.req_review_fn.side_effect = [
+            p.RequisitionResult(verdict="snag" if mode == "snag" else "rma", reason_code=None if mode == "snag" else "out-of-scope", summary="bad", findings=[{"reason": "drift"}]),
+            serve.req_review_fn.return_value,
+        ]
     if mode in ("lint", "repair", "invalid"):
         serve.refresh_rework_fn = AsyncMock(
             return_value=p.ReworkResult(ticket_text="broken" if mode == "invalid" else DRAFT.replace("app.py", "new.py" if mode == "lint" else "app.py"), summary="fixed")

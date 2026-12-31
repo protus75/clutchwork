@@ -5,8 +5,8 @@
 # purpose: Tests `box triage` and `box dismiss` through the CLI with a scripted provider: verdict records, stale and reopened verdicts, report ingestion, lock contention and escape attribution
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/effects.py, clutch/git.py, clutch/inbox.py, clutch/journal.py, clutch/llm.py]
 # owner: clutch/triage.py
-# verified: e6fac1ac
-# hash: f486318e8eadc90374fcde56a19b996e9866f5185cfbb9646a05e9852aa526fe
+# verified: 82b501a7
+# hash: b0bd04dee7c2893df547519db37980ce309e7e06c5acbaa1d6f92dfc6c6efa7f
 
 import asyncio
 import json
@@ -72,11 +72,13 @@ def test_three_verdicts_and_second_pass_and_stale_author(tmp_path, monkeypatch, 
         path = record_path(f"{kind}-{id}")
         record, body = parse_record((root / path).read_text())
         assert (record.kind, record.link, record.reopen_after_days) == (kind, link, days)
+        # A single fallback for both negative verdicts would mislabel one record.
+        assert record.reason_code == ("already-covered" if kind == "tombstone" else "not-worth-churn")
         assert marker not in body
         assert box.get(id).status == "resolved"
         assert git_out(root, "rev-parse", f"HEAD:{path}").strip()
     assert box.get(ids[2]).resolution == Resolution(kind="ticket", link="authored")
-    assert box.get(ids[2]).verdict.produced_by_spec_version == "1.1"
+    assert box.get(ids[2]).verdict.produced_by_spec_version == "1.2"
     assert len(llm.requests) == 5
     assert [(r.surface, r.tier, r.subject) for r in llm.requests] == [
         ("triage", "medium", ids[0]),
@@ -97,7 +99,9 @@ def test_three_verdicts_and_second_pass_and_stale_author(tmp_path, monkeypatch, 
     assert box.get(stale_id).status == "resolved"
     assert subjects(root)[0] == f"clutch(decisions): declined-{stale_id}"
     stale, body = parse_record((root / record_path(f"declined-{stale_id}")).read_text())
-    assert stale.kind == "declined" and "0.9" in body and "1.1" in body
+    # Supersession must not use the operator dismissal code.
+    assert stale.reason_code == "stale"
+    assert stale.kind == "declined" and "0.9" in body and "1.2" in body
 
 
 def test_retro_proposal_paths_in_triage_request(tmp_path, monkeypatch):
@@ -289,7 +293,7 @@ def test_reopened_message_bypasses_its_tombstone(tmp_path, monkeypatch, recorded
     assert box.get(id).reopen and box.get(id).verdict is None
     script = [author_reply("reconsidered"), requisition_reply("approve")]
     if recorded_verdict:
-        box.record_verdict(id, Verdict(verdict="author", produced_by_spec_version="1.1", rationale="new evidence"))
+        box.record_verdict(id, Verdict(verdict="author", produced_by_spec_version="1.2", rationale="new evidence"))
     else:
 
         def classify(request):
@@ -539,7 +543,7 @@ def test_reopened_author_verdict_with_stale_author_invoked_calls_author(tmp_path
 
     root, box = root_with_box(tmp_path)
     id = enqueue(box, "reopened author concern")
-    box.record_verdict(id, Verdict(verdict="author", produced_by_spec_version="1.1", rationale="new evidence"))
+    box.record_verdict(id, Verdict(verdict="author", produced_by_spec_version="1.2", rationale="new evidence"))
     journal = Journal(root / ".clutch/state", Clock())
     journal.append(EventType.SIGNAL, {"signal": "author_invoked", "message": id})
     journal.append(EventType.EFFECT_INTENT, {"reopened": True}, key=f"retro-recurrence/{id}/new")

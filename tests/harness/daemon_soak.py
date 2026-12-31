@@ -5,8 +5,8 @@
 # purpose: Deterministic production soak harness that runs serve through worker-kill recovery, conflict-resolution and semantic integration-red members across 24 simulated hours and returns a validated DaemonSoakReport
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/caps.py, clutch/config.py, clutch/daemon.py, clutch/git.py, clutch/journal.py]
 # owner: engine
-# verified: e6fac1ac
-# hash: aa840e436e0ae2efd4adff2ff3017b0c61f77e45b880109a776cb9dfae9d4e75
+# verified: 82b501a7
+# hash: 84cab751fe515b1a0e4280f28f1a81174cac61873bdab1261e14944440bffa1b
 
 import asyncio
 import json
@@ -161,7 +161,15 @@ class _Exec:
             if "<<clutch-data:begin message>>" not in prompt:
                 raise AssertionError("soak transport accepts only triage, never host work")
             reply = json.dumps(
-                dict(verdict="declined", link=None, summary="Observed synthetic fault", rationale="Retain the disposable fixture evidence", evidence=["production fault record"], reopen_after_days=1)
+                dict(
+                    verdict="declined",
+                    reason_code="not-worth-churn",
+                    link=None,
+                    summary="Observed synthetic fault",
+                    rationale="Retain the disposable fixture evidence",
+                    evidence=["production fault record"],
+                    reopen_after_days=1,
+                )
             )
             result = (0, json.dumps(dict(type="result", subtype="success", is_error=False, result=reply, total_cost_usd=0.0)) + "\n", "")
         elif argv[0] == "git" or argv[0] == sys.executable:

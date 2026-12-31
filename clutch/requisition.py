@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from clutch import git as git_module
 from clutch.artifacts import Artifact, Finding, NonBlank
+from clutch.box import DeclineReasonCode
 from clutch.driver import Driver, _StuckBudget, unwrap_fence
 from clutch.journal import EventType
 from clutch.llm import AgentTier, LLMRequest, LLMResult
@@ -40,11 +41,16 @@ class RequisitionReply(BaseModel):
 
     verdict: Literal["approve", "snag", "rma"]
     summary: NonBlank
+    reason_code: DeclineReasonCode | None = None
     findings: list[Finding]
     dependents: list[Dependent] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _findings_match_verdict(self) -> "RequisitionReply":
+        if self.verdict == "approve" and self.reason_code is not None:
+            raise ValueError("approve requires a null reason_code")
+        if self.verdict == "rma" and self.reason_code is None:
+            raise ValueError("rma requires a reason_code")
         if bool(self.findings) == (self.verdict == "approve"):
             raise ValueError("findings must be empty exactly for approve")
         return self
@@ -55,6 +61,7 @@ class RequisitionVerdict(Artifact):
     ticket_sha: NonBlank
     verdict: Literal["approve", "snag", "rma"]
     summary: NonBlank
+    reason_code: DeclineReasonCode | None = None
     findings: list[Finding]
     render_chars: Annotated[int, Field(ge=0)]
     mechanical: str | None
@@ -321,7 +328,17 @@ async def review_ticket(
                     model=result.model,
                 )
             outcome = "ok" if reply.verdict == "approve" else "gate_failed"
-            return RequisitionVerdict(**common, calls=calls, verdict=reply.verdict, summary=reply.summary, findings=reply.findings, mechanical=None, provider=result.provider, model=result.model)
+            return RequisitionVerdict(
+                **common,
+                calls=calls,
+                verdict=reply.verdict,
+                reason_code=reply.reason_code,
+                summary=reply.summary,
+                findings=reply.findings,
+                mechanical=None,
+                provider=result.provider,
+                model=result.model,
+            )
         except BaseException:
             outcome = "infra_error"
             raise
