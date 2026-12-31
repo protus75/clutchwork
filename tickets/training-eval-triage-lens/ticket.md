@@ -59,7 +59,7 @@ Scope in:
   - Update `_parser()` for `training` and `training eval`: allow `--route` choices `[f"{tier}/{surface}" for tier in TIERS for surface in ("review", "triage")]`, update `help`, `description`, `epilog`, `summary`, `does`, `reads`, `exits`, and `examples` to cover both `review` and `triage` routes.
   - Update `handle_training()`'s `eval` branch to split `tier, surface = args.route.split("/")`, load `ticket_states` and `box_messages` only when `surface == "triage"`, pass `kinds=(surface,), only=only, box_messages=box_messages, ticket_states=ticket_states` to `training.render(...)`, pass `surface=surface` to `training.evaluate(...)` reading `files[f"{surface}.jsonl"]`, and parameterize the unscored refusal message by `surface`.
 - `clutch/docs/host-training.md`:
-  - Update `## Evaluate a review route` (may rename to `## Evaluate a route`) to document both `<tier>/review` and `<tier>/triage`, including triage verdict agreement (`author`, `tombstone`, `declined` matching recorded verdict on `merged` labels and differing on `negative` labels, skipping `neutral` records, and exiting 2 when no held-out record is scored).
+  - Keep the `## Evaluate a review route` heading unchanged and update its body to document both `<tier>/review` and `<tier>/triage`, including triage verdict agreement (`author`, `tombstone`, `declined` matching recorded verdict on `merged` labels and differing on `negative` labels, skipping `neutral` records, and exiting 2 when no held-out record is scored).
 - `clutch/docs/host-running.md`:
   - Update the `training eval` row description (keeping the 2-token key `` `training eval` `` unchanged for `tests/unit/test_host_running.py`) to describe both `review` and `triage` lenses.
 - `docs/how-clutch-works.md`:
