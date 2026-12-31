@@ -69,6 +69,13 @@ class NativeIds(Record):
     thread_id: str | None
 
 
+class IsolatedInputRecord(Record):
+    path: str
+    kind: Literal["input", "render_artifact"]
+    blob: str
+    bytes: int
+
+
 class Start(Record):
     schema_: Literal["clutch.evidence.call/1.0"] = Field(alias="schema")
     id: str
@@ -87,6 +94,7 @@ class Start(Record):
     prompt: Prompt
     clock: StartClock
     native_ids: NativeIds | None = None
+    isolated_inputs: list[IsolatedInputRecord] | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class Exit(Record):

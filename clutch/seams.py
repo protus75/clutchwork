@@ -288,6 +288,8 @@ class FileSystem(Protocol):
 
     def remove(self, path: Path) -> None: ...
 
+    def rmtree(self, path: Path) -> None: ...
+
     def entries(self, path: Path) -> list[str]:
         """Sorted names directly inside a directory, or an empty list if absent."""
         ...
@@ -313,6 +315,9 @@ class LocalFileSystem:
 
     def remove(self, path: Path) -> None:
         path.unlink(missing_ok=True)
+
+    def rmtree(self, path: Path) -> None:
+        shutil.rmtree(path, ignore_errors=True)
 
     def entries(self, path: Path) -> list[str]:
         try:

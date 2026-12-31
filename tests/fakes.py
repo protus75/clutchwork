@@ -5,8 +5,8 @@
 # purpose: In-memory fakes for the engine's test seams (clock, exec, filesystem, journal) plus the shared turn/until polling helpers
 # relates: [clutch/journal.py]
 # owner: clutch/journal.py
-# verified: 10f08d74
-# hash: 0107e561c7eab7976317ff462cb003666174830775c2aff76fabf6ebece92f95
+# verified: 14634c7e
+# hash: 838ce2cf0d261607119f11203a4ce6159e0f399e32e67888d2d6fe264a51aa16
 
 import asyncio
 import time
@@ -48,6 +48,13 @@ class FakeFileSystem:
 
     def remove(self, path):
         self.files.pop(Path(path), None)
+
+    def rmtree(self, path):
+        path = Path(path)
+        for entry in self.files.keys() | self.directories:
+            if entry.is_relative_to(path):
+                self.files.pop(entry, None)
+                self.directories.discard(entry)
 
     def entries(self, path):
         path = Path(path)

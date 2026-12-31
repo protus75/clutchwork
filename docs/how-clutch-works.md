@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 82b501a7
-hash: b04a52c86b237f0e9fceb2768f040bf707253351d58ef47e3d01a53d63641d57
+verified: 14634c7e
+hash: da46bbad3ab0e20cc82f5593f6f78995d69c9cf3140568cf88f5e97aeef90a3d
 -->
 # How ClutchWork works
 
@@ -835,7 +835,7 @@ Each keyed provider call leaves a record under `<state_dir>/evidence/` with reda
 
 A record consists of `calls/<escaped key>/start.json` and `end.json`, with the key escaped by `urllib.parse.quote(key, safe="")`. If a key runs again, its existing directory causes the next record to use `<key>#2`, then `#3` and so on. Only a key without a journaled completion can run again; the record's `id` retains the unsuffixed key.
 
-`start.json` is written after the tree id is taken and before the CLI is spawned, so a crash, hang or kill can leave it behind. The start record is rewritten once with `native_ids` when the stream first reports a session or thread id. A start without an end means the call never finished recording, for example when the engine died mid-call. Its fields are:
+`start.json` is written after any tree capture and before the CLI is spawned, so a crash, hang or kill can leave it behind. The start record is rewritten once with `native_ids` when the stream first reports a session or thread id. A start without an end means the call never finished recording, for example when the engine died mid-call. Its fields are:
 
 - `schema`: `clutch.evidence.call/1.0`.
 - `id`, `group`, `run_seq`, `surface`, `attempt` and `call` come from the key; `stem` is null for a ticketless call.
@@ -843,8 +843,9 @@ A record consists of `calls/<escaped key>/start.json` and `end.json`, with the k
 - `route`: `tier`, `effort`, provider-name `candidates` in route order, the `chosen` provider, `reason` (`first`, `spill` or `failover`), and `config_sha`, the SHA-256 of the config snapshot's `repr`.
 - `provider`: `name`, adapter class `adapter`, `kind`, `package`, and `cli_version` read by preflight in this process, or null. `billing` is `local` for a `base_url` provider, `metered` for one with `auth`, otherwise `subscription`.
 - `model.requested`: the requested model.
-- `process`: redacted `argv`, sorted child environment names in `env_names` (never values), `cwd` (the ticket worktree for a writing call, otherwise the checkout), `timeout_s`, `writes` (true only for `implement`), `isolated` (always false today), and `conduct_file`, the file name returned by `conduct_file` for the provider (section 8.1).
-- `repo`: `main_sha` and `base_sha` resolve `main` and `HEAD` in that directory. `tree_before` is its working-tree git tree id, made with `git add -A` and `write-tree` through a temporary index using `GIT_INDEX_FILE` in `evidence/scratch/`. The real index, branch and reflog are untouched.
+- `process`: redacted `argv`, sorted child environment names in `env_names` (never values), `cwd`, `timeout_s`, and `writes` (true only for `implement`). Ordinary calls record `isolated: false` and the provider's `conduct_file` (section 8.1) and run in the ticket worktree for writes or the checkout for reads. Isolated read-only calls record `isolated: true` and `conduct_file: null` and run in a fresh `<state_dir>/doc-scratch/<call>/` removed when the call ends.
+- `isolated_inputs` lists only the declared files staged for an isolated call. Each entry gives its relative `path`, `kind` (`input` or `render_artifact`), staged byte count (`bytes`) and `blob` reference. UTF-8 text is redacted before staging and non-UTF-8 bytes are preserved.
+- Isolated calls skip git commands and record `repo: null` in both files. For other calls, `repo` contains `main_sha` and `base_sha`, which resolve `main` and `HEAD` in the working directory. `tree_before` is its working-tree git tree id, made with `git add -A` and `write-tree` through a temporary index using `GIT_INDEX_FILE` in `evidence/scratch/`. The real index, branch and reflog are untouched.
 - `prompt`: `blob`, `chars` and `bytes` of the redacted prompt.
 - `clock`: `wall_start` and `mono_start_ns`.
 

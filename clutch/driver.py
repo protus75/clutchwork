@@ -27,7 +27,7 @@ from clutch.evidence.store import EvidenceStore, capture_key
 from clutch.gates import Gate, GateReport, merge_severity, run_gates
 from clutch.journal import Journal
 from clutch.journal import run_seq as journal_run_seq
-from clutch.llm import LLM, AgentEffort, AgentTier, LLMAborted, LLMRequest, LLMResult
+from clutch.llm import LLM, AgentEffort, AgentTier, IsolatedInput, LLMAborted, LLMRequest, LLMResult
 from clutch.llmeffect import llm_call, llm_key, member_index, scoped_seq
 from clutch.panel import DroppedMember
 from clutch.providers import WRITING_SURFACES, ProviderBudgetExceeded, ProviderCallError, ProviderDrought, ProviderLLM
@@ -67,6 +67,7 @@ class LlmStage:
     render: Callable[[Any, list[Finding]], str]  # (consumed artifact, re-prompt findings) -> prompt
     review: Callable[[BaseModel, int], Awaitable[GateReport]] | None = None
     terminal_findings: frozenset[str] = frozenset()
+    isolated: bool = False
 
 
 class Spool:
@@ -246,6 +247,7 @@ class Driver:
         budget_usd: float | None = None,
         key_scope: str | None = None,
         kind: str | None = None,
+        isolated_inputs: Sequence[IsolatedInput] = (),
     ) -> StageResult:
         if self._active is not None:
             raise ValueError("await the active Driver.run or abort_current before another stage")
@@ -267,6 +269,7 @@ class Driver:
                 budget_usd=budget_usd,
                 key_scope=key_scope,
                 kind=kind,
+                isolated_inputs=isolated_inputs,
             )
         )
         invocation = _Invocation(task)
@@ -310,6 +313,7 @@ class Driver:
         run_seq: int | None = None,
         budget_usd: float | None = None,
         kind: str | None = None,
+        isolated_inputs: Sequence[IsolatedInput] = (),
     ) -> PanelResult:
         if run_seq is not None and ticket is not None:
             raise ValueError("run_seq requires ticket=None")
@@ -341,6 +345,7 @@ class Driver:
                 budget_usd=budget_usd,
                 key_scope=f"m{index}" if size > 1 else None,
                 kind=kind,
+                isolated_inputs=isolated_inputs,
             )
             if isinstance(result, ProviderDroughtResult):
                 members.append(result)
@@ -372,8 +377,13 @@ class Driver:
         budget_usd: float | None,
         key_scope: str | None = None,
         kind: str | None = None,
+        isolated_inputs: Sequence[IsolatedInput] = (),
     ) -> StageResult:
         """Run one stage attempt; `attempt` is the run sequence, stuck_budget in seconds."""
+        if isolated_inputs and not stage.isolated:
+            raise ValueError("isolated_inputs requires stage.isolated=True")
+        if stage.isolated and stage.surface in WRITING_SURFACES:
+            raise ValueError(f"surface {stage.surface!r} writes the tree and cannot run isolated")
         stem = ticket or stage.surface  # ticketless surfaces spool and key under their surface name
         if run_seq is not None and ticket is not None:
             raise ValueError("run_seq requires ticket=None")
@@ -451,6 +461,8 @@ class Driver:
                     worktree=workspace if stage.surface in WRITING_SURFACES else None,
                     budget_usd=remaining,
                     kind=kind,
+                    isolated=stage.isolated,
+                    isolated_inputs=tuple(isolated_inputs),
                 )
                 # Before the call: a call that raises or hangs must leave exactly what was sent on disk.
                 self.spool.write(spool_stem, attempt, f"{name}/prompt.md", prompt)

@@ -450,9 +450,11 @@ class CliAdapter:
             raise ProviderBudgetExceeded("remaining eval budget cannot admit the declared estimate; rerun the bounded eval")
 
     async def invoke(self, req: LLMRequest, model: str, *, consumer: "EventConsumer | None" = None, capture: CallCapture | None = None) -> LLMResult:
+        writes = req.surface in WRITING_SURFACES
+        if req.isolated and writes:
+            raise ProviderSetupError(f"surface {req.surface!r} writes the tree and cannot run isolated")
         self.check_budget(req)
         budget = req.budget_usd
-        writes = req.surface in WRITING_SURFACES
         argv = self.argv(model, req.effort, writes)
         if budget is not None and self.reports_cost:
             argv.extend(["--max-budget-usd", str(budget)])
@@ -463,7 +465,8 @@ class CliAdapter:
         prompt = self._config.state_dir / "evidence" / "scratch" / f"{uuid4().hex}.md"
         index = prompt.with_suffix(".index")
         rendered = self._redactor.scrub(req.rendered)
-        self._fs.write(prompt, rendered.encode())
+        scratch_dir = None
+        staged_inputs = []
         cwd = req.worktree if writes else self._cwd
         pgids: set[int] = set()
         store = None
@@ -506,6 +509,18 @@ class CliAdapter:
                 self._forward(line, consumer)
 
         try:
+            self._fs.write(prompt, rendered.encode())
+            if req.isolated:
+                scratch_dir = self._config.state_dir / "doc-scratch" / uuid4().hex
+                self._fs.mkdir(scratch_dir)
+                cwd = scratch_dir
+                for item in req.isolated_inputs:
+                    try:
+                        staged = self._redactor.scrub(item.content.decode()).encode()
+                    except UnicodeDecodeError:
+                        staged = item.content
+                    self._fs.write(cwd / item.rel_path, staged)
+                    staged_inputs.append((item, staged))
             env = self.call_env(writes)
             if capture is not None:
                 store = EvidenceStore(self._config.state_dir, self._fs, self._fs.read_bytes, self._fs.size, self._redactor.scrub)
@@ -516,9 +531,12 @@ class CliAdapter:
                     suffix += 1
                     key = f"{capture.key}#{suffix}"
                 _, group, run_seq, surface, attempt, call = capture.key.split("/")
-                tree_before = await capture.git.tree_id(cwd, index)
-                main_sha = await capture.git.rev_parse(cwd, "main")
-                base_sha = await capture.git.rev_parse(cwd, "HEAD")
+                repo = None
+                if not req.isolated:
+                    tree_before = await capture.git.tree_id(cwd, index)
+                    main_sha = await capture.git.rev_parse(cwd, "main")
+                    base_sha = await capture.git.rev_parse(cwd, "HEAD")
+                    repo = {"main_sha": main_sha, "base_sha": base_sha, "tree_before": tree_before}
                 started = capture.clock()
                 start_data = {
                     "schema": "clutch.evidence.call/1.0",
@@ -553,13 +571,15 @@ class CliAdapter:
                         "cwd": str(cwd),
                         "timeout_s": int(self._timeout),
                         "writes": writes,
-                        "isolated": False,
-                        "conduct_file": conduct_file(self.provider.name),
+                        "isolated": req.isolated,
+                        "conduct_file": None if req.isolated else conduct_file(self.provider.name),
                     },
-                    "repo": {"main_sha": main_sha, "base_sha": base_sha, "tree_before": tree_before},
+                    "repo": repo,
                     "prompt": {"blob": store.put_blob(rendered.encode()), "chars": len(rendered), "bytes": len(rendered.encode())},
                     "clock": {"wall_start": render_ts(started), "mono_start_ns": int(started.timestamp() * 10**9)},
                 }
+                if req.isolated:
+                    start_data["isolated_inputs"] = [{"path": item.rel_path, "kind": item.kind, "blob": store.put_blob(staged), "bytes": len(staged)} for item, staged in staged_inputs]
                 store.write_record(key, "start", start_data)
                 start_written = True
             rc, out, err = await self._exec.run(
@@ -667,6 +687,8 @@ class CliAdapter:
                         },
                     )
             finally:
+                if scratch_dir is not None:
+                    self._fs.rmtree(scratch_dir)
                 self._fs.remove(prompt)
                 self._fs.remove(index)
 
