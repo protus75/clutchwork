@@ -10,27 +10,22 @@ kind: feature
 
 ## Context
 - docs/training-backup-plan.md
-- clutch/training.py::render
 - clutch/training.py::index_files
+- clutch/index.py::index_dir
 - clutch/config.py::TrainingData
 - clutch/config.py::Config
 - clutch/config.py::_find_null
 - clutch/config.py::load_config
-- clutch/git.py::Git
-- tests/git_fake.py::GitFake
+- clutch/git.py::Git._call
 - tests/unit/test_git_fake.py
 - tests/integration/test_git_fake_adoption.py
 - clutch/statedb.py::default_data_dir
-- clutch/evidence/store.py::EvidenceStore
+- clutch/evidence/store.py::EvidenceStore.__init__
 - clutch/__main__.py::_command
-- clutch/__main__.py::_parser
-- clutch/__main__.py::main
 - pyproject.toml
-- clutch/docs/host-running.md
 - clutch/docs/host-contract.md#Complete field inventory
 - clutch/docs/host-training.md
-- docs/how-clutch-works.md#2.1 Verbs
-- README.md
+- README.md#Observe and decide
 - tests/unit/test_main_help.py
 - tests/unit/test_host_running.py
 - tests/unit/test_readme.py
@@ -69,15 +64,15 @@ Today training exports and evidence live only on the local machine; operators ha
 - tests: `tests/unit/test_backup.py`
 - post-merge source of truth: `clutch/backup.py`
 
-### Backup configuration (`clutch/config.py`, `clutch/docs/host-contract.md`, `pyproject.toml`)
+### Backup configuration (`clutch/config.py`, `clutch/docs/host-contract.md`, `pyproject.toml`, `uv.lock`)
 - disposition: extend
-- owner: clutch/config.py, clutch/docs/host-contract.md, pyproject.toml
+- owner: clutch/config.py, clutch/docs/host-contract.md, pyproject.toml, uv.lock
 - consumers: `clutch/__main__.py`, `clutch/backup.py`, `tests/integration/test_host_contract.py`, `tests/integration/test_backup_packaging.py`
-- observable change: Add `Backup(StrictModel)` (`remote: NonBlank = "gdrive:clutch-training"`, `project: NonBlank | None = None`, `rclone_config: PathField | None = None`) and `backup: Backup = Backup()` on `Config` in `clutch/config.py`, resolving a relative `rclone_config` against `base` (after `.expanduser()`) in `Config._resolve_paths`; add `backup` to `Config.defaults` and a `Backup` block to `config-fields` in `clutch/docs/host-contract.md`; add `backup = ["rclone-bin"]` under `[project.optional-dependencies]` in `pyproject.toml`. Explicit `null` at both top-level (`backup: null`) and nested (`backup.project: null`, `backup.rclone_config: null`) levels is refused by `clutch/config.py::load_config` via its recursive `_find_null(raw, "")` check before `Config.model_validate`.
+- observable change: Add `Backup(StrictModel)` (`remote: NonBlank = "gdrive:clutch-training"`, `project: NonBlank | None = None`, `rclone_config: PathField | None = None`) and `backup: Backup = Backup()` on `Config` in `clutch/config.py`, resolving a relative `rclone_config` against `base` (after `.expanduser()`) in `Config._resolve_paths`; add `backup` to `Config.defaults` and a `Backup` block to `config-fields` in `clutch/docs/host-contract.md`; add `backup = ["rclone-bin"]` under `[project.optional-dependencies]` in `pyproject.toml` and regenerate `uv.lock` in sync so unfrozen `uv run` in Check and Merge leaves a clean worktree. Explicit `null` at both top-level (`backup: null`) and nested (`backup.project: null`, `backup.rclone_config: null`) levels is refused by `clutch/config.py::load_config` via its recursive `_find_null(raw, "")` check before `Config.model_validate`.
 - compatibility: `backup` is optional with defaults, so all existing `config.yaml` files remain valid and explicit `null` remains refused via `_find_null`.
-- acceptance: `Config().backup` defaults to `Backup(remote="gdrive:clutch-training", project=None, rclone_config=None)`, blank/nested-null/unknown keys are refused with `ConfigError`, `pyproject.toml` declares the `backup` extra, and `clutch/docs/host-contract.md` `config-fields` matches `Config` and `Backup` under `inventory()`.
+- acceptance: `Config().backup` defaults to `Backup(remote="gdrive:clutch-training", project=None, rclone_config=None)`, blank/nested-null/unknown keys are refused with `ConfigError`, `pyproject.toml` declares the `backup` extra with `uv.lock` regenerated in sync, and `clutch/docs/host-contract.md` `config-fields` matches `Config` and `Backup` under `inventory()`.
 - tests: `tests/unit/test_backup.py`, `tests/integration/test_backup_packaging.py`
-- post-merge source of truth: `clutch/config.py`, `clutch/docs/host-contract.md`, `pyproject.toml`
+- post-merge source of truth: `clutch/config.py`, `clutch/docs/host-contract.md`, `pyproject.toml`, `uv.lock`
 
 ### Git remote URL lookup (`clutch/git.py`, `tests/git_fake.py`)
 - disposition: extend
@@ -93,7 +88,7 @@ Today training exports and evidence live only on the local machine; operators ha
 - disposition: extend
 - owner: clutch/__main__.py, clutch/docs/host-running.md, clutch/docs/host-training.md, docs/how-clutch-works.md, README.md
 - consumers: operators running `clutch backup install|setup|probe|run`, `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/integration/test_engine_text_verbs.py`
-- observable change: Add top-level `backup` group in `clutch/__main__.py` with `_command`-registered subcommands `install`, `setup`, `probe`, and `run` (`--evidence`, `--dry-run`, `--data-dir PATH`), add `backup install|setup|probe` to the pre-`load_config` exemption in `main()`, add `"backup": handle_backup` to `handlers`, and wire `backup run` to `EvidenceStore(data_dir, ...)` (where `data_dir = args.data_dir or default_data_dir(env)`, with zero silent fallback to `config.state_dir`), `index = training.index_files(config.state_dir / "index.duckdb", checkout.fs.size)`, and `box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages()`. Document all four verbs in `clutch/docs/host-running.md`, `docs/how-clutch-works.md`, `README.md`, and add a `## Google Drive backup` section to `clutch/docs/host-training.md`.
+- observable change: Add top-level `backup` group in `clutch/__main__.py` with `_command`-registered subcommands `install`, `setup`, `probe`, and `run` (`--evidence`, `--dry-run`, `--data-dir PATH`), add `backup install|setup|probe` to the pre-`load_config` exemption in `main()`, add `"backup": handle_backup` to `handlers`, and wire `backup run` to `EvidenceStore(data_dir, ...)` (where `data_dir = args.data_dir or default_data_dir(env)`, with zero silent fallback to `config.state_dir`), `file_index = training.index_files(index.index_dir(repo, env=env), checkout.fs.size)`, and `box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages()`. Document all four verbs in `clutch/docs/host-running.md`, `docs/how-clutch-works.md`, `README.md`, and add a `## Google Drive backup` section to `clutch/docs/host-training.md`.
 - compatibility: Purely additive CLI group; `clutch/help.py` covers only VS Code extension / dashboard surfaces (`tests/unit/test_help.py::test_vocabularies_covered` checks only extension vocabularies and `tests/integration/test_help.py` checks `vscode-clutchwork/package.json`), so CLI-only `backup` verbs need no `clutch/help.py` entry.
 - acceptance: `clutch backup install|setup|probe|run` parse, print help/examples, execute through injected seams (`install|setup|probe` without `config.yaml`, `run` against `data_dir` without fallback), and `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/unit/test_help.py`, `tests/integration/test_engine_text_verbs.py`, and `tests/integration/test_backup_packaging.py` all pass.
 - tests: `tests/unit/test_backup.py`, `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/unit/test_help.py`, `tests/integration/test_engine_text_verbs.py`, `tests/integration/test_backup_packaging.py`
@@ -103,6 +98,8 @@ Today training exports and evidence live only on the local machine; operators ha
 In:
 - `pyproject.toml`:
   - Add `backup = ["rclone-bin"]` under `[project.optional-dependencies]`. Nothing else changes in `pyproject.toml`.
+- `uv.lock`:
+  - Regenerate and commit `uv.lock` alongside `pyproject.toml` when adding `backup = ["rclone-bin"]` so unfrozen `uv run` in Check and Merge leaves a clean worktree.
 - `clutch/config.py`:
   - Add `Backup(StrictModel)` with `remote: NonBlank = "gdrive:clutch-training"`, `project: NonBlank | None = None`, and `rclone_config: PathField | None = None`.
   - Add `backup: Backup = Backup()` to `Config`.
@@ -152,7 +149,7 @@ In:
   - Add `handle_backup()` in `main(...)`:
     - For `backup install`: runs `backup.install_rclone(exec_=exec_ or SubprocessExec(), env=env, cwd=repo)` and prints the rclone version.
     - For `backup setup` and `backup probe`: reads `Backup()` defaults, or loads `load_config(args.config, cwd=repo).backup` when `(args.config or repo / "config.yaml").is_file()` (so a present but invalid config still fails closed). `setup` prompts interactively for client ID and client secret via `terminal` / `getpass`, refusing non-interactive stdin unless `terminal` is injected, and never accepts client secret as a CLI flag.
-    - For `backup run`: runs after `load_config` with `checkout`; enforces `config.training_data.require_enabled()`; sets `data_dir = args.data_dir if args.data_dir is not None else default_data_dir(env)` and ALWAYS builds `EvidenceStore(data_dir, checkout.fs, checkout.fs.read_bytes, checkout.fs.size, redactor.scrub)` with zero silent fallback to `config.state_dir`; loads `index = training.index_files(config.state_dir / "index.duckdb", checkout.fs.size)` and `box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages()` (matching `handle_training()`); calls `backup.run_backup(...)` with all 7 default kinds, prints counts and remote path, and returns 0.
+    - For `backup run`: runs after `load_config` with `checkout`; enforces `config.training_data.require_enabled()`; sets `data_dir = args.data_dir if args.data_dir is not None else default_data_dir(env)` and ALWAYS builds `EvidenceStore(data_dir, checkout.fs, checkout.fs.read_bytes, checkout.fs.size, redactor.scrub)` with zero silent fallback to `config.state_dir`; loads `file_index = training.index_files(index.index_dir(repo, env=env), checkout.fs.size)` and `box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages()` (matching `handle_training()`); calls `backup.run_backup(...)` with all 7 default kinds, prints counts and remote path, and returns 0.
   - Handle `BackupError` (printing `clutch backup: {exc.message} -- {exc.paved_road}`) and `RcloneError` (printing `clutch backup: {exc} -- check rclone installation and remote configuration, then retry clutch backup`) in `main(...)`'s refusal handler returning exit 2.
   - Nothing else changes in `clutch/__main__.py`.
 - Documentation updates (Check owns `clutch:meta` header refresh automatically; none of the Verification tests check `clutch:meta` hashes):
@@ -182,6 +179,7 @@ In:
     - Named test `test_cli_backup_run_uses_data_dir_without_fallback` verifying `clutch backup run` uses `--data-dir` (or `default_data_dir(env)` when omitted) for `EvidenceStore`, never silently falls back to `config.state_dir`, and passes `index` and `box_messages` through to `run_backup`.
 - Create `tests/integration/test_backup_packaging.py` (read-only repo-file checks anchored on `Path(__file__).resolve().parents[2]`, zero disk writes or subprocesses):
   - Asserts `pyproject.toml` declares `backup = ["rclone-bin"]` under `[project.optional-dependencies]`.
+  - Asserts `uv.lock` (parsed via `tomllib` from `Path(__file__).resolve().parents[2] / "uv.lock"`) lists `rclone-bin` under the `clutchwork` package's `optional-dependencies.backup`.
   - Asserts `clutch/docs/host-contract.md` `config-fields` YAML block satisfies `inventory(Config, rows["Config"])` and `inventory(Backup, rows["Backup"])` with `Backup` present in `rows`.
   - Asserts `clutch/docs/host-training.md` includes `## Google Drive backup` documenting `clutch backup` verbs and `drive.file`.
 
@@ -193,6 +191,7 @@ Out:
 
 ## Scope fence
 - pyproject.toml
+- uv.lock
 - clutch/config.py
 - clutch/git.py
 - tests/git_fake.py
@@ -208,7 +207,7 @@ Out:
 - tests/integration/test_backup_packaging.py
 
 ## Acceptance criteria
-1. `pyproject.toml` declares `backup = ["rclone-bin"]` under `[project.optional-dependencies]` (not omitted or misspelled), verified by `./dev.py test tests/integration/test_backup_packaging.py`.
+1. `pyproject.toml` declares `backup = ["rclone-bin"]` under `[project.optional-dependencies]` (not omitted or misspelled) and `uv.lock` is regenerated and committed in sync with `pyproject.toml` so unfrozen `uv run` leaves a clean worktree, verified by `./dev.py test tests/integration/test_backup_packaging.py`.
 2. `clutch/config.py` defines `Backup` with defaults `remote="gdrive:clutch-training"`, `project=None`, `rclone_config=None`, refuses blank/nested-null/unknown keys via `_find_null` and strict validation (not silently accepting them), and `clutch/docs/host-contract.md` `config-fields` matches `Config` and `Backup` under `inventory()`, verified by `./dev.py test tests/unit/test_backup.py tests/integration/test_backup_packaging.py`.
 3. `clutch/rclone.py` runs `rclone` strictly via argv lists through `ProcessExec` (never `shell=True`), resolves `rclone_bin` before `PATH`, raises `RcloneNotFound` with a paved road naming `clutch backup install` when absent (not a raw `FileNotFoundError`), and passes `--immutable` and `--ignore-existing` on `copyto`, verified by `./dev.py test tests/unit/test_backup.py`.
 4. `clutch/backup.py` partitions backups by `project_id` and per-clone `clone_id` so two clones of the same repo never share a `clones/<clone-id>/` remote path, computes `record_key` without the record body so repeated runs or extra body fields upload zero duplicates, rebuilds a missing local index cache from remote `index/*.txt`, uploads each batch `.jsonl` strictly before its index `.txt`, performs zero uploads or state writes on `--dry-run`, uploads `--evidence` blobs with `--ignore-existing` and per-clone call records with `--immutable --ignore-existing` (skipping immutable conflicts instead of overwriting), and writes `client_secret` only to the rclone config file (never on argv), verified by `./dev.py test tests/unit/test_backup.py`.
