@@ -1,0 +1,6 @@
+{"ts": "2026-12-31T14:00:12.755007+00:00", "event": "llm_call", "stem": "triage", "attempt": 200, "surface": "triage", "call_seq": 1, "call_key": "llm/triage/1237/triage/200/1"}
+{"ts": "2026-12-31T14:00:50.667023+00:00", "event": "stage_end", "stem": "triage", "attempt": 200, "surface": "triage", "outcome": "ok", "run_seq": 1237, "calls": 1}
+{"ts": "2026-12-31T14:03:59.646729+00:00", "event": "stage_start", "stem": "author", "attempt": 1237, "surface": "author", "run_seq": 200, "stuck_budget": 900.0}
+{"ts": "2026-12-31T14:03:59.649404+00:00", "event": "worker_failure", "error": "rendered prompt is 404381 characters, over the bound 400000"}
+{"ts": "2026-12-31T14:03:59.717161+00:00", "event": "serve_cleanup_failed", "error": "rendered prompt is 404381 characters, over the bound 400000"}
+{"ts": "2026-12-31T14:03:59.780370+00:00", "event": "engine_stop", "verb": "serve", "pid": 2184185, "outcome": "error: RenderOverBound"}
