@@ -1,0 +1,150 @@
+---
+state: draft
+source: human
+priority: P2
+kind: feature
+---
+
+## Depends on
+- doc-facet-registry
+- isolated-readonly-call
+- panel-combiners
+
+## Context
+- docs/document-agent/plan.md#3. Surfaces and isolation
+- docs/document-agent/plan.md#4. Review lenses
+- docs/CLUTCH_FEEDBACK.md#4.3 Systemic Root-Cause Grouping
+- clutch/artifacts.py::Finding
+- clutch/artifacts.py::ReviewVerdict
+- clutch/panel.py::MergedFinding
+- clutch/panel.py::findings_union
+- clutch/specs/__init__.py::ENGINE_LLM_SURFACES
+- clutch/specs/__init__.py::load_spec
+- clutch/driver.py::LlmStage
+- clutch/driver.py::Driver.run_panel
+- clutch/docs_agent/facets.py::FacetSpec
+- clutch/docs_agent/facets.py::resolve_selection
+- clutch/observe.py::STEP_NAMES
+- clutch/help.py
+- docs/how-clutch-works.md#15. Documents
+
+## On-demand
+- clutch/providers.py
+- vscode-clutchwork/extension.js
+- tests/integration/test_closed_sets.py
+
+## Goal / Why
+Deliver release `0.9.0` roadmap row 78 (`doc-review-runner`): add the generic `doc_review` LLM surface over `clutch/specs/doc/lens.md`, the multi-stage document review runner in `clutch/docs_agent/review.py` built on `Driver.run_panel` and `clutch/panel.py`, the location/verdict/accounting reply gates and structured/Markdown report, and `docs/CLUTCH_FEEDBACK.md` §4.3 `scope: "systemic" | "page"` root-cause finding rollup in `clutch/panel.py::findings_union`.
+
+Without this runner, document review lenses (`doc-lenses-from-owner-prompts`, `doc-lens-automatable`) have no engine surface, no stage orchestrator over isolated read-only panels, no accounting gate preventing synthesis from silently dropping panelist findings, and no systemic root-cause grouping in `findings_union`.
+
+## Boundary contract
+### Document review surface and spec resolution
+- disposition: extend
+- owner: clutch/specs/__init__.py, clutch/providers.py, clutch/observe.py, clutch/help.py, vscode-clutchwork/extension.js
+- consumers: clutch/docs_agent/review.py, clutch/providers.py, clutch/observe.py, clutch/help.py, vscode-clutchwork/extension.js
+- observable change: add `"doc_review"` to `ENGINE_LLM_SURFACES`, `STEP_NAMES` (`"Doc review"`), `clutch/help.py` step topics (linked to `docs/how-clutch-works.md#15-documents`), and `vscode-clutchwork/extension.js` `icons` (`doc_review_start`/`doc_review_ok`/`doc_review_failed` using codicon `book`); add `SURFACE_SPEC_PATHS` and `spec_relpath(surface)` in `clutch/specs/__init__.py` mapping `"doc_review"` to `"doc/lens.md"`; update `clutch/providers.py::spec_version(surface, *, specs_dir=None)` and `start_data["engine"]["spec"]` to use `spec_relpath(surface)`; add `clutch/specs/doc/lens.md` (`llm_surface: doc_review`, `tier: high`, `effort: high`, `version: "1.0"`).
+- compatibility: existing surfaces keep `<surface>.md` resolution and existing `spec_version(surface)` callers work unchanged.
+- acceptance: `lint_spec` accepts `clutch/specs/doc/lens.md`, `spec_relpath("doc_review") == "doc/lens.md"`, `spec_version("doc_review")` returns `"1.0"`, and `test_step_names_cover_surfaces.py`, `test_step_icons.py`, `test_help.py`, and `test_closed_sets.py` pass.
+- tests: unit tests in `tests/unit/test_doc_review_runner.py` and integration tests in `tests/integration/test_doc_review_runner.py`, `tests/integration/test_closed_sets.py`, `tests/integration/test_step_icons.py`, `tests/integration/test_help.py`.
+- post-merge source of truth: clutch/specs/__init__.py, clutch/specs/doc/lens.md, clutch/providers.py, clutch/observe.py, clutch/help.py, vscode-clutchwork/extension.js
+
+### Systemic root-cause finding fields and `findings_union` rollup
+- disposition: extend
+- owner: clutch/artifacts.py, clutch/panel.py
+- consumers: clutch/stages.py, clutch/scorecard.py, clutch/docs_agent/review.py
+- observable change: add optional fields `scope: Literal["systemic", "page"] | None = None`, `root_path: NonBlank | None = None`, and `affected_count: Annotated[int, Field(ge=1)] | None = None` to `Finding` with validation (`root_path` requires `scope in ("systemic", "page")`; `affected_count` requires `scope == "systemic"`); add `affected_paths: list[str] = Field(default_factory=list)` to `MergedFinding`; extend `findings_union` so findings with non-null `root_path` collapse by `(code, root_path)` into one `scope="systemic"` finding (`path=root_path`, `root_path=root_path`, `affected_count=max(len(affected_paths), max_reported_affected_count)`) while preserving distinct per-page paths in `MergedFinding.affected_paths`, per-page messages, and panel-member attribution in `MergedFinding.members`, and add optional `verdict_order: Sequence[str] | None = None` to `findings_union` for safest-first verdict selection over arbitrary closed verdict vocabularies (defaulting to the existing `approve` < `snag` < `rma` order).
+- compatibility: all three `Finding` fields and `MergedFinding.affected_paths` and `verdict_order` default to `None` / `[]`, so existing `Finding`, `ReviewVerdict`, `findings_union`, and `scorecard` callers behave identically.
+- acceptance: `findings_union` collapses repeated page findings sharing `(code, root_path)` into one systemic finding with `affected_count`, `affected_paths`, per-page messages, and member indexes preserved, while non-`root_path` findings keep exact existing `(code, path)` + `line` behavior.
+- tests: unit tests in `tests/unit/test_doc_review_runner.py` and existing `tests/unit/test_panel_combiners.py`.
+- post-merge source of truth: clutch/artifacts.py, clutch/panel.py
+
+### Document review runner
+- disposition: create
+- owner: clutch/docs_agent/review.py
+- consumers: upcoming lens and CLI/MCP tickets (`doc-lenses-from-owner-prompts`, `doc-lens-automatable`, `mcp-doc-tools`)
+- closest existing: `clutch/stages.py::review` (hardcoded to code-diff `ReviewVerdict` and repo worktree) and `clutch/docs_agent/facets.py` (facet registry/loader only, no stage execution or reply gating)
+- earning reason: owns the multi-stage isolated document review orchestration (lens role/schema parsing, `doc_review` stage execution over `Driver.run_panel`/`Driver.run`, location/verdict/accounting gates, `DocReviewReport`, and Markdown report rendering) consumed by all document review lenses and CLI/MCP entrypoints.
+- observable change: add `clutch/docs_agent/review.py` providing `DocReviewError`, `DocFinding`, `PanelistReply`, `SynthesisCluster`, `DroppedFinding`, `SynthesisReply`, `StageTrace`, `DocReviewReport`, `parse_lens_sections`, `check_locations`, `check_verdict`, `check_accounting`, `run_doc_review`, and `render_report_markdown`.
+- compatibility: additive module in `clutch/docs_agent/`.
+- acceptance: `run_doc_review` executes multi-stage panel-then-synthesis lenses and direct `findings_union` panel lenses via `Driver.run_panel`/`Driver.run` with `isolated=True` and declared `IsolatedInput` files, enforces location/verdict/accounting gates via `LlmStage.review` (triggering `Driver` re-prompts on failure), ranks synthesis clusters (blocking first, then descending agreement), and renders a Markdown report with model/provider attribution.
+- tests: unit tests in `tests/unit/test_doc_review_runner.py` (using `tmp_path` and in-memory fakes) and integration tests in `tests/integration/test_doc_review_runner.py`.
+- post-merge source of truth: clutch/docs_agent/review.py
+
+## Scope in / Scope out
+### Scope in
+- `clutch/specs/__init__.py`: add `"doc_review"` to `ENGINE_LLM_SURFACES`; add `SURFACE_SPEC_PATHS: dict[str, str] = {"doc_review": "doc/lens.md"}` and `spec_relpath(surface: str) -> str` returning `SURFACE_SPEC_PATHS.get(surface, f"{surface}.md")`.
+- `clutch/specs/doc/lens.md`: create the generic `doc_review` prompt spec (`llm_surface: doc_review`, `tier: high`, `effort: high`, `version: "1.0"`, sections `Role`, `Task`, `Inputs`, `Output format`, `On-failure`, data blocks `role_prompt`, `schema`, `inputs_manifest`, `retry_findings`, and the JSON first-character instruction).
+- `clutch/providers.py`: update `spec_version(surface: str, *, specs_dir: Path | None = None) -> str` and `start_data["engine"]["spec"]` to use `spec_relpath(surface)` so `doc_review` resolves `doc/lens.md` and unit tests can pass `specs_dir=tmp_path`.
+- `clutch/observe.py`: add `"doc_review": "Doc review"` to `STEP_NAMES`.
+- `clutch/help.py`: add `"doc_review"` to the `"step"` help topic linked to `"15. Documents"`.
+- `vscode-clutchwork/extension.js`: add `doc_review_start`, `doc_review_ok`, `doc_review_failed` to `icons` using codicon `book`.
+- `clutch/artifacts.py`: add optional `scope: Literal["systemic", "page"] | None = None`, `root_path: NonBlank | None = None`, and `affected_count: Annotated[int, Field(ge=1)] | None = None` to `Finding` with model validation (`root_path` requires `scope in ("systemic", "page")`; `affected_count` requires `scope == "systemic"`).
+- `clutch/panel.py`:
+  - Add `affected_paths: list[str] = Field(default_factory=list)` to `MergedFinding`.
+  - Extend `findings_union` with optional `verdict_order: Sequence[str] | None = None` (when supplied, safest-first verdict selection picks the reply verdict with the smallest index in `verdict_order`, raising `ValueError` if a reply verdict is absent from `verdict_order`; when `None`, preserves existing `{"approve": 0, "snag": 1, "rma": 2}` max order).
+  - Extend `findings_union` so findings with non-null `root_path` group by `(finding.code, finding.root_path)` into a rolled-up finding with `scope="systemic"`, `path=finding.root_path`, `root_path=finding.root_path`, `line=None` when multiple distinct paths or lines collapse, `affected_count=max(len(affected_paths), max_reported_affected_count)`, per-page evidence preserved in `MergedFinding.affected_paths` and `finding.message` (prefixing `f"{finding.path}: "` when `finding.path` differs from `finding.root_path`), and all reporting member indexes in `MergedFinding.members`. Findings with `root_path is None` keep exact existing `(code, path)` + `line` grouping.
+- `clutch/docs_agent/review.py`:
+  - `DocReviewError(ValueError)` with actionable paved-road messages.
+  - `parse_lens_sections(facet: FacetSpec) -> tuple[dict[str, str], dict[str, str]]`: extracts `## Role: <role>` (required for every stage role in `facet.stages`) and optional `## Schema: <role>` sections from `facet.body`, refusing missing role sections with a paved road.
+  - Parameter resolution for `facet.params`: maps `document` param values to the staged document filename, requires caller-supplied values for `required` params (refusing missing params with `DocReviewError`), and substitutes `<PARAM>` placeholders in role prompts.
+  - Reply models (`FrozenModel`): `DocFinding`, `PanelistReply`, `SynthesisCluster`, `DroppedFinding`, `SynthesisReply`, `StageTrace`, `DocReviewReport`.
+  - Pure reply gates returning `list[Finding]`:
+    - `check_locations(findings_or_clusters, document_text: str) -> list[Finding]`: every finding/cluster `location` must cite a Markdown heading (by text or slug, case-insensitive) or valid line/range (`1..line_count`) present in `document_text`; otherwise fails with code `"doc_location"`.
+    - `check_verdict(verdict: str | None, allowed: Sequence[str], *, required: bool) -> list[Finding]`: refuses missing required verdict or any verdict not in `allowed` with code `"doc_verdict"`.
+    - `check_accounting(reply: SynthesisReply, expected_ids: Sequence[str]) -> list[Finding]`: verifies every expected panel finding ID appears **exactly once** across `clusters[*].finding_ids`, `findability[*].finding_ids`, `low_confidence[*].finding_ids`, and `dropped[*].finding_id`, failing with code `"doc_accounting"` on any missing, duplicated, or unknown ID.
+  - `run_doc_review(...)`: async runner taking `driver: Driver`, `lens: str`, `document_name: str`, `document_text: str`, plus optional `params`, `render_artifacts: Sequence[IsolatedInput] = ()`, `panel_count: int | None = None` (refusing `< 2` with `DocReviewError`), `extra_facets`, `specs_dir: Path | None = None`, `doc_specs_dir: Path | None = None`, `tier: AgentTier = "high"`, `effort: AgentEffort = "high"`, `stuck_budget: float = 600.0`, `subject: str | None = None`.
+    - Resolves trigger `"review"` and `review/<lens>` via `resolve_selection`.
+    - Runs each stage in `facet.stages` via `driver.run_panel` (when effective count > 1) or `driver.run` (when count == 1) with `LlmStage(surface="doc_review", ..., isolated=stage["isolated"], review=...)`, passing only the `IsolatedInput` files declared in `stage["sees"]` (`"document"` -> document + `render_artifacts`; `"stage.<k>"` -> per-member JSON files with member-namespaced finding IDs `m<idx>:<id>` plus `stage-<k>/panel-union.json`).
+    - Combines multi-member panel stages with `clutch/panel.py::findings_union` (mapping `DocFinding` to `Finding` and preserving `scope`/`root_path`/`affected_count`) to record `PanelFacts` (including provider/model identity, `agreement_kind`, dropped members, and systemic rollup).
+    - Supports both panel-then-synthesis lenses (final stage sees a prior stage and emits `SynthesisReply` gated by `check_locations`, `check_verdict`, and `check_accounting`, with clusters ranked blocking-first then descending agreement count) and direct `findings_union` panel lenses (no synthesis stage; combines panelist replies directly with safest-first `verdict_order=facet.verdicts`).
+    - Raises `DocReviewError` with a paved road if a stage fails (`outcome != "ok"`) or all panel members are dropped.
+  - `render_report_markdown(report: DocReviewReport) -> str`: pure deterministic Markdown renderer including lens, document, verdict, summary, panel member provider/model table and `agreement_kind`, ranked clusters (with agreement, location, systemic `root_path`/`affected_count` when present), findability list, low-confidence tail, dropped findings with reasons, and disagreements.
+- `docs/how-clutch-works.md`: update `## 15. Documents` to document `doc_review`, `clutch/specs/doc/lens.md`, `clutch/docs_agent/review.py` on `clutch/panel.py`, the location/verdict/accounting gates, and systemic root-cause finding rollup in `findings_union`.
+- `tests/integration/test_closed_sets.py`: add `"doc_review"` to the expected `specs.ENGINE_LLM_SURFACES` set.
+- `tests/unit/test_doc_review_runner.py` and `tests/integration/test_doc_review_runner.py`: new unit and integration test modules.
+
+### Scope out
+- Built-in review lens facet files (`scope`, `viability`, `buildability`, `compression`, `rules`, `web-page`, `web-set`) — owned by `doc-lenses-from-owner-prompts` (row 79) and `doc-lens-automatable` (row 80).
+- `clutch doc review` CLI subcommand or `clutch_doc_*` MCP tools — deferred to `doc-lenses-from-owner-prompts` / `mcp-doc-tools` (row 245); do not edit `clutch/__main__.py` or `clutch/mcp.py`.
+- `documents:` config block in `clutch/config.py` — owned by `doc-render` (row 83).
+- `docset.yaml` manifest parsing or Stage 0 render artifact producers — owned by `docset-manifest` (row 76).
+
+## Scope fence
+- clutch/artifacts.py
+- clutch/panel.py
+- clutch/specs/__init__.py
+- clutch/specs/doc/lens.md
+- clutch/providers.py
+- clutch/observe.py
+- clutch/help.py
+- vscode-clutchwork/extension.js
+- clutch/docs_agent/review.py
+- docs/how-clutch-works.md
+- tests/integration/test_closed_sets.py
+- tests/unit/test_doc_review_runner.py
+- tests/integration/test_doc_review_runner.py
+
+## Acceptance criteria
+1. `clutch/specs/doc/lens.md` exists, declares `llm_surface: doc_review`, `tier: high`, `effort: high`, `version: "1.0"`, and passes `lint_spec` and `load_spec` with `ENGINE_LLM_SURFACES` including `"doc_review"`; `spec_relpath("doc_review") == "doc/lens.md"` and `spec_version("doc_review") == "1.0"` (not raising `FileNotFoundError` for `doc_review.md`), checked by `./dev.py test tests/unit/test_doc_review_runner.py tests/integration/test_doc_review_runner.py tests/integration/test_closed_sets.py`.
+2. `"doc_review"` is present in `clutch/observe.py::STEP_NAMES`, `clutch/help.py` step topics (resolving cleanly against `docs/how-clutch-works.md#15-documents`), and `vscode-clutchwork/extension.js` `icons` with a distinct icon, checked by `./dev.py test tests/unit/test_step_names_cover_surfaces.py tests/unit/test_help.py tests/integration/test_step_icons.py tests/integration/test_help.py`.
+3. `clutch/artifacts.py::Finding` accepts optional `scope` (`"systemic" | "page"`), `root_path`, and `affected_count` (>= 1), rejecting `root_path` without `scope` and rejecting `affected_count` when `scope != "systemic"` (while existing `Finding` construction without these fields stays valid), checked by `./dev.py test tests/unit/test_doc_review_runner.py`.
+4. `clutch/panel.py::findings_union` collapses repeated page findings sharing `(code, root_path)` into a single `scope="systemic"` finding with `path == root_path`, `root_path == root_path`, `affected_count` reflecting the collapsed pages, distinct per-page paths in `MergedFinding.affected_paths`, per-page messages preserved, and all reporting member indexes in `MergedFinding.members` (not emitting duplicate per-page findings or dropping member attribution), while non-`root_path` findings preserve existing `(code, path)` + `line` grouping and `verdict_order` selects safest-first over custom verdicts, checked by `./dev.py test tests/unit/test_doc_review_runner.py tests/unit/test_panel_combiners.py`.
+5. `clutch/docs_agent/review.py` pure gates reject findings with nonexistent headings or out-of-range lines (`doc_location`), reject verdicts outside `facet.verdicts` (`doc_verdict`), and reject synthesis replies that omit, duplicate, or invent any panel finding ID (`doc_accounting`) while accepting replies where every panel finding ID appears exactly once across `clusters`, `findability`, `low_confidence`, and `dropped`, checked by `./dev.py test tests/unit/test_doc_review_runner.py`.
+6. `run_doc_review` executes both (a) a multi-panelist -> synthesis lens and (b) a direct `findings_union` panel lens using `Driver.run_panel`/`Driver.run` with `isolated=True` and only declared `IsolatedInput` files (document + optional `render_artifacts` for panelists; document + stage outputs for synthesis, never conduct files or unrelated files), triggers a `Driver` re-prompt when synthesis fails `check_accounting` and succeeds on the repaired reply, records `PanelFacts` with provider/model identity and `agreement_kind`, refuses `panel_count < 2` and missing `required` params with `DocReviewError`, ranks clusters blocking-first then descending agreement, and renders a Markdown report via `render_report_markdown`, checked by `./dev.py test tests/unit/test_doc_review_runner.py tests/integration/test_doc_review_runner.py`.
+7. `tests/unit/test_doc_review_runner.py` reads and writes disk only under `tmp_path` (no repo-file reads, subprocesses, or network calls) and satisfies `[coverage.files]` / default coverage floors for every edited module, and `docs/how-clutch-works.md` `## 15. Documents` documents `doc_review`, `specs/doc/lens.md`, the stage runner and gates, and systemic rollup in `findings_union`, checked by `./dev.py test tests/unit/test_doc_review_runner.py tests/integration/test_doc_review_runner.py`.
+
+## Verification
+```
+./dev.py test tests/unit/test_doc_review_runner.py tests/unit/test_panel_combiners.py tests/unit/test_specs.py tests/unit/test_step_names_cover_surfaces.py tests/unit/test_help.py tests/integration/test_doc_review_runner.py tests/integration/test_closed_sets.py tests/integration/test_step_icons.py tests/integration/test_help.py
+```
+
+## Definition of rejected
+- Any existing `Finding`, `ReviewVerdict`, `findings_union`, or `spec_version` caller outside the fence breaks or changes behavior for non-systemic findings.
+- `run_doc_review` runs any isolated stage without `isolated=True`, leaks conduct files or prior review reports into `isolated_inputs`, or bypasses `Driver.run_panel` / `clutch/panel.py` with a duplicate fan-out or combiner.
+- Synthesis can pass with a missing, duplicated, or invented panel finding ID.
+- Any new unit test under `tests/unit/` reads a tracked repository file instead of `tmp_path`/fakes, or any new test is added to one of the 7 hot test files.
+
+## Time budget
+- expected: 18m
+- stuck: 36m
