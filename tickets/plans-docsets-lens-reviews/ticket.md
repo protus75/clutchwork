@@ -17,6 +17,8 @@ kind: chore
 - clutch/docs_agent/docset.py::discover_docsets
 - clutch/driver.py::Driver.from_config
 - clutch/providers.py::ProviderLLM
+- clutch/providers.py::ProviderSession
+- clutch/__main__.py::_preflighted_llm
 - docs/document-agent/plan.md#4. Review lenses
 - docs/roadmap.md#6. Owner decisions (decided 2026-11-13)
 - tests/integration/test_plans_into_docsets.py
@@ -35,27 +37,31 @@ This completes the second half of roadmap decision 14 ("first real use" of the d
 - consumers: `plans-docsets-lens-reviews` review runs, `tests/integration/test_plans_docsets_lens_reviews.py`
 - observable change: none to `clutch/docs_agent/review.py`, `clutch/docs_agent/facets.py`, `clutch/docs_agent/docset.py`, or the shipped lens facets; runs the existing `scope` and `buildability` lenses via `run_doc_review` and `render_report_markdown` against each of the six migrated 2026-11-13 `plan.md` docsets and commits the 12 Markdown reports under `docs/<name>/reviews/{scope,buildability}.md`
 - compatibility: `clutch/docs_agent/`, `clutch/__main__.py`, all canonical `docs/<name>/plan.md` and `docs/<name>/docset.yaml` files, and `clutch doc status` remain unchanged
-- acceptance: all 12 committed review reports match the `render_report_markdown` structure and closed lens verdicts, `run_doc_review` exercises all six `plan.md` documents in isolated fake-driver tests without passing `reviews/` inputs, and `clutch doc status --json` exits 0 across all six docsets
+- acceptance: all 12 committed review reports exist at `docs/<name>/reviews/{scope,buildability}.md` and match the `render_report_markdown` structure and closed lens verdicts, `run_doc_review` exercises all six `plan.md` documents in isolated fake-driver tests without passing `reviews/` inputs, and `clutch doc status --json` exits 0 with `canonical.section_count > 0` and no `missing` derived or render-artifact state across all six docsets
 - tests: `tests/integration/test_plans_docsets_lens_reviews.py`, `tests/integration/test_plans_into_docsets.py`
 - post-merge source of truth: clutch/docs_agent/review.py, clutch/specs/doc/facets/review/scope.md, clutch/specs/doc/facets/review/buildability.md
 
 ## Scope in / Scope out
 **Scope in:**
+- Generate the 12 review reports by running a throwaway Python script outside the worktree (via `uv run python -` on stdin or from a `tempfile.TemporaryDirectory()`, leaving no script or temporary files in the worktree) wired to the production seams:
+  - Load config via `clutch.config.load_config(None, cwd=repo).model_copy(update={"state_dir": tmp_state})` where `tmp_state` lives inside `tempfile.TemporaryDirectory()` so the checkout's `.clutch/state` is never mutated.
+  - Wire `clock = lambda: datetime.now(UTC)`, `journal = Journal(config.state_dir, clock)`, `timers = Timers(journal=journal, clock=clock, sleep=asyncio.sleep)`, `session = ProviderSession(config, journal=journal, clock=clock, sleep=asyncio.sleep, timers=timers)`, `fs = LocalFileSystem()`, `llm = ProviderLLM(config, exec_=SubprocessExec(), fs=fs, env=os.environ, cwd=repo, timeout=call_timeout(config), session=session)`, and `driver = Driver.from_config(config, journal=journal, llm=llm, env=os.environ, clock=clock, sleep=asyncio.sleep, fs=fs)` (preflighting via `session.preflight_once(config, llm, llm.preflight)` and closing `session` in a `finally:` block).
+  - If live provider preflight or `run_doc_review` fails because no provider is available (for example `ProviderSetupError`, missing provider auth/network, or `DocReviewError` with dropped panelists), stop immediately and fail the Implement attempt with that error; never fabricate or hand-write reports.
 - For each of the six migrated 2026-11-13 plan docsets (`document-agent`, `parallel-tickets`, `training-data`, `evidence-trail`, `upstream-issue`, `gemini-graphics-refactor`):
-  - Run `clutch.docs_agent.review.run_doc_review` against `docs/<name>/plan.md` (with `document_name="plan.md"`, default 3-member isolated panel, and a `Driver.from_config` wired to a temporary `state_dir` so the checkout's `.clutch/state` is never mutated) for both lenses:
+  - Run `clutch.docs_agent.review.run_doc_review` against `docs/<name>/plan.md` (with `document_name="plan.md"`, default 3-member isolated panel):
     - `lens="scope"` (`params=None`), writing `render_report_markdown(report)` to `docs/<name>/reviews/scope.md`.
     - `lens="buildability"` (`params={"PHASE_SCOPE": "Ticket breakdown"}`), writing `render_report_markdown(report)` to `docs/<name>/reviews/buildability.md`.
   - Pass only `plan.md` as the document input for every run; never pass any `reviews/` report into `run_doc_review` (preventing anchoring).
   - Do not hand-write or hand-edit any `<!-- clutch:meta ... -->` header in the generated review reports; Check's engine-managed metadata refresh owns those headers.
 - Add a read-only integration test module `tests/integration/test_plans_docsets_lens_reviews.py` (anchored on `Path(__file__).resolve().parents[2]`, no disk writes, no subprocesses, no network calls, no `REAL_IO_TESTS` entry) that:
-  - Verifies all 12 report files exist at `docs/<name>/reviews/scope.md` and `docs/<name>/reviews/buildability.md` for all six docsets.
+  - Verifies all 12 report files exist at `docs/<name>/reviews/scope.md` and `docs/<name>/reviews/buildability.md` for all six docsets by file existence (`is_file()` and non-empty).
   - Parses each report structurally (stripping any optional leading `<!-- clutch:meta ... -->` HTML comment block without pinning report prose, finding text, or provider/model names) and asserts:
     - Leading `# <lens> review of plan.md` heading (`scope` or `buildability`).
     - `Verdict: <verdict>` where `<verdict>` is in `load_facet(f"review/{lens}").verdicts` (failing on an unknown or missing verdict).
     - Expected stage sections (`## cut` + `## synthesis` for `scope`; `## dry_run` + `## synthesis` for `buildability`), each containing a Markdown `| Provider | Model | Verdict |` table with at least 3 non-empty member rows in the panel stage (`cut` / `dry_run`) and 1 non-empty member row in `synthesis`, plus `Agreement: ` in the panel stage.
     - All five standard report sections (`## Ranked clusters`, `## Findability`, `## Low confidence`, `## Dropped findings`, `## Disagreements`).
   - Verifies with an in-memory fake `Driver` (no disk/network) that `run_doc_review` runs `scope` and `buildability` (`params={"PHASE_SCOPE": "Ticket breakdown"}`) over each of the six real `docs/<name>/plan.md` texts in isolation (`isolated=True`, `isolated_inputs` containing only `plan.md` for panelists) and raises `DocReviewError` if a `reviews/` path is supplied as `document_name`.
-  - Verifies `main(["doc", "status", "--json"], cwd=ROOT)` still exits 0 and reports all six docsets healthy with `reviews/` present.
+  - Verifies `main(["doc", "status", "--json"], cwd=ROOT)` returns `0`, lists all six docsets with `canonical.section_count > 0`, and reports no item in `derived` or `render_artifacts` with `state == "missing"`.
 
 **Scope out:**
 - Adding the `clutch doc review` CLI subcommand or `clutch_doc_*` MCP tools (owned by `mcp-doc-tools`, row 245); do not edit `clutch/__main__.py`, `clutch/mcp.py`, or any module under `clutch/`.
@@ -83,7 +89,7 @@ This completes the second half of roadmap decision 14 ("first real use" of the d
 1. All 12 review report files exist at `docs/<name>/reviews/scope.md` and `docs/<name>/reviews/buildability.md` for the six 2026-11-13 plan docsets (`document-agent`, `parallel-tickets`, `training-data`, `evidence-trail`, `upstream-issue`, `gemini-graphics-refactor`), checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py` (which fails if any of the 12 files is missing or empty).
 2. After stripping any optional leading `<!-- clutch:meta ... -->` comment block, every committed report starts with `# <lens> review of plan.md`, declares `Verdict: <verdict>` with `<verdict>` in `load_facet(f"review/{lens}").verdicts` (failing on an out-of-vocabulary or missing verdict), includes `## cut` + `## synthesis` (for `scope`) or `## dry_run` + `## synthesis` (for `buildability`) with `Agreement:` and a `| Provider | Model | Verdict |` table having at least 3 populated member rows in the panel stage and 1 populated member row in `synthesis`, and contains `## Ranked clusters`, `## Findability`, `## Low confidence`, `## Dropped findings`, and `## Disagreements`, checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py`.
 3. In-memory fake-driver integration tests in `tests/integration/test_plans_docsets_lens_reviews.py` verify that `run_doc_review` executes `scope` and `buildability` (`params={"PHASE_SCOPE": "Ticket breakdown"}`) over all six real `docs/<name>/plan.md` texts in isolation (`isolated=True` with only `plan.md` supplied to panelists) and raises `DocReviewError` when a `reviews/` path is supplied as `document_name` (failing if `reviews/` input is accepted), checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py`.
-4. Adding the 12 reports under `docs/<name>/reviews/` does not disturb docset discovery, `clutch doc status --json`, roadmap plan path lookup, or help link integrity, checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py`, `./dev.py test tests/integration/test_plans_into_docsets.py`, `./dev.py test tests/integration/test_roadmap_table.py`, `./dev.py test tests/integration/test_help.py`, and `uv run clutch doc status --json`.
+4. Adding the 12 reports under `docs/<name>/reviews/` leaves `main(["doc", "status", "--json"], cwd=ROOT)` returning `0` with all six docsets present, `canonical.section_count > 0`, and no item in `derived` or `render_artifacts` having `state == "missing"`, while roadmap plan path lookup and help link integrity continue to pass, checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py`, `./dev.py test tests/integration/test_plans_into_docsets.py`, `./dev.py test tests/integration/test_roadmap_table.py`, `./dev.py test tests/integration/test_help.py`, and `uv run clutch doc status --json`.
 5. No canonical `docs/<name>/plan.md`, `docs/<name>/docset.yaml`, `clutch/` file, or hot test file is modified, and `git diff --name-only main...HEAD` stays strictly within `## Scope fence`, verified in review of `git diff --name-only main...HEAD`.
 
 ## Verification
