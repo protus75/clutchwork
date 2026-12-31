@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: e6fac1ac
-hash: 1d8369edf9f30f9fc3f0da79b2ddef4c014d7f4083d4eab6076eed5f6a5a300c
+verified: ef7bdc3c
+hash: 6c2510fa32ce84dcec07446d61ccd26485ad558c4849d5f5284dd86b37c27bba
 -->
 # How ClutchWork works
 
@@ -116,8 +116,8 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `prompt vibe` | no | Print the chat workflow for planned changes and ad-hoc tasks. |
 | `prompt fold` | no | Print the procedure for previewing and applying plan changes to the workspace roadmap. |
 | `prompt roadmap` | no | Print the roadmap creation and maintenance procedure; follow with `clutch roadmap status` and `clutch prompt plan-ticket-drain`. |
-| `prompt plan-ticket-serve` | no | Print the unattended roadmap kickoff prompt for the continuous daemon with explicit Sonnet selection for Claude subagents, stopping for a handoff after 20 merged tickets, without writing state. |
-| `prompt plan-ticket-drain` | no | Print the kickoff prompt that runs the roadmap to completion unattended, authoring its rows as tickets and draining them, with explicit Sonnet selection for Claude subagents, stopping for a handoff after 20 merged tickets, without writing state. |
+| `prompt plan-ticket-serve` | no | Print the unattended roadmap kickoff prompt for the continuous daemon with explicit Sonnet selection for Claude subagents, without writing state. |
+| `prompt plan-ticket-drain` | no | Print the kickoff prompt that runs the roadmap to completion unattended, authoring its rows as tickets and draining them, with explicit Sonnet selection for Claude subagents, without writing state. |
 | `engine pause` / `engine resume` / `engine kill` / `engine stop` | try | With a running engine, publish a control request to it (section 7.3). With a non-engine holder, refuses and asks the operator to wait. With none: `engine kill` and `engine stop` refuse (exit 2); `engine pause`/`engine resume` print "nothing running". |
 | `ticket confirm <stem> [--yes|--extension]` | try | A person at a terminal answers `y` to keep (or uses `--yes` to skip the prompt): promotes a draft to confirmed, keeps a Reject-queue item (section 6.6). Same-content repeat keeps are refused for command-line confirms; the extension uses `--extension` to allow them. Publishes the verdict to a running drain or serve process. Refuses while a non-engine holder has the lock. |
 | `ticket reject <stem> [--yes|--extension] [--reason TEXT]` | try | A person at a terminal answers `y` to kill (or uses `--yes` or `--extension` to skip the prompt): stamps the ticket `rejected` (section 6.6). Refuses settled stems. Publishes the verdict to a running drain or serve process. Refuses while a non-engine holder has the lock. |

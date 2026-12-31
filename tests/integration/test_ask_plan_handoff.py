@@ -4,8 +4,8 @@
 # purpose: Checks that the plan-ticket-drain and plan-ticket-serve prompts rendered by clutch/ask.py include the same session-handoff, events-monitor, and once-per-release roadmap-gate rules.
 # relates: [clutch/ask.py]
 # owner: clutch/ask.py
-# verified: 26524726
-# hash: be3fd79d12234d425a5f87c2c22def1550f1dfce0a3780ee612ce865a5f15a2f
+# verified: ef7bdc3c
+# hash: e5fcef44ee7eba2f7ed7466fa6e7556ccf9dd947e9028f90db0b4d83b530c99e
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -23,19 +23,26 @@ def render(kind):
 @pytest.mark.parametrize("kind", ["plan-ticket-drain", "plan-ticket-serve"])
 def test_session_handoff(kind):
     text = render(kind)
+    for phrase in (
+        "20 merged tickets",
+        "write a HANDOFF section at the end of the log, report, and stop",
+        "End the handoff report",
+    ):
+        assert phrase not in text, phrase
+
     supervising = text.index("Supervising:")
     tick = text.index("- Priority is the order:", supervising)
     log = text.index("- Keep a log the next tick reads", tick)
     closing = text.index("Closing each phase:", log)
     handoff = text[log:closing]
     for phrase in (
+        "Keep a log the next tick reads, recording every action, verdict, and filing.",
         "Before the before-start checks finish, read the HANDOFF section at the end of the log if present, then read the live queue",
-        "20 merged tickets since this session began, counted from `clutch view status`, never wall-clock time",
-        "finish the current tick, write a HANDOFF section at the end of the log, report, and stop",
-        "decisions made and why, open threads, verdicts about to be executed, and instructions the owner gave in chat that no ticket holds",
+        "There is no merged-ticket count cap. Run continuously until the stop condition holds or the owner stops the session.",
+        "The HANDOFF section holds only decisions made and why, open threads, verdicts about to be executed, and instructions the owner gave in chat that no ticket holds",
         "never copies ticket stems, statuses, order, or engine state",
         "The next session reads those from `clutch view snapshot` and `clutch view status`",
-        f"`clutch prompt {kind}` — Read the HANDOFF section at the end of the log first",
+        "End each reply with a Still open: list.",
     ):
         assert phrase in handoff, phrase
 
@@ -61,10 +68,19 @@ def test_shared_session_rules_match():
     drain = render("plan-ticket-drain")
     serve = render("plan-ticket-serve")
 
-    def rules(text, kind):
+    def rules(text):
         log = next(line for line in text.splitlines() if line.startswith("- Keep a log the next tick reads"))
         closure = next(line for line in text.splitlines() if line.startswith("- Once the queue has drained"))
         monitor = text.split("Arm `clutch view events`", 1)[1].split(" Start new authoring", 1)[0]
-        return log.replace(kind, "plan-ticket-MODE"), closure, monitor
+        return log, closure, monitor
 
-    assert rules(drain, "plan-ticket-drain") == rules(serve, "plan-ticket-serve")
+    assert rules(drain) == rules(serve)
+
+
+@pytest.mark.parametrize("kind", ["plan-ticket-drain", "plan-ticket-serve"])
+def test_kickoff_verb_has_no_merge_cap(kind):
+    guide = Path(__file__).resolve().parents[2] / "docs/how-clutch-works.md"
+    rows = [line for line in guide.read_text().splitlines() if line.startswith(f"| `prompt {kind}` |")]
+    assert rows, kind
+    for row in rows:
+        assert "20 merged tickets" not in row
