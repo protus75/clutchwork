@@ -1,0 +1,106 @@
+---
+state: draft
+source: human
+priority: P3
+kind: chore
+---
+
+## Depends on
+- plans-into-docsets
+- doc-lenses-from-owner-prompts
+
+## Context
+- clutch/docs_agent/review.py::run_doc_review
+- clutch/docs_agent/review.py::render_report_markdown
+- clutch/docs_agent/review.py::DocReviewReport
+- clutch/docs_agent/facets.py::load_facet
+- clutch/docs_agent/docset.py::discover_docsets
+- clutch/driver.py::Driver.from_config
+- clutch/providers.py::ProviderLLM
+- docs/document-agent/plan.md#4. Review lenses
+- docs/roadmap.md#6. Owner decisions (decided 2026-11-13)
+- tests/integration/test_plans_into_docsets.py
+- tests/integration/test_doc_lenses.py
+
+## Goal / Why
+Deliver release `0.9.0` roadmap row 254 (`plans-docsets-lens-reviews`, `docs/roadmap.md` decision 14): run the shipped `scope` and `buildability` review lenses through `clutch.docs_agent.review.run_doc_review` on each of the six 2026-11-13 plan docsets migrated by `plans-into-docsets` (`document-agent`, `parallel-tickets`, `training-data`, `evidence-trail`, `upstream-issue`, `gemini-graphics-refactor`) and commit the 12 rendered review reports under `docs/<name>/reviews/{scope,buildability}.md`.
+
+This completes the second half of roadmap decision 14 ("first real use" of the document review lenses on the six November 13 plans) while leaving canonical `plan.md` documents and `docset.yaml` manifests untouched so the owner can review findings and decide dispositions separately.
+
+## Boundary contract
+
+### Document review runner and built-in review lenses
+- disposition: reuse
+- owner: clutch/docs_agent/review.py, clutch/docs_agent/facets.py
+- consumers: `plans-docsets-lens-reviews` review runs, `tests/integration/test_plans_docsets_lens_reviews.py`
+- observable change: none to `clutch/docs_agent/review.py`, `clutch/docs_agent/facets.py`, `clutch/docs_agent/docset.py`, or the shipped lens facets; runs the existing `scope` and `buildability` lenses via `run_doc_review` and `render_report_markdown` against each of the six migrated 2026-11-13 `plan.md` docsets and commits the 12 Markdown reports under `docs/<name>/reviews/{scope,buildability}.md`
+- compatibility: `clutch/docs_agent/`, `clutch/__main__.py`, all canonical `docs/<name>/plan.md` and `docs/<name>/docset.yaml` files, and `clutch doc status` remain unchanged
+- acceptance: all 12 committed review reports match the `render_report_markdown` structure and closed lens verdicts, `run_doc_review` exercises all six `plan.md` documents in isolated fake-driver tests without passing `reviews/` inputs, and `clutch doc status --json` exits 0 across all six docsets
+- tests: `tests/integration/test_plans_docsets_lens_reviews.py`, `tests/integration/test_plans_into_docsets.py`
+- post-merge source of truth: clutch/docs_agent/review.py, clutch/specs/doc/facets/review/scope.md, clutch/specs/doc/facets/review/buildability.md
+
+## Scope in / Scope out
+**Scope in:**
+- For each of the six migrated 2026-11-13 plan docsets (`document-agent`, `parallel-tickets`, `training-data`, `evidence-trail`, `upstream-issue`, `gemini-graphics-refactor`):
+  - Run `clutch.docs_agent.review.run_doc_review` against `docs/<name>/plan.md` (with `document_name="plan.md"`, default 3-member isolated panel, and a `Driver.from_config` wired to a temporary `state_dir` so the checkout's `.clutch/state` is never mutated) for both lenses:
+    - `lens="scope"` (`params=None`), writing `render_report_markdown(report)` to `docs/<name>/reviews/scope.md`.
+    - `lens="buildability"` (`params={"PHASE_SCOPE": "Ticket breakdown"}`), writing `render_report_markdown(report)` to `docs/<name>/reviews/buildability.md`.
+  - Pass only `plan.md` as the document input for every run; never pass any `reviews/` report into `run_doc_review` (preventing anchoring).
+  - Do not hand-write or hand-edit any `<!-- clutch:meta ... -->` header in the generated review reports; Check's engine-managed metadata refresh owns those headers.
+- Add a read-only integration test module `tests/integration/test_plans_docsets_lens_reviews.py` (anchored on `Path(__file__).resolve().parents[2]`, no disk writes, no subprocesses, no network calls, no `REAL_IO_TESTS` entry) that:
+  - Verifies all 12 report files exist at `docs/<name>/reviews/scope.md` and `docs/<name>/reviews/buildability.md` for all six docsets.
+  - Parses each report structurally (stripping any optional leading `<!-- clutch:meta ... -->` HTML comment block without pinning report prose, finding text, or provider/model names) and asserts:
+    - Leading `# <lens> review of plan.md` heading (`scope` or `buildability`).
+    - `Verdict: <verdict>` where `<verdict>` is in `load_facet(f"review/{lens}").verdicts` (failing on an unknown or missing verdict).
+    - Expected stage sections (`## cut` + `## synthesis` for `scope`; `## dry_run` + `## synthesis` for `buildability`), each containing a Markdown `| Provider | Model | Verdict |` table with at least 3 non-empty member rows in the panel stage (`cut` / `dry_run`) and 1 non-empty member row in `synthesis`, plus `Agreement: ` in the panel stage.
+    - All five standard report sections (`## Ranked clusters`, `## Findability`, `## Low confidence`, `## Dropped findings`, `## Disagreements`).
+  - Verifies with an in-memory fake `Driver` (no disk/network) that `run_doc_review` runs `scope` and `buildability` (`params={"PHASE_SCOPE": "Ticket breakdown"}`) over each of the six real `docs/<name>/plan.md` texts in isolation (`isolated=True`, `isolated_inputs` containing only `plan.md` for panelists) and raises `DocReviewError` if a `reviews/` path is supplied as `document_name`.
+  - Verifies `main(["doc", "status", "--json"], cwd=ROOT)` still exits 0 and reports all six docsets healthy with `reviews/` present.
+
+**Scope out:**
+- Adding the `clutch doc review` CLI subcommand or `clutch_doc_*` MCP tools (owned by `mcp-doc-tools`, row 245); do not edit `clutch/__main__.py`, `clutch/mcp.py`, or any module under `clutch/`.
+- Applying review recommendations or editing any canonical `docs/<name>/plan.md`, `docs/<name>/docset.yaml`, the roadmap, or engine documentation.
+- Running other review lenses (`viability`, `compression`, `rules`, `automatable`, `web-page`, `web-set`) or reviewing plans outside the six 2026-11-13 docsets.
+- Hand-editing `<!-- clutch:meta ... -->` headers in any file; these headers are owned by Check's metadata refresh (`clutch/meta.py`).
+- Adding standing tests that pin exact review prose, specific findings, verdicts, or provider/model names in the committed reports.
+
+## Scope fence
+- docs/document-agent/reviews/scope.md
+- docs/document-agent/reviews/buildability.md
+- docs/parallel-tickets/reviews/scope.md
+- docs/parallel-tickets/reviews/buildability.md
+- docs/training-data/reviews/scope.md
+- docs/training-data/reviews/buildability.md
+- docs/evidence-trail/reviews/scope.md
+- docs/evidence-trail/reviews/buildability.md
+- docs/upstream-issue/reviews/scope.md
+- docs/upstream-issue/reviews/buildability.md
+- docs/gemini-graphics-refactor/reviews/scope.md
+- docs/gemini-graphics-refactor/reviews/buildability.md
+- tests/integration/test_plans_docsets_lens_reviews.py
+
+## Acceptance criteria
+1. All 12 review report files exist at `docs/<name>/reviews/scope.md` and `docs/<name>/reviews/buildability.md` for the six 2026-11-13 plan docsets (`document-agent`, `parallel-tickets`, `training-data`, `evidence-trail`, `upstream-issue`, `gemini-graphics-refactor`), checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py` (which fails if any of the 12 files is missing or empty).
+2. After stripping any optional leading `<!-- clutch:meta ... -->` comment block, every committed report starts with `# <lens> review of plan.md`, declares `Verdict: <verdict>` with `<verdict>` in `load_facet(f"review/{lens}").verdicts` (failing on an out-of-vocabulary or missing verdict), includes `## cut` + `## synthesis` (for `scope`) or `## dry_run` + `## synthesis` (for `buildability`) with `Agreement:` and a `| Provider | Model | Verdict |` table having at least 3 populated member rows in the panel stage and 1 populated member row in `synthesis`, and contains `## Ranked clusters`, `## Findability`, `## Low confidence`, `## Dropped findings`, and `## Disagreements`, checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py`.
+3. In-memory fake-driver integration tests in `tests/integration/test_plans_docsets_lens_reviews.py` verify that `run_doc_review` executes `scope` and `buildability` (`params={"PHASE_SCOPE": "Ticket breakdown"}`) over all six real `docs/<name>/plan.md` texts in isolation (`isolated=True` with only `plan.md` supplied to panelists) and raises `DocReviewError` when a `reviews/` path is supplied as `document_name` (failing if `reviews/` input is accepted), checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py`.
+4. Adding the 12 reports under `docs/<name>/reviews/` does not disturb docset discovery, `clutch doc status --json`, roadmap plan path lookup, or help link integrity, checked by `./dev.py test tests/integration/test_plans_docsets_lens_reviews.py`, `./dev.py test tests/integration/test_plans_into_docsets.py`, `./dev.py test tests/integration/test_roadmap_table.py`, `./dev.py test tests/integration/test_help.py`, and `uv run clutch doc status --json`.
+5. No canonical `docs/<name>/plan.md`, `docs/<name>/docset.yaml`, `clutch/` file, or hot test file is modified, and `git diff --name-only main...HEAD` stays strictly within `## Scope fence`, verified in review of `git diff --name-only main...HEAD`.
+
+## Verification
+```
+./dev.py test tests/integration/test_plans_docsets_lens_reviews.py
+./dev.py test tests/integration/test_plans_into_docsets.py
+./dev.py test tests/integration/test_roadmap_table.py
+./dev.py test tests/integration/test_help.py
+uv run clutch doc status --json
+```
+
+## Definition of rejected
+- Any of the 12 reports is hand-authored or fabricated instead of being produced by `clutch.docs_agent.review.run_doc_review` and `render_report_markdown`.
+- Any `buildability` run omits `PHASE_SCOPE` or passes a `reviews/` report into `run_doc_review`.
+- Any canonical `docs/<name>/plan.md`, `docs/<name>/docset.yaml`, or file outside `## Scope fence` is modified.
+- `tests/integration/test_plans_docsets_lens_reviews.py` writes to disk, spawns subprocesses, makes network calls, requires `REAL_IO_TESTS`, or pins exact review prose or specific findings.
+
+## Time budget
+- expected: 30m
+- stuck: 60m
