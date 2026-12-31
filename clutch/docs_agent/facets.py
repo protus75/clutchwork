@@ -17,9 +17,15 @@ FACET_TAGS = {
     "type": ("ai-rule", "api", "architecture", "blog", "overview", "plan", "release-notes", "roadmap", "seed", "spec", "whitepaper"),
     "audience": ("ai", "developer", "non-technical", "student", "technical", "user"),
     "tone": ("default", "examples"),
-    "review": (),
+    "review": ("buildability", "compression", "rules", "scope", "viability", "web-page", "web-set"),
     "format": ("html", "markdown", "pdf"),
     "theme": ("dark", "light"),
+}
+FACET_ALIASES = {
+    "review/cut": "review/scope",
+    "review/kill": "review/viability",
+    "review/build-it": "review/buildability",
+    "review/ai-rules": "review/rules",
 }
 FACETS = {f"{dim}/{tag}": f"facets/{dim}/{tag}.md" for dim, tags in FACET_TAGS.items() for tag in tags}
 
@@ -187,7 +193,7 @@ def _parse_facet(key, text, path):
 
 
 def load_facet(key, *, specs_dir=None, extra_facets=None):
-    registry = FACETS | (extra_facets or {})
+    registry = FACETS | FACET_ALIASES | (extra_facets or {})
     if key not in registry:
         raise FacetError(f"Choose a facet from {', '.join(registry)}")
     if registry[key] in registry:

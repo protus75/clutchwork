@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 36f81378
-hash: f2008e27e3ce5dcaa8eacfed717c52a02c50c3c129327f0b96736b9f3756bba9
+verified: 1b281053
+hash: 6bc9fcfb551383a46f5434df80b46c844c63bc11195470ce434244052344bb55
 -->
 # How ClutchWork works
 
@@ -976,8 +976,18 @@ Findings `git_failed`, `embed_failed`, `call_unreadable`, `box_unreadable`, `vss
 
 `clutch doc facets` lists the closed trigger vocabulary and groups facets by dimension.
 `create` (alias `draft`) and `derive` use type, audience and tone. `review` uses the review
-dimension, which currently ships without lenses. `revise` (alias `fold`) takes no facets.
+dimension. `revise` (alias `fold`) takes no facets.
 `render` uses format and theme. Themes require HTML or PDF.
+
+The built-in review lenses are `scope` (alias `cut`), `viability` (`kill`),
+`buildability` (`build-it`, requires `PHASE_SCOPE`), `rules` (`ai-rules`),
+`compression`, `web-page` and `web-set`. The rules pre-check supplies line and UTF-8
+byte counts, flags at 200 lines or 8,192 bytes, annotation fields and extraction
+marker ranges. Compression passes a draft, structured ledgers and a byte comparison
+of fenced and extraction-marked blocks (including duplicates) to an isolated fidelity
+auditor. The report retains the draft and mechanical findings. Web-page reviews the
+attached renders in one call. Web-set combines four independent specialists in a
+single union and prefixes member finding IDs with the stage for synthesis.
 
 The registry in `clutch/docs_agent/facets.py` resolves a selection by reading only
 `triggers/<trigger>.md` and the selected `facets/<dimension>/<tag>.md` files under

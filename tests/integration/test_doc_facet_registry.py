@@ -5,8 +5,8 @@
 # purpose: Checks that the shipped doc trigger and facet spec files under clutch/specs/doc match the registry, resolve selections, enforce theme format requirements, and appear in the full `clutch doc facets --json` listing.
 # relates: [clutch/__main__.py, clutch/docs_agent/facets.py]
 # owner: engine
-# verified: 1ebfe501
-# hash: 496d9af9291eb9d4814ed64d6d2c5ccea795afb12609e8df56b9d1abde61d8f0
+# verified: 1b281053
+# hash: 4e57b70196eb88ba8af30537d3e16af8e678a36d747be0f196e80f2cc6c8b444
 
 import json
 from pathlib import Path
@@ -25,7 +25,7 @@ def test_shipped_files(directory, registry, loader):
     # Detect both orphan files and multiple keys pointing to one file.
     assert sorted(files) == sorted(registry.values())
     for key, path in registry.items():
-        assert "clutch:meta" not in (ROOT / path).read_text()
+        assert "<!-- clutch:meta" not in (ROOT / path).read_text()
         doc = loader(key)
         assert (doc.key, doc.version) == (key, "1.0")
         if directory == "triggers":
@@ -53,4 +53,4 @@ def test_complete_listing(tmp_path, capsys):
     assert main(["doc", "facets", "--json"], cwd=tmp_path) == 0
     listing = json.loads(capsys.readouterr().out)
     assert list(listing["triggers"]) == ["create", "derive", "review", "revise", "render"]
-    assert {dim: len(tags) for dim, tags in listing["facets"].items()} == {"type": 11, "audience": 6, "tone": 2, "review": 0, "format": 3, "theme": 2}
+    assert {dim: len(tags) for dim, tags in listing["facets"].items()} == {"type": 11, "audience": 6, "tone": 2, "review": 7, "format": 3, "theme": 2}

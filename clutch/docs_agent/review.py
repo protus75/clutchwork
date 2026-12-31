@@ -4,9 +4,11 @@ import json
 import re
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
-from pydantic import Field
+import yaml
+from pydantic import Field, field_validator
 
 from clutch.artifacts import Finding, FrozenModel, NonBlank
 from clutch.docs_agent.facets import DEFAULT_DOC_SPECS_DIR, FacetSpec, resolve_selection
@@ -30,6 +32,26 @@ class PanelistReply(FrozenModel):
     summary: NonBlank
     verdict: NonBlank | None = None
     findings: list[DocFinding]
+
+
+class CompressorReply(FrozenModel):
+    summary: NonBlank
+    verdict: NonBlank | None = None
+    draft_text: NonBlank
+    judgment_ledger: list[dict] = []
+    flagged_ambiguities: list[str] = []
+    duplicate_map: list[dict] = []
+    divergent_duplicates: list[dict] = []
+    obligation_suggestions: list[dict] = []
+    metrics: dict = {}
+    findings: list[DocFinding] = []
+
+    @field_validator("draft_text", mode="wrap")
+    @classmethod
+    def preserve_whitespace(cls, value, handler):
+        # NonBlank strips whitespace, but the final newline may belong to a protected block.
+        handler(value)
+        return value
 
 
 class SynthesisCluster(Finding):
@@ -73,7 +95,81 @@ class DocReviewReport(SynthesisReply):
     document_name: NonBlank
     verdict: NonBlank
     stages: list[StageTrace]
+    draft_text: str | None = None
+    mechanical_findings: list[Finding] = []
     findings: list[DocFinding] = []
+
+
+def _marker_spans(lines):
+    starts = {}
+    for number, line in enumerate(lines, 1):
+        if marker := re.fullmatch(r"(BEGIN|END)_([\w.-]+)", line.strip()):
+            key, opening = ("tag", marker[2]), marker[1] == "BEGIN"
+        elif marker := re.fullmatch(r"<!--\s*(.+?)\s+(begin|end)\s*-->", line.strip()):
+            key, opening = ("comment", marker[1]), marker[2] == "begin"
+        else:
+            continue
+        if opening:
+            starts.setdefault(key, []).append(number)
+        elif starts.get(key):
+            yield starts[key].pop(), number
+
+
+def _protected_blocks(text):
+    lines = text.splitlines(keepends=True)
+    spans = list(_marker_spans(lines))
+    fence, start = None, 0
+    for number, line in enumerate(lines, 1):
+        if fence:
+            if re.fullmatch(r" {0,3}" + fence + r"\s*", line):
+                spans.append((start, number))
+                fence = None
+        elif match := re.match(r" {0,3}(`{3,}|~{3,})", line):
+            fence, start = match[1], number
+    for start, end in sorted(spans):
+        yield start, end, "".join(lines[start - 1 : end])
+
+
+def check_protected_regions(original_text: str, draft_text: str) -> list[Finding]:
+    remaining = Counter(block for _, _, block in _protected_blocks(draft_text))
+    errors = []
+    for start, end, block in _protected_blocks(original_text):
+        if remaining[block]:
+            remaining[block] -= 1
+        else:
+            errors.append(
+                Finding(
+                    code="verbatim_violation",
+                    line=start,
+                    message=f"Missing or altered protected block at lines {start}-{end}",
+                    paved_road="Restore the original block including its delimiters byte for byte",
+                )
+            )
+    return errors
+
+
+def check_rule_budget(document_name: str, document_text: str, *, peers: Mapping[str, str] | None = None) -> dict:
+    """Map each filename to its measurements and one-based inclusive marker spans."""
+    facts = {}
+    for name, text in {**(peers or {}), document_name: document_text}.items():
+        lines = text.splitlines()
+        size = len(text.encode("utf-8"))
+        meta = {}
+        if header := re.search(r"(?ms)^<!-- clutch:meta\r?\n(.*?)^-->", text):
+            # Like clutch.meta, treat purpose as literal prose, even with embedded colons.
+            for line in header[1].splitlines():
+                key, sep, value = line.partition(":")
+                if sep and key in ("kind", "purpose", "relates", "owner"):
+                    meta[key] = value.strip()
+            if "relates" in meta:
+                try:
+                    related = yaml.safe_load(meta["relates"])
+                except yaml.YAMLError:
+                    related = None
+                if isinstance(related, list) and all(isinstance(path, str) for path in related):
+                    meta["relates"] = related
+        facts[name] = dict(lines=len(lines), bytes=size, over_line_budget=len(lines) >= 200, over_byte_budget=size >= 8192, meta=meta, markers=list(_marker_spans(lines)))
+    return facts
 
 
 def parse_lens_sections(facet: FacetSpec) -> tuple[dict[str, str], dict[str, str]]:
@@ -136,8 +232,7 @@ def check_accounting(reply: SynthesisReply, expected_ids: Sequence[str]) -> list
     return []
 
 
-def _stage(spec, role_prompt, schema, inputs, verdicts, final, document_text, expected_ids):
-    emits = SynthesisReply if expected_ids is not None else PanelistReply
+def _stage(spec, role_prompt, schema, inputs, verdicts, final, document_text, expected_ids, emits):
     manifest = dict(files=[item.rel_path for item in inputs], final=final, verdicts=verdicts)
     fields = dict(role_prompt=role_prompt, schema=schema + "\n" + json.dumps(emits.model_json_schema()), inputs_manifest=json.dumps(manifest))
 
@@ -158,16 +253,26 @@ def _stage(spec, role_prompt, schema, inputs, verdicts, final, document_text, ex
     return LlmStage(surface="doc_review", emits=emits, gates=[], render=prompt, review=review, isolated=True)
 
 
-def _outputs(index, replies, panel):
+@dataclass
+class _StageRecord:
+    index: int
+    replies: list[PanelistReply]
+    members: list[PanelMember]
+    panel: PanelFacts | None
+
+
+def _outputs(record, multi):
+    index = record.index
+    prefix = f"s{index}:" if multi else ""
     files, ids = [], []
-    for idx, reply in enumerate(replies):
+    for idx, reply in enumerate(record.replies):
         data = reply.model_dump()
         for finding in data["findings"]:
-            finding["id"] = f"m{idx}:{finding['id']}"
+            finding["id"] = f"{prefix}m{idx}:{finding['id']}"
             ids.append(finding["id"])
         files.append(IsolatedInput(f"stage-{index}/member-{idx}.json", json.dumps(data, ensure_ascii=False).encode()))
-    if panel:
-        files.append(IsolatedInput(f"stage-{index}/panel-union.json", panel.model_dump_json().encode()))
+    if record.panel and not multi:
+        files.append(IsolatedInput(f"stage-{index}/panel-union.json", record.panel.model_dump_json().encode()))
     return files, ids
 
 
@@ -201,11 +306,20 @@ async def run_doc_review(
     for name, kind in facet.params.items():
         if kind == "document":
             values[name] = document_name
+        elif kind == "optional":
+            values.setdefault(name, "none")
+        elif kind == "generated":
+            values[name] = "draft-spec.md"
         elif kind == "required" and not values.get(name, "").strip():
             raise DocReviewError(f"Supply required parameter {name} for {facet.key}")
     root = specs_dir or DEFAULT_DOC_SPECS_DIR.parent
     spec = load_spec((root / spec_relpath("doc_review")).read_text(encoding="utf-8"))
-    traces, outputs = [], {}
+    if facet.tag == "rules":
+        facts = check_rule_budget(document_name, document_text)
+        document.append(IsolatedInput("mechanical-precheck.json", json.dumps(facts).encode()))
+    traces, records = [], {}
+    draft_text, mechanical_findings = None, []
+    compressor_outputs = {}
     sequence = len(driver.journal.read()) + 1
     for index, declaration in enumerate(facet.stages):
         role = declaration["role"]
@@ -216,21 +330,33 @@ async def run_doc_review(
         if not declaration["isolated"]:
             raise DocReviewError(f"Set isolated to true for {role}")
         inputs, ids = [], []
-        synthesis = False
-        for source in declaration["sees"]:
+        sources = declaration["sees"]
+        panels = [records[source] for source in sources if source in records]
+        multi = final and len(panels) > 1
+        for source in sources:
             if source == "document":
                 inputs.extend(document)
-            elif source in outputs:
-                files, keys = outputs[source]
+            elif source in compressor_outputs:
+                inputs.extend(compressor_outputs[source])
+            elif source in records:
+                files, keys = _outputs(records[source], multi)
                 inputs.extend(files)
                 ids.extend(keys)
-                synthesis = final
             else:
                 raise DocReviewError(f"Replace {source} with document or an earlier stage.<k>")
+        if multi:
+            replies = [reply for record in panels for reply in record.replies]
+            members = [member for record in panels for member in record.members]
+            _, union = findings_union(replies, members, dropped=[], verdict_order=facet.verdicts, rma_code=None)
+            inputs.append(IsolatedInput("panel-union.json", union.model_dump_json().encode()))
+        synthesis = final and bool(panels)
+        emits = SynthesisReply if synthesis else PanelistReply
+        if role == "compressor" and count == 1:
+            emits = CompressorReply
         if synthesis and (count != 1 or len(ids) != len(set(ids))):
             raise DocReviewError("Use one synthesis role and distinct input finding ids")
         prompt = re.sub(r"<([^<>]+)>", lambda m: values.get(m[1], m[0]), roles[role])
-        stage = _stage(spec, prompt, schemas.get(role, ""), inputs, facet.verdicts, final, document_text, ids if synthesis else None)
+        stage = _stage(spec, prompt, schemas.get(role, ""), inputs, facet.verdicts, final, document_text, ids, emits)
         kwargs = dict(
             ticket=None,
             subject=subject or document_name,
@@ -260,15 +386,24 @@ async def run_doc_review(
         if count > 1:
             combined, panel = findings_union(replies, members, result.dropped, verdict_order=facet.verdicts, rma_code=None)
         traces.append(StageTrace(role=role, members=members, panel=panel, verdict=combined.verdict))
-        if not final:
-            outputs[f"stage.{index}"] = _outputs(index, replies, panel)
+        if isinstance(combined, CompressorReply):
+            draft_text = combined.draft_text
+            mechanical_findings = check_protected_regions(document_text, draft_text)
+            ledger = combined.model_dump_json(exclude={"draft_text", "summary", "verdict", "findings"})
+            compressor_outputs[f"stage.{index}"] = [
+                IsolatedInput("draft-spec.md", draft_text.encode()),
+                IsolatedInput(f"stage-{index}/compressor-ledger.json", ledger.encode()),
+                IsolatedInput(f"stage-{index}/protected-regions-diff.json", json.dumps([f.model_dump() for f in mechanical_findings]).encode()),
+            ]
+        elif not final:
+            records[f"stage.{index}"] = _StageRecord(index, replies, members, panel)
 
     data = combined.model_dump()
     if isinstance(combined, SynthesisReply):
         data["clusters"] = sorted(combined.clusters, key=lambda c: (not c.blocking, -c.agreement))
     else:
         data["clusters"] = []
-    return DocReviewReport(lens=facet.tag, document_name=document_name, stages=traces, **data)
+    return DocReviewReport(lens=facet.tag, document_name=document_name, stages=traces, draft_text=draft_text, mechanical_findings=mechanical_findings, **data)
 
 
 def render_report_markdown(report: DocReviewReport) -> str:
