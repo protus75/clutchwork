@@ -15,9 +15,13 @@ kind: chore
 - clutch/docs_agent/review.py::DocReviewReport
 - clutch/docs_agent/facets.py::load_facet
 - clutch/docs_agent/docset.py::discover_docsets
+- clutch/config.py::Route
+- clutch/config.py::Candidate
+- clutch/config.py::Panel
 - clutch/driver.py::Driver.from_config
 - clutch/providers.py::ProviderLLM
 - clutch/providers.py::ProviderSession
+- clutch/providers.py::panel_members
 - clutch/__main__.py::_preflighted_llm
 - docs/document-agent/plan.md#4. Review lenses
 - docs/roadmap.md#6. Owner decisions (decided 2026-11-13)
@@ -45,6 +49,7 @@ This completes the second half of roadmap decision 14 ("first real use" of the d
 **Scope in:**
 - Generate the 12 review reports by running a throwaway Python script outside the worktree (via `uv run python -` on stdin or from a `tempfile.TemporaryDirectory()`, leaving no script or temporary files in the worktree) wired to the production seams:
   - Load config via `clutch.config.load_config(None, cwd=repo).model_copy(update={"state_dir": tmp_state})` where `tmp_state` lives inside `tempfile.TemporaryDirectory()` so the checkout's `.clutch/state` is never mutated.
+  - Because `config.yaml` has no `doc_review` panel route (and `config.yaml` is operator-owned and out of scope), check `len(clutch.providers.panel_members(config, "high", "doc_review"))`: if `< 3`, build an in-memory copy via `config = config.model_copy(update={"routing": [doc_review_route, *config.routing]})` with `doc_review_route = Route(tier="high", surface="doc_review", candidates=[Candidate(provider=p.name) for p in config.providers[:3]], panel=Panel(size=3, combine="findings-union"))` (selecting 3 distinct configured providers from `config.providers`: `claude`, `codex`, `antigravity`), then `assert len(panel_members(config, "high", "doc_review")) == 3` before constructing `ProviderSession`, `ProviderLLM`, and `Driver` and invoking `run_doc_review`.
   - Wire `clock = lambda: datetime.now(UTC)`, `journal = Journal(config.state_dir, clock)`, `timers = Timers(journal=journal, clock=clock, sleep=asyncio.sleep)`, `session = ProviderSession(config, journal=journal, clock=clock, sleep=asyncio.sleep, timers=timers)`, `fs = LocalFileSystem()`, `llm = ProviderLLM(config, exec_=SubprocessExec(), fs=fs, env=os.environ, cwd=repo, timeout=call_timeout(config), session=session)`, and `driver = Driver.from_config(config, journal=journal, llm=llm, env=os.environ, clock=clock, sleep=asyncio.sleep, fs=fs)` (preflighting via `session.preflight_once(config, llm, llm.preflight)` and closing `session` in a `finally:` block).
   - If live provider preflight or `run_doc_review` fails because no provider is available (for example `ProviderSetupError`, missing provider auth/network, or `DocReviewError` with dropped panelists), stop immediately and fail the Implement attempt with that error; never fabricate or hand-write reports.
 - For each of the six migrated 2026-11-13 plan docsets (`document-agent`, `parallel-tickets`, `training-data`, `evidence-trail`, `upstream-issue`, `gemini-graphics-refactor`):
@@ -64,7 +69,7 @@ This completes the second half of roadmap decision 14 ("first real use" of the d
   - Verifies `main(["doc", "status", "--json"], cwd=ROOT)` returns `0`, lists all six docsets with `canonical.section_count > 0`, and reports no item in `derived` or `render_artifacts` with `state == "missing"`.
 
 **Scope out:**
-- Adding the `clutch doc review` CLI subcommand or `clutch_doc_*` MCP tools (owned by `mcp-doc-tools`, row 245); do not edit `clutch/__main__.py`, `clutch/mcp.py`, or any module under `clutch/`.
+- Adding the `clutch doc review` CLI subcommand or `clutch_doc_*` MCP tools (owned by `mcp-doc-tools`, row 245); do not edit `config.yaml`, `clutch/__main__.py`, `clutch/mcp.py`, or any module under `clutch/`.
 - Applying review recommendations or editing any canonical `docs/<name>/plan.md`, `docs/<name>/docset.yaml`, the roadmap, or engine documentation.
 - Running other review lenses (`viability`, `compression`, `rules`, `automatable`, `web-page`, `web-set`) or reviewing plans outside the six 2026-11-13 docsets.
 - Hand-editing `<!-- clutch:meta ... -->` headers in any file; these headers are owned by Check's metadata refresh (`clutch/meta.py`).
