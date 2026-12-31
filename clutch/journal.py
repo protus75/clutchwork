@@ -70,6 +70,7 @@ SIGNAL_NAMES: frozenset[str] = frozenset(
         "release",
         "roadmap_gate",
         "review_baseline",
+        "review_vendor",
         "visual_baseline",
         "retro_failed",
         "retro_ticket_authored",

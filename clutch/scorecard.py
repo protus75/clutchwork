@@ -50,12 +50,21 @@ class PanelKindRow:
 
 
 @dataclass(frozen=True)
+class ReviewVendorRow:
+    vendor: str
+    reviews: int
+    none_routed: int = 0
+    held: int = 0
+
+
+@dataclass(frozen=True)
 class PanelScorecard:
     outcome: str
     panel_reviews: int
     slots: tuple[PanelSlotRow, ...]
     cost_multiplier: float | None
     kinds: tuple[PanelKindRow, ...] = ()
+    vendors: tuple[ReviewVendorRow, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -78,6 +87,7 @@ def project_scorecard(window: Window) -> Scorecard:
     escapes = {}
     durations = {}
     groups, merges, signals_by_group = {}, {}, {}
+    vendor_counts = {}
 
     def observe(surface, ticket, failed=False, bypassed=False):
         evaluated.setdefault(surface, set()).add(ticket)
@@ -120,7 +130,16 @@ def project_scorecard(window: Window) -> Scorecard:
                 except KeyError, TypeError, AttributeError, ValidationError:
                     continue  # Schema-invalid calls are spend, not a review verdict.
                 observe("review", stem, verdict.verdict in {"snag", "rma"})
-        elif event.type == EventType.SIGNAL and stem and isinstance(body, dict):
+        elif event.type == EventType.SIGNAL and isinstance(body, dict):
+            if body.get("signal") == "review_vendor":
+                vendor, reason = body.get("outcome"), body.get("reason")
+                if (vendor, reason) in (("distinct", None), ("same", "none_routed"), ("same", "held")):
+                    row = vendor_counts.setdefault(vendor, [0, 0, 0])
+                    row[0] += 1
+                    row[1] += reason == "none_routed"
+                    row[2] += reason == "held"
+            if not stem:
+                continue
             for code, seconds in window.check_durations.get(index, ()):
                 if seconds is not None:
                     durations.setdefault(code, []).append(seconds)
@@ -196,7 +215,8 @@ def project_scorecard(window: Window) -> Scorecard:
     panel_rows = tuple(PanelSlotRow(slot, reviews, catches, 100 * catches / reviews) for slot, (reviews, catches) in sorted(counts.items()))
     outcome = "no_panel_reviews" if not panel_reviews else "no_cost_data" if not baseline else "measured"
     kinds = tuple(PanelKindRow(kind, *kind_counts[kind]) for kind in ("models", "samples") if kind in kind_counts)
-    panel = PanelScorecard(outcome, panel_reviews, panel_rows, total_cost / baseline if baseline else None, kinds)
+    vendors = tuple(ReviewVendorRow(vendor, *vendor_counts[vendor]) for vendor in ("distinct", "same") if vendor in vendor_counts)
+    panel = PanelScorecard(outcome, panel_reviews, panel_rows, total_cost / baseline if baseline else None, kinds, vendors)
 
     rows = []
     for surface in sorted(evaluated.keys() | escapes.keys()):
@@ -224,20 +244,23 @@ def project_scorecard(window: Window) -> Scorecard:
 
 def panel_lines(card: Scorecard) -> list[str]:
     panel = card.panel
-    if panel.outcome == "no_panel_reviews":
+    if panel.outcome == "no_panel_reviews" and not panel.vendors:
         return []
-    multiplier = f"{panel.cost_multiplier:.2f}" if panel.cost_multiplier is not None else "n/a"
-    lines = [
-        "",
-        "## Panel scorecard",
-        "",
-        f"Panel reviews: {panel.panel_reviews}; cost multiplier: {multiplier}",
-        "",
-        "| Slot | Reviews | Unique catches | Unique catches per 100 reviews |",
-        "| ---: | ---: | ---: | ---: |",
-    ]
-    lines.extend(f"| {row.slot} | {row.reviews} | {row.unique_catches} | {row.unique_per_100:.2f} |" for row in panel.slots)
-    if panel.kinds:
-        lines.extend(["", "| Agreement | Reviews | Agreed findings | Unique catches |", "| --- | ---: | ---: | ---: |"])
-        lines.extend(f"| {row.kind} | {row.reviews} | {row.agreed_findings} | {row.unique_catches} |" for row in panel.kinds)
+    lines = ["", "## Panel scorecard"]
+    if panel.outcome != "no_panel_reviews":
+        multiplier = f"{panel.cost_multiplier:.2f}" if panel.cost_multiplier is not None else "n/a"
+        lines += [
+            "",
+            f"Panel reviews: {panel.panel_reviews}; cost multiplier: {multiplier}",
+            "",
+            "| Slot | Reviews | Unique catches | Unique catches per 100 reviews |",
+            "| ---: | ---: | ---: | ---: |",
+        ]
+        lines.extend(f"| {row.slot} | {row.reviews} | {row.unique_catches} | {row.unique_per_100:.2f} |" for row in panel.slots)
+        if panel.kinds:
+            lines.extend(["", "| Agreement | Reviews | Agreed findings | Unique catches |", "| --- | ---: | ---: | ---: |"])
+            lines.extend(f"| {row.kind} | {row.reviews} | {row.agreed_findings} | {row.unique_catches} |" for row in panel.kinds)
+    if panel.vendors:
+        lines.extend(["", "| Review vendor | Reviews | None routed | Held |", "| --- | ---: | ---: | ---: |"])
+        lines.extend(f"| {row.vendor} | {row.reviews} | {row.none_routed} | {row.held} |" for row in panel.vendors)
     return lines

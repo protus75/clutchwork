@@ -613,6 +613,29 @@ class StateDB:
                 response.update(self.get_suggestion_box_item(box_id=box_id))
             return response
 
+    def review_vendor_counts(self, *, project_id=None) -> dict[str, int]:
+        rows = self._rows(
+            """
+            WITH reviews AS (
+                SELECT try_cast(payload_json AS JSON) AS payload
+                FROM stage_handoffs JOIN tickets USING(ticket_id)
+                WHERE stage='review' AND project_id=coalesce(?,project_id)
+            )
+            SELECT json_extract_string(payload, '$.review_vendor') AS vendor,
+                   json_extract_string(payload, '$.review_vendor_reason') AS reason, count(*) AS total
+            FROM reviews GROUP BY vendor, reason""",
+            [project_id],
+        )
+        counts = {"distinct": 0, "same": 0, "none_routed": 0, "held": 0}
+        for row in rows:
+            vendor, reason = row["vendor"], row["reason"]
+            if vendor == "distinct" and reason is None:
+                counts["distinct"] += row["total"]
+            elif vendor == "same" and reason in ("none_routed", "held"):
+                counts["same"] += row["total"]
+                counts[reason] += row["total"]
+        return counts
+
     def decline_reason_counts(self, *, project_id=None) -> dict[str, int]:
         rows = self._rows(
             """

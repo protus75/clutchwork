@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 14634c7e
-hash: da46bbad3ab0e20cc82f5593f6f78995d69c9cf3140568cf88f5e97aeef90a3d
+verified: ca265ccf
+hash: f582b293a1b6d6b3dd988079d97a7e76bbca2be64d32a7c6b72936e0fe00c781
 -->
 # How ClutchWork works
 
@@ -671,6 +671,12 @@ Four CLI adapters ship: `claude`, `codex`, `qwen` (Qwen Code against a local Oll
 falls back to the `(tier, review)` row. The model is the candidate's `model` or the provider's
 `models_by_tier[tier]`. An optional `panel` declares a size and surface-compatible combiner; review, diagnose, and triage fan out, while the other surfaces do not yet.
 
+Review prefers providers other than the ticket’s last Implement provider, preserving order within
+each group before assigning panel slots. If the alternatives are on quota cooldown, excluded for
+authentication, or behind an open breaker, Review can use the implementer immediately. Workspace
+routing accepts either a single name or an ordered list under `provider_routes.review` in
+`workspace.yaml` and applies the same preference to available providers.
+
 ### 8.3 Admission, breakers, droughts
 
 - Each provider has `limits.concurrency` call slots. When the first candidate has no free slot and its projected wait is over 60 seconds, the call goes to the next candidate with a free slot before waiting.
@@ -769,6 +775,11 @@ scorecard, proposals) and files new proposals as `retro_finding` messages. It su
   also show each gate’s total hours and p50 seconds from completed Check report durations;
   historical reports without duration contribute no time and display `-` for p50.
 - The **panel scorecard** folds journaled review replies and costs by member slot, counting unique findings confirmed by a later merge per 100 reviews and the total cost relative to the lowest present slot. It also reads journaled `panel_facts` signals to separate distinct-model (`models`) from repeated-sample (`samples`) reviews. Its outcomes are `no_panel_reviews`, `no_cost_data`, and `measured`.
+- When the Implement provider is known, the journal records a `review_vendor` signal per completed
+  Review call. The panel scorecard counts `distinct` and `same` calls even for single reviewers.
+  Same-provider calls split into `none_routed` when the route listed no other provider and `held`
+  when it listed an alternative. Fileless reviews store the outcome, reason and Implement provider
+  in the review handoff in `state.duckdb` for workspace and per-project counts.
 - The **review baseline** is a GO / NO_GO verdict recorded by the eval harness
   (`eval/harness.py`). GO counts only while the recorded review and author models and spec
   versions still match the config. It gates Author starting state only.

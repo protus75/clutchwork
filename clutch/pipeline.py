@@ -13,7 +13,7 @@ from clutch.artifacts import Finding
 from clutch.box import DeclineReasonCode
 from clutch.evidence.store import EvidenceStore
 from clutch.git import Git, GitError, RebaseRefused
-from clutch.providers import ENGINE_ENV_VARS
+from clutch.providers import ENGINE_ENV_VARS, ReviewVendorOutcome, ReviewVendorReason, classify_review_vendor
 from clutch.seams import ProcessExec
 from clutch.statedb import StateDB
 
@@ -50,7 +50,14 @@ class RequisitionResult(_Verdict):
 
 
 class ReviewResult(_Verdict):
-    pass
+    review_vendor: ReviewVendorOutcome | None = None
+    review_vendor_reason: ReviewVendorReason | None = None
+
+    @model_validator(mode="after")
+    def _check_vendor(self) -> "ReviewResult":
+        if (self.review_vendor == "same") != (self.review_vendor_reason is not None):
+            raise ValueError("supply a review_vendor_reason exactly when review_vendor is same")
+        return self
 
 
 class WorkerHandoffPayload(_Result):
@@ -60,6 +67,8 @@ class WorkerHandoffPayload(_Result):
     verification_ran: list[str] = []
     findings: list[dict[str, Any]] = []
     second_problems: list[str] = []
+    provider: str | None = None
+    model: str | None = None
     raw_output: bytes = b""
 
 
@@ -265,14 +274,22 @@ async def run_check(*, db: StateDB, git: Git, exec_: ProcessExec, ticket_id, att
     return _record(db, ticket, attempt_no, worktree, sha, "checks", "ok" if passed else "snag", payload)
 
 
-async def run_review(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, review_fn, evidence: EvidenceStore | None = None) -> dict:
+async def run_review(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, review_fn, evidence: EvidenceStore | None = None, review_candidates: Sequence[str] = ()) -> dict:
     ticket, revision = _current(db, ticket_id)
     record = _read(db, ticket_id, attempt_no, "run_record")
     checks = _read(db, ticket_id, attempt_no, "checks")
     sha = checks["branch_sha"]
     diff = await git.diff(worktree, revision["base_sha"], "HEAD")
     result = _expect(await review_fn(ticket=ticket, revision=revision, run_record=record, checks=checks, diff=diff, branch_sha=sha), ReviewResult)
-    return _record(db, ticket, attempt_no, worktree, sha, "review", result.verdict, dict(_payload(result, evidence), reviewed_sha=sha))
+    payload = dict(_payload(result, evidence), reviewed_sha=sha)
+    implement_provider = record.get("provider")
+    if isinstance(implement_provider, str) and implement_provider:
+        if result.review_vendor is None and result.provider:
+            fact = classify_review_vendor(review_candidates or (result.provider,), result.provider, implement_provider, provider_of=str)
+            payload.update(review_vendor=fact.outcome, review_vendor_reason=fact.reason)
+        if payload["review_vendor"] is not None:
+            payload["implement_provider"] = implement_provider
+    return _record(db, ticket, attempt_no, worktree, sha, "review", result.verdict, payload)
 
 
 async def run_diagnose(*, db: StateDB, ticket_id, attempt_no, worktree, branch_sha, diagnose_fn, evidence: EvidenceStore | None = None) -> dict:
@@ -368,6 +385,7 @@ async def run_fileless_ticket(
     req_review_fn,
     implement_fn,
     code_review_fn,
+    review_candidates: Sequence[str] = (),
     diagnose_fn=None,
     rework_fn=None,
     evidence: EvidenceStore | None = None,
@@ -385,6 +403,7 @@ async def run_fileless_ticket(
         ticket_id=ticket["ticket_id"],
         implement_fn=implement_fn,
         code_review_fn=code_review_fn,
+        review_candidates=review_candidates,
         diagnose_fn=diagnose_fn,
         rework_fn=rework_fn,
         evidence=evidence,
@@ -402,6 +421,7 @@ async def execute_fileless_ticket(
     ticket_id,
     implement_fn,
     code_review_fn,
+    review_candidates: Sequence[str] = (),
     diagnose_fn=None,
     rework_fn=None,
     evidence: EvidenceStore | None = None,
@@ -431,7 +451,7 @@ async def execute_fileless_ticket(
             if record["outcome"] == "already_satisfied":
                 await settle_already_satisfied(**stage, git=git)
                 return PipelineOutcome(**outcome, state="already_satisfied", summary=record["summary"])
-            review = await run_review(**stage, git=git, review_fn=code_review_fn, evidence=evidence)
+            review = await run_review(**stage, git=git, review_fn=code_review_fn, evidence=evidence, review_candidates=review_candidates)
             if review["verdict"] == "approve":
                 if merge_fn is None:
                     merged = await merge_squash(**stage, git=git)

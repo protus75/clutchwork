@@ -3,12 +3,16 @@
 import hashlib
 import os
 import re
+from collections.abc import Collection
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from clutch.providers import ReviewVendorFact, classify_review_vendor, prefer_cross_vendor
 
 IMPROMPTU_COLUMNS = ("#", "Project", "Stem", "Kind", "P", "Depends on", "Runs before", "Content")
 ROADMAP_COLUMNS = ("#", "Project", "Stem", "Owner", "Kind", "P", "Depends on", "Runs before", "Content")
@@ -40,7 +44,34 @@ class WorkspaceConfig(BaseModel):
     projects: list[ProjectEntry] = []
     max_runs: int = 2
     author_ahead: int = 3
-    provider_routes: dict[str, str] = {}
+    provider_routes: dict[str, str | list[str]] = {}
+
+    @field_validator("provider_routes")
+    @classmethod
+    def _validate_routes(cls, routes):
+        for surface, route in routes.items():
+            names = (route,) if isinstance(route, str) else route
+            if not surface.strip() or not names or any(not name.strip() for name in names):
+                raise ValueError("provide a nonblank surface and at least one nonblank provider per route")
+        return routes
+
+
+@dataclass(frozen=True)
+class ReviewRouteSelection:
+    provider: str | None
+    ordered: tuple[str, ...]
+    vendor: ReviewVendorFact | None
+
+
+def select_review_provider(config: WorkspaceConfig, *, implement_provider: str | None = None, unavailable: Collection[str] = ()) -> ReviewRouteSelection:
+    route = config.provider_routes.get("review", ())
+    candidates = (route,) if isinstance(route, str) else tuple(route)
+    ordered = prefer_cross_vendor(candidates, implement_provider, provider_of=str)
+    selected = next((name for name in ordered if name not in unavailable), None)
+    vendor = None
+    if selected is not None and implement_provider is not None:
+        vendor = classify_review_vendor(candidates, selected, implement_provider, provider_of=str)
+    return ReviewRouteSelection(selected, ordered, vendor)
 
 
 def default_workspace_dir(env=None) -> Path | None:

@@ -13,12 +13,12 @@ import json
 import math
 import os
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, get_args
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -160,10 +160,53 @@ def candidates(config, tier, surface, kind=None) -> tuple[Served, ...]:
     return tuple(_candidate(config, tier, surface, candidate) for candidate in route.candidates)
 
 
-def panel_members(config, tier, surface, kind=None) -> tuple[Served, ...]:
+ReviewVendorOutcome = Literal["distinct", "same"]
+REVIEW_VENDOR_OUTCOMES = get_args(ReviewVendorOutcome)
+ReviewVendorReason = Literal["none_routed", "held"]
+REVIEW_VENDOR_REASONS = get_args(ReviewVendorReason)
+
+
+@dataclass(frozen=True)
+class ReviewVendorFact:
+    outcome: ReviewVendorOutcome
+    reason: ReviewVendorReason | None
+    implement_provider: str
+    review_provider: str
+
+
+def prefer_cross_vendor[T](route: Iterable[T], implement_provider: str | None, *, provider_of=lambda s: s.provider.name) -> tuple[T, ...]:
+    if implement_provider is None:
+        return tuple(route)
+    return tuple(sorted(route, key=lambda candidate: provider_of(candidate) == implement_provider))
+
+
+def classify_review_vendor[T](route: Iterable[T], selected_provider: str, implement_provider: str, *, provider_of=lambda s: s.provider.name) -> ReviewVendorFact:
+    if selected_provider != implement_provider:
+        return ReviewVendorFact("distinct", None, implement_provider, selected_provider)
+    reason = "held" if any(provider_of(candidate) != implement_provider for candidate in route) else "none_routed"
+    return ReviewVendorFact("same", reason, implement_provider, selected_provider)
+
+
+def last_implement_provider(events, ticket) -> str | None:
+    for event in reversed(events):
+        if event.type != EventType.EFFECT_COMPLETION or event.ticket != ticket:
+            continue
+        if not re.fullmatch(rf"llm/{re.escape(ticket)}/(?:[a-z][a-z0-9]*-)?[0-9]+/implement/[0-9]+/[0-9]+", event.key or ""):
+            continue
+        for field in ("cost", "result"):
+            data = event.body.get(field)
+            if isinstance(data, dict) and isinstance(provider := data.get("provider"), str) and provider:
+                return provider
+    return None
+
+
+def panel_members(config, tier, surface, kind=None, *, implement_provider: str | None = None) -> tuple[Served, ...]:
     route = _route(config, tier, surface, kind)
     size = route.panel.size if route.panel is not None and route.surface == surface else 1
-    selected = route.candidates[:size] if len(route.candidates) >= size else [route.candidates[0]] * size
+    ordered = route.candidates
+    if surface == "review" and implement_provider is not None:
+        ordered = prefer_cross_vendor(ordered, implement_provider, provider_of=lambda candidate: candidate.provider)
+    selected = ordered[:size] if len(ordered) >= size else [ordered[0]] * size
     return tuple(_candidate(config, tier, surface, candidate) for candidate in selected)
 
 
@@ -1081,9 +1124,15 @@ class ProviderLLM:
         from clutch.thresh import UnavailableRoute
 
         route = candidates(self._config, req.tier, req.surface, req.kind)
+        configured_route = route
+        journal = getattr(self.session, "journal", None)
+        implement_provider = None
+        if req.surface == "review" and ticket is not None and journal is not None:
+            implement_provider = last_implement_provider(journal.read(), ticket)
+            route = prefer_cross_vendor(route, implement_provider)
         index = member_index(call_key)
         if index is not None:
-            members = panel_members(self._config, req.tier, req.surface, req.kind)
+            members = panel_members(self._config, req.tier, req.surface, req.kind, implement_provider=implement_provider)
             if index >= len(members):
                 raise ValueError(f"member index {index} exceeds member count {len(members)}")
             assigned = members[index]
@@ -1121,6 +1170,21 @@ class ProviderLLM:
         while True:
             result = await self.session.thresh.run(route, ticket=ticket, call_key=call_key, projected_wait_seconds=estimate, effect=effect, operation=operation)
             if not isinstance(result, UnavailableRoute):
+                if implement_provider is not None:
+                    fact = classify_review_vendor(configured_route, result.admission.served.provider.name, implement_provider)
+                    journal.append(
+                        EventType.SIGNAL,
+                        {
+                            "signal": "review_vendor",
+                            "outcome": fact.outcome,
+                            "reason": fact.reason,
+                            "implement_provider": fact.implement_provider,
+                            "review_provider": fact.review_provider,
+                            "call_key": call_key,
+                        },
+                        ticket=ticket,
+                        key=None,
+                    )
                 return result.result
             if ticket is not None or result.open_until is None:
                 raise ProviderDrought(req.tier, req.surface, result)

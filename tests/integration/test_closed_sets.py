@@ -11,8 +11,8 @@ plan change first (the owning section names the set), then a deliberate edit her
 # purpose: Pins every closed vocabulary, enumerated set and shipped engine constant by exact value, and checks the seams refuse values outside those sets
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/author.py, clutch/baseline.py, clutch/box.py, clutch/caps.py, clutch/checkpoint.py, clutch/config.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: 807e9959512e927d4b6d68a34b5600866c9331fd43bd5f0f73458943774f986e
+# verified: ca265ccf
+# hash: 48ee2a61139052c65cde44e89e7bfc9123bd80de0d6bf4a276fd15ddf56c49f7
 
 import typing
 from typing import get_args
@@ -233,6 +233,7 @@ def test_journal_closed_sets_and_constants():
             "retro_prompt_spec_change_merged",
             "retro_ticket_authored",
             "review_baseline",
+            "review_vendor",
             "visual_baseline",
             "rework_order",
             "storm_breaker_trip",
