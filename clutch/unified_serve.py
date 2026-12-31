@@ -199,8 +199,10 @@ class UnifiedServe:
         tier0_fn: Callable[[], Collection[Key]] = lambda: (),
         target_paths_fn: Callable[[Row], Sequence[str]] | None = None,
         max_attempts: int = 2,
+        implement_panel_size: int = 1,
         poll_interval: float = 0.05,
     ):
+        pipeline._validate_panel_size(implement_panel_size)
         self.db = db
         self.git = git
         self.author_fn = author_fn
@@ -219,6 +221,7 @@ class UnifiedServe:
             evidence=evidence,
             env=env,
             max_attempts=max_attempts,
+            implement_panel_size=implement_panel_size,
         )
         self.max_runs = max_runs
         self.author_ahead = author_ahead

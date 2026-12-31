@@ -1,6 +1,7 @@
 """Fileless ticket stages backed by the workspace state database."""
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from contextlib import nullcontext
 from pathlib import Path
@@ -8,12 +9,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from clutch import tickets
+from clutch import panel, tickets
 from clutch.artifacts import Finding
 from clutch.box import DeclineReasonCode
 from clutch.evidence.store import EvidenceStore
 from clutch.git import Git, GitError, RebaseRefused
-from clutch.providers import ENGINE_ENV_VARS, ReviewVendorOutcome, ReviewVendorReason, classify_review_vendor
+from clutch.providers import ENGINE_ENV_VARS, ProviderCallError, ReviewVendorOutcome, ReviewVendorReason, classify_review_vendor
 from clutch.seams import ProcessExec
 from clutch.statedb import StateDB
 
@@ -95,12 +96,47 @@ class PipelineOutcome(_Result):
     summary: str = ""
 
 
-def worktree_dir(worktrees_root: Path, project_slug: str, stem: str) -> Path:
-    return worktrees_root / project_slug / stem
+def _member_stem(stem, member):
+    if member is None:
+        return stem
+    if member < 0:
+        raise ValueError("member must be non-negative")
+    return f"{stem}-m{member}"
 
 
-def branch_name(stem: str) -> str:
-    return f"clutch/{stem}"
+def worktree_dir(worktrees_root: Path, project_slug: str, stem: str, *, member: int | None = None) -> Path:
+    return worktrees_root / project_slug / _member_stem(stem, member)
+
+
+def branch_name(stem: str, *, member: int | None = None) -> str:
+    return f"clutch/{_member_stem(stem, member)}"
+
+
+def count_inserted_lines(diff: str) -> int:
+    lines = diff.split("\n")
+    if not any(line.startswith("@@ ") for line in lines):
+        return sum(line.startswith("+") and not line.startswith("+++ ") for line in lines)
+    count = 0
+    in_hunk = False
+    old_remaining = 0
+    for line in lines:
+        if line.startswith("@@ "):
+            in_hunk = True
+            header = re.match(r"@@ -\d+(?:,(\d+))?", line)
+            old_remaining = int(header[1] or 1) if header else 0
+        elif line.startswith("diff ") or (line.startswith("--- ") and not old_remaining):
+            in_hunk = False
+        elif in_hunk and line.startswith(("-", " ")):
+            # A deletion can itself look like the next file's --- header.
+            old_remaining = max(0, old_remaining - 1)
+        elif in_hunk and line.startswith("+"):
+            count += 1
+    return count
+
+
+def _validate_panel_size(size: int):
+    if type(size) is not int or not 1 <= size <= 3:
+        raise ValueError("implement_panel_size must be an integer from 1 to 3")
 
 
 def squash_commit_message(project_slug: str, stem: str, goal: str, reviewed_sha: str, *, source_kind: str | None = None, source_row_id: int | None = None) -> str:
@@ -217,13 +253,7 @@ def _record(db, ticket, attempt_no, worktree, branch_sha, stage, status, payload
     return payload
 
 
-async def run_implement(*, db: StateDB, git: Git, worktrees_root, ticket_id, attempt_no, implement_fn, evidence: EvidenceStore | None = None) -> dict:
-    ticket, revision = _current(db, ticket_id)
-    project = db.get_project(project_id=ticket["project_id"])
-    repo = Path(project["root_path"])
-    branch = branch_name(ticket["stem"])
-    worktree = worktree_dir(worktrees_root, project["slug"], ticket["stem"])
-    lessons = [lesson for row in db.list_stage_handoffs(ticket_id=ticket_id, stage="diagnosis") if row["attempt_no"] < attempt_no for lesson in row["payload"]["lessons"]]
+async def _cleanup_worktree(git, repo, worktree, branch):
     try:
         await git.worktree_remove(repo, worktree)
     except GitError:
@@ -235,15 +265,26 @@ async def run_implement(*, db: StateDB, git: Git, worktrees_root, ticket_id, att
         pass
     else:
         await git.branch_delete(repo, branch)
+
+
+async def run_implement(*, db: StateDB, git: Git, worktrees_root, ticket_id, attempt_no, implement_fn, evidence: EvidenceStore | None = None, member: int | None = None) -> dict:
+    ticket, revision = _current(db, ticket_id)
+    project = db.get_project(project_id=ticket["project_id"])
+    repo = Path(project["root_path"])
+    branch = branch_name(ticket["stem"], member=member)
+    worktree = worktree_dir(worktrees_root, project["slug"], ticket["stem"], member=member)
+    lessons = [lesson for row in db.list_stage_handoffs(ticket_id=ticket_id, stage="diagnosis") if row["attempt_no"] < attempt_no for lesson in row["payload"]["lessons"]]
+    stage = "run_record" if member is None else f"run_record:m{member}"
+    await _cleanup_worktree(git, repo, worktree, branch)
     await git.worktree_add(repo, worktree, branch, revision["base_sha"])
     context = [tickets.render_context(worktree, entry) for entry in revision["spec"]["context"]]
     result = await implement_fn(ticket=ticket, revision=revision, attempt_no=attempt_no, worktree=worktree, branch=branch, context=context, lessons=lessons)
     sha = await git.rev_parse(worktree, "HEAD")
     if result is None:
-        return _read(db, ticket_id, attempt_no, "run_record")
+        return _read(db, ticket_id, attempt_no, stage)
     payload = _payload(_expect(result, WorkerHandoffPayload), evidence)
     status = "completed" if result.outcome in ("ok", "already_satisfied") else result.outcome
-    return _record(db, ticket, attempt_no, worktree, sha, "run_record", status, payload)
+    return _record(db, ticket, attempt_no, worktree, sha, stage, status, payload)
 
 
 async def _host_commands(profile, exec_, worktree, env, host_command_lock):
@@ -260,18 +301,80 @@ async def _host_commands(profile, exec_, worktree, env, host_command_lock):
     return commands
 
 
-async def run_check(*, db: StateDB, git: Git, exec_: ProcessExec, ticket_id, attempt_no, worktree, env: Mapping[str, str] | None = None, host_command_lock=None) -> dict:
+async def run_check(*, db: StateDB, git: Git, exec_: ProcessExec, ticket_id, attempt_no, worktree, env: Mapping[str, str] | None = None, host_command_lock=None, member: int | None = None) -> dict:
     ticket, revision = _current(db, ticket_id)
     profile = json.loads(db.get_project(project_id=ticket["project_id"])["check_profile_json"])
     sha = await git.rev_parse(worktree, "HEAD")
     files = await git.diff_names(worktree, revision["base_sha"], "HEAD")
     findings = check_fence_files(files, revision["fence"])
-    if _read(db, ticket_id, attempt_no, "run_record")["outcome"] == "already_satisfied" and files:
+    suffix = "" if member is None else f":m{member}"
+    record = _read(db, ticket_id, attempt_no, "run_record" + suffix)
+    if record["outcome"] == "already_satisfied" and files:
         findings.append(dict(code="already_satisfied", message="already_satisfied requires an empty diff", paved_road="Reply ok for a branch with changes"))
-    commands = await _host_commands(profile, exec_, worktree, env, host_command_lock)
-    passed = not findings and all(c["rc"] == 0 for c in commands)
+    skipped = member is not None and record["outcome"] in ("premise_failed", "incomplete")
+    commands = [] if skipped else await _host_commands(profile, exec_, worktree, env, host_command_lock)
+    passed = not skipped and not findings and all(c["rc"] == 0 for c in commands)
     payload = dict(passed=passed, branch_sha=sha, changed_files=files, fence_findings=findings, commands=commands)
-    return _record(db, ticket, attempt_no, worktree, sha, "checks", "ok" if passed else "snag", payload)
+    if member is not None:
+        payload.update(soft_findings=len(record.get("findings", ())), inserted_lines=count_inserted_lines(await git.diff(worktree, revision["base_sha"], "HEAD")))
+    return _record(db, ticket, attempt_no, worktree, sha, "checks" + suffix, "ok" if passed else "snag", payload)
+
+
+class BestOfNSelection(_Result):
+    kept_index: int | None
+    worktree: Path
+    branch: str
+    run_record: dict
+    checks: dict
+    terminal: Literal["premise_failed", "incomplete"] | None = None
+
+
+async def run_implement_best_of_n(
+    *, db: StateDB, git: Git, exec_: ProcessExec, worktrees_root, ticket_id, attempt_no, implement_fn, panel_size: int, evidence: EvidenceStore | None = None, env=None, host_command_lock=None
+) -> BestOfNSelection:
+    _validate_panel_size(panel_size)
+    ticket, revision = _current(db, ticket_id)
+    project = db.get_project(project_id=ticket["project_id"])
+    repo = Path(project["root_path"])
+    survivors = []
+    candidates = []
+    members = []
+    dropped = []
+    for index in range(panel_size):
+        tree = worktree_dir(worktrees_root, project["slug"], ticket["stem"], member=index)
+        branch = branch_name(ticket["stem"], member=index)
+        stage = dict(db=db, git=git, ticket_id=ticket_id, attempt_no=attempt_no, member=index)
+        try:
+            record = await run_implement(**stage, worktrees_root=worktrees_root, implement_fn=implement_fn, evidence=evidence)
+        except ProviderCallError as exc:
+            dropped.append(panel.DroppedMember(index=index, failure_class=exc.failure_class or "unclassified"))
+            await _cleanup_worktree(git, repo, tree, branch)
+            continue
+        checks = await run_check(**stage, exec_=exec_, worktree=tree, env=env, host_command_lock=host_command_lock)
+        survivors.append((index, tree, branch, record, checks))
+        members.append(panel.PanelMember(provider=record.get("provider") or "unknown", model=record.get("model") or "unknown", verdict=record["outcome"]))
+        candidates.append(panel.Candidate(check_passed=checks["passed"], soft_findings=checks["soft_findings"], inserted_lines=checks["inserted_lines"]))
+
+    kept, retired, facts = panel.best_of_n(candidates, members, dropped)
+    if not survivors:
+        _record(db, ticket, attempt_no, tree, revision["base_sha"], "panel_facts", "infra_error", facts.model_dump())
+        raise PipelineError("All implement panel members dropped")
+    for pos in retired:
+        _, tree, branch, _, _ = survivors[pos]
+        await _cleanup_worktree(git, repo, tree, branch)
+
+    # Use the first failed handoff for diagnosis when there is no winner.
+    index, tree, branch, record, checks = survivors[kept if kept is not None else 0]
+    kept_index = index if kept is not None else None
+    facts = facts.model_copy(update={"kept_index": kept_index})
+    args = db, ticket, attempt_no, tree, checks["branch_sha"]
+    status = "ok" if checks["passed"] else "snag"
+    _record(*args, "panel_facts", status, facts.model_dump())
+    _record(*args, "run_record", "completed" if record["outcome"] in ("ok", "already_satisfied") else record["outcome"], record)
+    _record(*args, "checks", status, checks)
+    outcomes = {m.verdict for m in members}
+    terminal = record["outcome"] if outcomes in ({"premise_failed"}, {"incomplete"}) else None
+    return BestOfNSelection(kept_index=kept_index, worktree=tree, branch=branch, run_record=record, checks=checks, terminal=terminal)
 
 
 async def run_review(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, review_fn, evidence: EvidenceStore | None = None, review_candidates: Sequence[str] = ()) -> dict:
@@ -331,11 +434,13 @@ async def run_rework(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, 
     return _record(db, ticket, attempt_no, worktree, branch_sha, "rework", "ok" if valid else "snag", payload)
 
 
-async def merge_squash(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, exec_: ProcessExec | None = None, env: Mapping[str, str] | None = None, host_command_lock=None) -> dict:
+async def merge_squash(
+    *, db: StateDB, git: Git, ticket_id, attempt_no, worktree, exec_: ProcessExec | None = None, env: Mapping[str, str] | None = None, host_command_lock=None, branch: str | None = None
+) -> dict:
     ticket, revision = _current(db, ticket_id)
     project = db.get_project(project_id=ticket["project_id"])
     repo = Path(project["root_path"])
-    branch = branch_name(ticket["stem"])
+    branch = branch if branch is not None else branch_name(ticket["stem"])
     review = _read(db, ticket_id, attempt_no, "review")
     sha = await git.rev_parse(worktree, "HEAD")
     if review.get("verdict") != "approve" or review.get("reviewed_sha") != sha:
@@ -360,14 +465,14 @@ async def merge_squash(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree
     return db.mark_ticket_merged(ticket_id=ticket_id, merged_sha=merged)
 
 
-async def settle_already_satisfied(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree) -> dict:
+async def settle_already_satisfied(*, db: StateDB, git: Git, ticket_id, attempt_no, worktree, branch: str | None = None) -> dict:
     checks = _read(db, ticket_id, attempt_no, "checks")
     if checks.get("passed") is not True or checks.get("changed_files") != []:
         raise PipelineError("Settlement requires green checks on an empty diff")
     ticket = db.get_ticket(ticket_id=ticket_id)
     repo = Path(db.get_project(project_id=ticket["project_id"])["root_path"])
     await git.worktree_remove(repo, worktree)
-    await git.branch_delete(repo, branch_name(ticket["stem"]))
+    await git.branch_delete(repo, branch if branch is not None else branch_name(ticket["stem"]))
     return db.mark_ticket_already_satisfied(ticket_id=ticket_id)
 
 
@@ -391,7 +496,9 @@ async def run_fileless_ticket(
     evidence: EvidenceStore | None = None,
     env: Mapping[str, str] | None = None,
     max_attempts=2,
+    implement_panel_size: int = 1,
 ) -> PipelineOutcome:
+    _validate_panel_size(implement_panel_size)
     ticket = await author_and_review(
         db=db, git=git, project_id=project_id, stem=stem, source_kind=source_kind, source_row_id=source_row_id, author_fn=author_fn, review_fn=req_review_fn, evidence=evidence
     )
@@ -409,6 +516,7 @@ async def run_fileless_ticket(
         evidence=evidence,
         env=env,
         max_attempts=max_attempts,
+        implement_panel_size=implement_panel_size,
     )
 
 
@@ -427,9 +535,11 @@ async def execute_fileless_ticket(
     evidence: EvidenceStore | None = None,
     env: Mapping[str, str] | None = None,
     max_attempts=2,
+    implement_panel_size: int = 1,
     host_command_lock=None,
     merge_fn=None,
 ) -> PipelineOutcome:
+    _validate_panel_size(implement_panel_size)
     ticket, revision = _current(db, ticket_id)
     stem, project_id = ticket["stem"], ticket["project_id"]
     identity = dict(ticket_id=ticket_id, stem=stem)
@@ -442,21 +552,40 @@ async def execute_fileless_ticket(
     for attempt in range(1, max_attempts + 1):
         stage = dict(db=db, ticket_id=ticket_id, attempt_no=attempt)
         outcome = dict(**identity, attempts=attempt)
-        record = await run_implement(**stage, git=git, worktrees_root=worktrees_root, implement_fn=implement_fn, evidence=evidence)
-        if record["outcome"] in ("premise_failed", "incomplete"):
-            return PipelineOutcome(**outcome, state=record["outcome"], summary=record["summary"])
-        stage["worktree"] = worktree
-        checks = await run_check(**stage, git=git, exec_=exec_, env=env, host_command_lock=host_command_lock)
+        branch_args = {}
+        if implement_panel_size > 1:
+            selection = await run_implement_best_of_n(
+                **stage,
+                git=git,
+                exec_=exec_,
+                worktrees_root=worktrees_root,
+                implement_fn=implement_fn,
+                panel_size=implement_panel_size,
+                evidence=evidence,
+                env=env,
+                host_command_lock=host_command_lock,
+            )
+            record, checks = selection.run_record, selection.checks
+            if selection.terminal:
+                return PipelineOutcome(**outcome, state=selection.terminal, summary=record["summary"])
+            stage["worktree"] = selection.worktree
+            branch_args["branch"] = selection.branch
+        else:
+            record = await run_implement(**stage, git=git, worktrees_root=worktrees_root, implement_fn=implement_fn, evidence=evidence)
+            if record["outcome"] in ("premise_failed", "incomplete"):
+                return PipelineOutcome(**outcome, state=record["outcome"], summary=record["summary"])
+            stage["worktree"] = worktree
+            checks = await run_check(**stage, git=git, exec_=exec_, env=env, host_command_lock=host_command_lock)
         if checks["passed"]:
             if record["outcome"] == "already_satisfied":
-                await settle_already_satisfied(**stage, git=git)
+                await settle_already_satisfied(**stage, **branch_args, git=git)
                 return PipelineOutcome(**outcome, state="already_satisfied", summary=record["summary"])
             review = await run_review(**stage, git=git, review_fn=code_review_fn, evidence=evidence, review_candidates=review_candidates)
             if review["verdict"] == "approve":
                 if merge_fn is None:
-                    merged = await merge_squash(**stage, git=git)
+                    merged = await merge_squash(**stage, **branch_args, git=git)
                 else:
-                    merged = await merge_fn(**stage, git=git, exec_=exec_, env=env, host_command_lock=host_command_lock)
+                    merged = await merge_fn(**stage, **branch_args, git=git, exec_=exec_, env=env, host_command_lock=host_command_lock)
                 return PipelineOutcome(**outcome, state="merged", merged_sha=merged["merged_sha"], summary=review["summary"])
         if attempt == max_attempts or diagnose_fn is None:
             return PipelineOutcome(**outcome, state="escalated")

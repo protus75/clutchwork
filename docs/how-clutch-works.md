@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 1c4f95ac
-hash: e2c1d3b37e1b79d128e6c89d45f9140287ac59c4d1304062f73a1ba661c3cb66
+verified: e95c344b
+hash: bdeb774cca5fb9b33a8528be4c2c9d94ca3deb3d5fa649cfff00095820c60823
 -->
 # How ClutchWork works
 
@@ -671,7 +671,16 @@ Four CLI adapters ship: `claude`, `codex`, `qwen` (Qwen Code against a local Oll
 
 `routing` rows map `(tier, surface)` to an ordered list of candidates. An optional `kinds` list restricts a row to those ticket kinds; matching kind rows precede unrestricted rows for the requested surface and then review. A surface with no row
 falls back to the `(tier, review)` row. The model is the candidate's `model` or the provider's
-`models_by_tier[tier]`. An optional `panel` declares a size and surface-compatible combiner; review, diagnose, and triage fan out, while the other surfaces do not yet.
+`models_by_tier[tier]`. An optional `panel` declares a size and surface-compatible combiner; review, diagnose, and triage fan out.
+
+Fileless `implement` supports `best-of-n` through `implement_panel_size` (`implement-best-of-n-v2`).
+The default of 1 keeps the single worktree. With 2 or 3 members, each works in
+`worktrees/<project>/<stem>-m<k>` on `clutch/<stem>-m<k>`. Check runs host commands under the
+project lock. The pipeline stores each member's run record and checks in `stage_handoffs`.
+Among passing candidates, `clutch/panel.py::best_of_n` selects in memory by fewest soft findings,
+then fewest inserted lines, then lowest member index. The pipeline retires losing worktrees and
+branches and promotes the winner's handoffs. UnifiedServe sends only the approved winner to
+`merge_queue[project_id]`. A passing `already_satisfied` winner settles without a merge.
 
 Review prefers providers other than the ticket’s last Implement provider, preserving order within
 each group before assigning panel slots. If the alternatives are on quota cooldown, excluded for
