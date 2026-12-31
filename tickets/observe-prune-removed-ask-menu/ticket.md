@@ -17,8 +17,10 @@ none
 - clutch/observe.py::snapshot
 - clutch/help.py::COMMANDS
 - tests/integration/test_menu_verb_parity.py
-- tests/integration/test_watch.py::test_draft_assessment_menu_tracks_snapshot_draft
 - tests/unit/test_observe_extension_fields.py
+
+## On-demand
+- tests/integration/test_watch.py
 
 ## Goal / Why
 Commit `45b1df091` removed the duplicate prompt-launcher commands (`clutch.ticket.askDiagnose`, `clutch.ticket.askDrafts`, `clutch.ticket.askReview`, `clutch.askDrainLoop`, and `clutch.box.discuss`) from `vscode-clutchwork/package.json`, `vscode-clutchwork/extension.js`, and `clutch/help.py::COMMANDS`, but left their corresponding entries in `clutch/observe.py::MENU` (`clutchAskDiagnose`, `clutchAskDrafts`, `clutchAskReview`) and `clutch/observe.py::extension_fields` (`askDiagnose`, `askReview`, `askDrafts`, `askDrainLoop`, `askBox`).
