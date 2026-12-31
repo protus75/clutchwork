@@ -39,7 +39,7 @@ Today every non-writing provider call runs with `cwd` set to the repository chec
 - disposition: extend
 - owner: clutch/llm.py
 - consumers: `clutch/driver.py`, `clutch/providers.py`, upcoming `doc-review-runner` and document-agent surfaces, and unit/integration tests
-- observable change: Add frozen dataclass `IsolatedInput(rel_path, content, kind="input", sha256=None)` with `digest` property (`sha256:<64 hex>`) and strict validation (non-empty relative POSIX file path without leading/trailing slash, backslash, NUL, or empty/`.`/`..` segments; refuses conduct file basenames `CLAUDE.md`/`AGENTS.md` case-insensitively; requires `bytes` content and `kind` in `{"input", "render_artifact"}`; verifies optional `sha256` format and content digest fail-closed). Extend `LLMRequest` with defaulted fields `isolated: bool = False` and `isolated_inputs: tuple[IsolatedInput, ...] = ()`, refusing non-bool `isolated`, `isolated=True` with non-None `worktree`, `isolated_inputs` when `isolated=False`, non-tuple or non-`IsolatedInput` entries, duplicate `rel_path`, and file/directory prefix collisions.
+- observable change: Define closed constant `CONDUCT_FILE_BASENAMES = frozenset({"claude.md", "agents.md"})` and frozen dataclass `IsolatedInput(rel_path, content, kind="input", sha256=None)` in `clutch/llm.py` (no import from `clutch/providers.py`) with `digest` property (`sha256:<64 hex>`) and strict validation (non-empty relative POSIX file path without leading/trailing slash, backslash, NUL, or empty/`.`/`..` segments; refuses basenames whose `.lower()` is in `CONDUCT_FILE_BASENAMES`; requires `bytes` content and `kind` in `{"input", "render_artifact"}`; verifies optional `sha256` format and content digest fail-closed). Extend `LLMRequest` with defaulted fields `isolated: bool = False` and `isolated_inputs: tuple[IsolatedInput, ...] = ()`, refusing non-bool `isolated`, `isolated=True` with non-None `worktree`, `isolated_inputs` when `isolated=False`, non-tuple or non-`IsolatedInput` entries, duplicate `rel_path`, and file/directory prefix collisions.
 - compatibility: Purely additive defaulted fields on `LLMRequest`; all existing positional and keyword callers remain unchanged.
 - acceptance: Valid inputs and hashed Stage 0 render artifacts construct cleanly; invalid paths, conduct files, hash mismatches, and conflicting request flags raise `ValueError`.
 - tests: `tests/unit/test_isolated_readonly_call.py`
@@ -85,9 +85,10 @@ In:
   - Add `def rmtree(self, path)` to `FakeFileSystem` that removes `path` and any entries in `self.files` or `self.directories` equal to `path` or having `path` in their `.parents`, leaving sibling paths untouched and succeeding as a no-op when `path` is absent.
   - Nothing else changes in `tests/fakes.py`.
 - `clutch/llm.py`:
+  - Define closed constant `CONDUCT_FILE_BASENAMES = frozenset({"claude.md", "agents.md"})` directly in `clutch/llm.py` (do not import from `clutch/providers.py`).
   - Add `IsolatedInput` frozen dataclass (`rel_path: str`, `content: bytes`, `kind: Literal["input", "render_artifact"] = "input"`, `sha256: str | None = None`) with `digest` property (`"sha256:" + hashlib.sha256(self.content).hexdigest()`) and fail-closed `__post_init__` validation:
     - `rel_path` must be a non-empty relative POSIX file path with no leading/trailing `/`, no `\`, no `\0`, and no empty, `.`, or `..` segments.
-    - Refuse provider conduct file basenames returned by `conduct_file` (case-insensitive).
+    - Refuse any `rel_path` whose final path segment lowercased is in `CONDUCT_FILE_BASENAMES` (case-insensitive conduct-file refusal).
     - `content` must be `bytes`; `kind` must be `"input"` or `"render_artifact"`.
     - When `sha256` is not `None`, it must match `sha256:[0-9a-f]{64}` and equal `self.digest`.
   - Add `isolated: bool = False` and `isolated_inputs: tuple[IsolatedInput, ...] = ()` to `LLMRequest` and validate in `__post_init__`:
