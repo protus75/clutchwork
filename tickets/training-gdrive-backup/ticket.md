@@ -17,6 +17,9 @@ kind: feature
 - clutch/config.py::_find_null
 - clutch/config.py::load_config
 - clutch/git.py::Git
+- tests/git_fake.py::GitFake
+- tests/unit/test_git_fake.py
+- tests/integration/test_git_fake_adoption.py
 - clutch/statedb.py::default_data_dir
 - clutch/evidence/store.py::EvidenceStore
 - clutch/__main__.py::_command
@@ -48,7 +51,7 @@ Today training exports and evidence live only on the local machine; operators ha
 - consumers: `clutch/backup.py`, `clutch/__main__.py`, `tests/unit/test_backup.py`
 - closest existing: `clutch/git.py::Git`
 - earning reason: `clutch/git.py::Git` wraps the `git` CLI; `rclone` is a separate external binary boundary requiring its own pure argv-list wrapper over `ProcessExec` (no `shell=True`), `rclone_bin` resolution with `PATH` fallback, `--config` isolation, and immutable/no-overwrite `copyto` semantics that unit tests drive through `FakeExec`.
-- observable change: Create `clutch/rclone.py` exposing `RcloneError`, `RcloneNotFound`, `resolve_rclone_binary(*, finder=None, which=shutil.which) -> str`, and `Rclone(exec_, config_path, env, binary=None, cwd=None, timeout=300.0)` with async methods `version()`, `reconnect(remote_name)`, `mkdir(remote_path)`, `lsd(remote_path)`, `lsf(remote_path, *, files_only=True)`, `cat(remote_path)`, and `copyto(local_path, remote_path, *, immutable=True, ignore_existing=True)`. Every subprocess call uses an argv list through `ProcessExec`; `RcloneNotFound` directs the operator to `clutch backup install` or `clutchwork[backup]`; `copyto` never deletes, renames, or overwrites remote files.
+- observable change: Create `clutch/rclone.py` exposing `RcloneError`, `RcloneNotFound`, `resolve_rclone_binary(*, finder=None, which=shutil.which) -> str`, and `Rclone(exec_, *, config_path, env, binary=None, cwd=None, timeout=300.0)` with async methods `version()` (invoked without `--config`), `reconnect(remote_name)`, `mkdir(remote_path)`, `lsd(remote_path)`, `lsf(remote_path, *, files_only=True)`, `cat(remote_path)`, and `copyto(local_path, remote_path, *, immutable=True, ignore_existing=True)`. Every subprocess call uses an argv list through `ProcessExec`; `RcloneNotFound` directs the operator to `clutch backup install` or `clutchwork[backup]`; `copyto` never deletes, renames, or overwrites remote files.
 - compatibility: Purely additive module; no existing module or test is affected.
 - acceptance: `Rclone` builds exact argv lists with `--config`, passes `--immutable` and `--ignore-existing` on `copyto`, raises `RcloneNotFound` when neither `rclone_bin` nor `PATH` supplies `rclone`, and raises `RcloneError` on non-zero exit without leaking secrets.
 - tests: `tests/unit/test_backup.py`
@@ -60,9 +63,9 @@ Today training exports and evidence live only on the local machine; operators ha
 - consumers: `clutch/__main__.py`, `tests/unit/test_backup.py`
 - closest existing: `clutch/training.py::render`, `clutch/evidence/store.py::EvidenceStore`
 - earning reason: `clutch/training.py` renders training records from evidence and git commits, and `EvidenceStore` stores local blobs and calls; off-machine backup adds a distinct storage and transport boundary (project partitioning, per-clone identity, cross-run record deduplication, batch-before-index crash-safe uploads, and optional evidence blob/call upload) that composes both without coupling `training.py` to `rclone`.
-- observable change: Create `clutch/backup.py` exposing `BackupError(message, paved_road)`, `default_rclone_config(env=None, home=None) -> Path`, `parse_remote_spec(remote_spec) -> tuple[str, str]`, `resolve_project_id(repo, *, origin_url=None, override=None, db_project_id=None, db_slug=None) -> str`, `lookup_db_project(data_dir, repo, *, connect=duckdb.connect) -> tuple[str | None, str | None]`, `clone_state_dir(data_dir, project_id, repo) -> Path`, `load_or_create_clone_id(clone_dir, fs, *, generate=...) -> str`, `record_key(clone_id, record) -> str`, `upsert_drive_config(config_path, remote_name, client_id, client_secret, fs, *, chmod=os.chmod) -> None`, `load_known_keys(clone_dir, remote_index_dir, rclone, fs) -> set[str]`, `install_rclone(...) -> str`, `setup_backup(...) -> dict`, `probe_backup(...) -> dict`, and `run_backup(...) -> dict`.
+- observable change: Create `clutch/backup.py` exposing `BackupError(message, paved_road)`, `default_rclone_config(env=None, home=None) -> Path`, `parse_remote_spec(remote_spec) -> tuple[str, str]`, `resolve_project_id(repo, *, origin_url=None, override=None, db_project_id=None, db_slug=None) -> str`, `lookup_db_project(data_dir, repo, *, connect=duckdb.connect) -> tuple[str | None, str | None]`, `clone_state_dir(data_dir, project_id, repo) -> Path`, `load_or_create_clone_id(clone_dir, fs, *, generate=..., persist=True) -> str`, `record_key(clone_id, record) -> str`, `upsert_drive_config(config_path, remote_name, client_id, client_secret, fs, *, chmod=os.chmod) -> None`, `load_known_keys(clone_dir, remote_index_dir, rclone, fs, *, persist=True) -> set[str]`, `install_rclone(...) -> str`, `setup_backup(...) -> dict`, `probe_backup(...) -> dict`, and `run_backup(...) -> dict`.
 - compatibility: Purely additive module; reuses `clutch/training.py::render` and `clutch/evidence/store.py::EvidenceStore` without modifying either.
-- acceptance: Repeated `run_backup` calls with no new records upload zero batches; adding extra fields to a rendered record body does not change `record_key` or cause a duplicate upload; two clones of the same repo get distinct `clone_id`s and write under separate `clones/<clone-id>/` remote paths; batch files upload strictly before their index files; missing local index cache rebuilds from remote `index/*.txt`; `--dry-run` performs zero uploads and writes no local index/marker; `--evidence` uploads content-addressed blobs with `--ignore-existing` and per-clone call records with `--immutable --ignore-existing` (counting and skipping immutable conflicts rather than overwriting); `setup_backup` writes `client_secret` only to the config file with `0o600` permissions and never passes it in argv.
+- acceptance: Repeated `run_backup` calls with no new records upload zero batches; adding extra fields to a rendered record body does not change `record_key` or cause a duplicate upload; two clones of the same repo get distinct `clone_id`s and write under separate `clones/<clone-id>/` remote paths; batch files upload strictly before their index files; missing local index cache rebuilds from remote `index/*.txt`; `--dry-run` performs zero uploads and zero local state writes (passes `persist=False` to `load_or_create_clone_id` and `load_known_keys`, and writes no `clone-id`, `index-cache.txt`, or `last-backup.json`); `--evidence` uploads content-addressed blobs with `--ignore-existing` and per-clone call records with `--immutable --ignore-existing` (counting and skipping immutable conflicts rather than overwriting); `setup_backup` writes `client_secret` only to the config file with `0o600` permissions and never passes it in argv.
 - tests: `tests/unit/test_backup.py`
 - post-merge source of truth: `clutch/backup.py`
 
@@ -76,15 +79,15 @@ Today training exports and evidence live only on the local machine; operators ha
 - tests: `tests/unit/test_backup.py`, `tests/integration/test_backup_packaging.py`
 - post-merge source of truth: `clutch/config.py`, `clutch/docs/host-contract.md`, `pyproject.toml`
 
-### Git remote URL lookup (`clutch/git.py`)
+### Git remote URL lookup (`clutch/git.py`, `tests/git_fake.py`)
 - disposition: extend
-- owner: clutch/git.py
-- consumers: `clutch/backup.py`, `tests/unit/test_backup.py`
-- observable change: Add `async def remote_url(self, dir: Path, name: str = "origin") -> str | None` on `Git` using `await self._call(dir, "remote", "get-url", name)`, returning `out.strip() or None` when `rc == 0` and `None` otherwise.
-- compatibility: Purely additive method on `Git`; all existing methods remain unchanged.
-- acceptance: `Git.remote_url` returns the trimmed URL on exit 0 and `None` on non-zero exit or blank output.
-- tests: `tests/unit/test_backup.py`
-- post-merge source of truth: `clutch/git.py`
+- owner: clutch/git.py, tests/git_fake.py
+- consumers: `clutch/backup.py`, `tests/unit/test_backup.py`, `tests/unit/test_git_fake.py`
+- observable change: Add `async def remote_url(self, dir: Path, name: str = "origin") -> str | None` on `Git` using `await self._call(dir, "remote", "get-url", name)`, returning `out.strip() or None` when `rc == 0` and `None` otherwise; add matching `@_method(None)` `async def remote_url(self, dir: Path, name: str = "origin") -> str | None` on `GitFake` in `tests/git_fake.py` so `signatures(GitFake) == signatures(Git)` holds.
+- compatibility: Purely additive method on `Git` and `GitFake`; all existing methods remain unchanged.
+- acceptance: `Git.remote_url` returns the trimmed URL on exit 0 and `None` on non-zero exit or blank output; `tests/unit/test_git_fake.py` passes parity and `tests/integration/test_git_fake_adoption.py` passes with `tests/unit/test_backup.py` using `tests/git_fake.py::GitFake`.
+- tests: `tests/unit/test_backup.py`, `tests/unit/test_git_fake.py`, `tests/integration/test_git_fake_adoption.py`
+- post-merge source of truth: `clutch/git.py`, `tests/git_fake.py`
 
 ### Backup CLI group and command docs (`clutch/__main__.py`, `clutch/docs/host-running.md`, `clutch/docs/host-training.md`, `docs/how-clutch-works.md`, `README.md`)
 - disposition: extend
@@ -109,6 +112,9 @@ In:
 - `clutch/git.py`:
   - Add `async def remote_url(self, dir: Path, name: str = "origin") -> str | None` on `Git`: calls `_, rc, out, _ = await self._call(dir, "remote", "get-url", name)` and returns `out.strip() or None` when `rc == 0`, else `None`.
   - Nothing else changes in `clutch/git.py`.
+- `tests/git_fake.py`:
+  - Add `@_method(None)` `async def remote_url(self, dir: Path, name: str = "origin") -> str | None: pass` to `GitFake`, mirroring the existing `@_method(...)` signature and override pattern so `tests/unit/test_git_fake.py::test_parity_detects_added_method` passes.
+  - Nothing else changes in `tests/git_fake.py`.
 - `clutch/rclone.py`:
   - Create a pure argv-list wrapper over `ProcessExec` (no `shell=True`, no `dev.py` mentions, keep unit coverage >= 90%):
     - `RcloneError(Exception)` and `RcloneNotFound(RcloneError)`.
@@ -116,7 +122,7 @@ In:
     - `Rclone(exec_: ProcessExec, *, config_path: Path, env: Mapping[str, str], binary: str | Path | None = None, cwd: Path | None = None, timeout: float = 300.0)`:
       - Resolves `binary` via `resolve_rclone_binary` when `None`.
       - `_run(*args: str, with_config: bool = True) -> str`: invokes `await self.exec_.run([str(binary), *(["--config", str(self.config_path)] if with_config else []), *args], cwd=self.cwd or Path.cwd(), env=dict(self.env), timeout=self.timeout)`, translating `ExecutableNotFound` into `RcloneNotFound` and non-zero `rc` into `RcloneError`.
-      - `version() -> str`, `reconnect(remote_name: str) -> str`, `mkdir(remote_path: str) -> None`, `lsd(remote_path: str) -> list[str]`, `lsf(remote_path: str, *, files_only: bool = True) -> list[str]`, `cat(remote_path: str) -> bytes`, `copyto(local_path: Path, remote_path: str, *, immutable: bool = True, ignore_existing: bool = True) -> None`.
+      - `version() -> str` (calls `self._run("version", with_config=False)`), `reconnect(remote_name: str) -> str`, `mkdir(remote_path: str) -> None`, `lsd(remote_path: str) -> list[str]`, `lsf(remote_path: str, *, files_only: bool = True) -> list[str]`, `cat(remote_path: str) -> bytes`, `copyto(local_path: Path, remote_path: str, *, immutable: bool = True, ignore_existing: bool = True) -> None`.
 - `clutch/backup.py`:
   - Create the append-only backup orchestration module (no `shell=True`, no `dev.py` mentions, all I/O through injected `fs`, `rclone`, `git`, `clock`, `connect`, `chmod` seams, keep unit coverage >= 90%):
     - `BackupError(Exception)` storing `self.message` and `self.paved_road`.
@@ -125,17 +131,17 @@ In:
     - `resolve_project_id(repo: Path, *, origin_url: str | None = None, override: str | None = None, db_project_id: str | None = None, db_slug: str | None = None) -> str`: validates and returns `override` (refusing blank, `/`, `\`, or `..` segments), else `<repo.name>-<sha256(origin_url.strip())[:8]>` when `origin_url` is non-empty, else `<db_slug or repo.name>-<db_project_id[:8]>` when `db_project_id` is present, else `repo.name`.
     - `lookup_db_project(data_dir: Path, repo: Path, *, connect=duckdb.connect) -> tuple[str | None, str | None]`: read-only query of `data_dir / "state.duckdb"` `projects` table for `str(repo.resolve())`; returns `(None, None)` when DB is absent or unreadable.
     - `clone_state_dir(data_dir: Path, project_id: str, repo: Path) -> Path`: `data_dir / "backup" / project_id / "clones" / sha256(str(repo.resolve()))[:12]` so two clones of the same project on the same machine never share a `clone-id` or index cache.
-    - `load_or_create_clone_id(clone_dir: Path, fs: FileSystem, *, generate=...) -> str`: reads `clone_dir / "clone-id"` if non-blank, else generates a 16-hex random ID and persists it via `fs.write`.
+    - `load_or_create_clone_id(clone_dir: Path, fs: FileSystem, *, generate=..., persist: bool = True) -> str`: reads `clone_dir / "clone-id"` if non-blank, else generates a 16-hex random ID and persists it via `fs.write` only when `persist` is `True`.
     - `record_key(clone_id: str, record: Mapping[str, Any]) -> str`: `sha256(json.dumps([clone_id, record["kind"], sorted(record["call_keys"]), record["label"]], separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()` — body excluded so re-exports adding fields never duplicate.
     - `upsert_drive_config(config_path: Path, remote_name: str, client_id: str, client_secret: str, fs: FileSystem, *, chmod=os.chmod) -> None`: updates `[remote_name]` with `type = drive`, `scope = drive.file`, `client_id`, `client_secret` via `fs.write` and applies `chmod(config_path, 0o600)` when `chmod is not None` and the file exists on disk. Never passes `client_secret` on any argv.
-    - `load_known_keys(clone_dir: Path, remote_index_dir: str, rclone: Rclone, fs: FileSystem) -> set[str]`: reads local `clone_dir / "index-cache.txt"`; when missing, lists `remote_index_dir` via `rclone.lsf` (empty set if remote dir does not yet exist), fetches each `*.txt` via `rclone.cat`, unions non-empty keys, persists `index-cache.txt` via `fs.write`, and returns the set.
-    - `install_rclone(exec_, *, env, cwd, python_executable=sys.executable, finder=None, which=shutil.which) -> str`: runs `["uv", "pip", "install", "--python", python_executable, "rclone-bin"]` via `exec_.run`, then resolves and returns `await rclone.version()`.
+    - `load_known_keys(clone_dir: Path, remote_index_dir: str, rclone: Rclone, fs: FileSystem, *, persist: bool = True) -> set[str]`: reads local `clone_dir / "index-cache.txt"`; when missing, lists `remote_index_dir` via `rclone.lsf` (empty set if remote dir does not yet exist), fetches each `*.txt` via `rclone.cat`, unions non-empty keys, persists `index-cache.txt` via `fs.write` only when `persist` is `True`, and returns the set.
+    - `install_rclone(exec_, *, env, cwd, python_executable=sys.executable, finder=None, which=shutil.which) -> str`: runs `["uv", "pip", "install", "--python", python_executable, "rclone-bin"]` via `exec_.run`, resolves the installed binary via `resolve_rclone_binary(finder=finder, which=which)`, and runs `[binary, "version"]` directly via `exec_.run` (without `--config`, raising `RcloneError` on non-zero exit), returning the trimmed version output.
     - `setup_backup(rclone, *, remote_spec, client_id, client_secret, fs, chmod=os.chmod) -> dict`: validates `remote_spec` and non-blank credentials, writes drive config via `upsert_drive_config`, runs `await rclone.reconnect(remote_name)`, calls `await rclone.mkdir(remote_spec)` and `await rclone.lsd(remote_spec)`, and returns `{remote, config_path, verified: True}`.
     - `probe_backup(rclone, *, remote_spec, exists=Path.exists) -> dict`: verifies `rclone.version()`, verifies `exists(rclone.config_path)` (else raises `BackupError` directing to `clutch backup setup`), verifies `mkdir` + `lsd` on `remote_spec`, returns `{version, config_path, remote, ok: True}`.
     - `run_backup(*, store, git, repo, redactor, config, rclone, fs, data_dir, clock, evidence=False, dry_run=False, kinds=("implement", "preference", "review", "diagnosis", "ticket", "conflict", "triage"), box_messages=(), index=None, staging_dir=None, db_lookup=lookup_db_project) -> dict`:
-      - Resolves `project_id`, `clone_dir`, `clone_id`, and remote paths under `<remote_spec>/<project_id>/`.
+      - Resolves `project_id`, `clone_dir`, `clone_id` via `load_or_create_clone_id(clone_dir, fs, persist=not dry_run)`, and remote paths under `<remote_spec>/<project_id>/`.
       - Calls `training.render(...)` to build scrubbed training records across all requested `kinds`.
-      - Loads `known_keys` via `load_known_keys`, filters out already-uploaded keys (and in-run duplicates), counts `new_records` and `skipped_records`.
+      - Loads `known_keys` via `load_known_keys(clone_dir, remote_index_dir, rclone, fs, persist=not dry_run)`, filters out already-uploaded keys (and in-run duplicates), counts `new_records` and `skipped_records`.
       - If `new_records > 0` and `not dry_run`: writes `<batch>.jsonl` and `<batch>.txt` in `staging_dir` (default `clone_dir / "staging"`), uploads batch to `clones/<clone-id>/records/<batch>.jsonl` FIRST with `copyto(..., immutable=True, ignore_existing=True)`, THEN uploads index to `clones/<clone-id>/index/<batch>.txt` with `copyto(..., immutable=True, ignore_existing=True)`, updates `clone_dir / "index-cache.txt"`, and removes the staging files.
       - If `evidence`: walks `store.root / "blobs"` (`<prefix>/<sha256>`) and uploads each blob to `<base>/evidence/blobs/<sha256>` with `immutable=False, ignore_existing=True` (unless `dry_run`); walks `store.root / "calls"` (`<entry>/{start.json,end.json,normalized/*.json}`) and uploads each file to `<base>/evidence/clones/<clone-id>/calls/<rel>` with `immutable=True, ignore_existing=True` (unless `dry_run`), counting and skipping immutable conflicts rather than overwriting.
       - Writes `clone_dir / "last-backup.json"` when `not dry_run`, and returns summary dict (`project_id`, `clone_id`, `remote_path`, `dry_run`, `new_records`, `skipped_records`, `blobs_uploaded`, `calls_uploaded`, `skipped_calls`, `bytes_uploaded`).
@@ -156,6 +162,7 @@ In:
   - `docs/how-clutch-works.md`: add `backup install`, `backup setup`, `backup probe`, and `backup run` rows to section `2.1 Verbs`.
   - `README.md`: add `uv run clutch backup install|setup|probe|run` entries above `## Developing clutch` (using only `uv run clutch backup ...` so `tests/unit/test_readme.py` passes).
 - Create `tests/unit/test_backup.py` (unit tests using `tmp_path` and in-memory fakes only; zero real subprocesses, network calls, or repo file reads):
+  - Use `tests/git_fake.py::GitFake` for any git seam double in `run_backup` and CLI tests (never define a local Git stand-in class or `FakeGit`/`fake_git` identifier that violates `tests/integration/test_git_fake_adoption.py`), while keeping `Git.remote_url`'s real argv test driving `clutch.git.Git` with `FakeExec`.
   - `Backup` config defaults, explicit values, `rclone_config` resolution, refusal of blank/unknown keys, and named test `test_backup_config_refuses_nested_null` loading `backup: {project: null}` and `backup: {rclone_config: null}` via `load_config_text` and asserting `ConfigError` with `.key == "backup.project"` / `"backup.rclone_config"`.
   - `Git.remote_url` returning trimmed URL on rc 0 and `None` on non-zero rc / empty output via `FakeExec`.
   - `Rclone` argv construction (`--config`, `--immutable`, `--ignore-existing`), `resolve_rclone_binary` (`rclone_bin` finder -> `which` fallback -> `RcloneNotFound`), and `RcloneError` on non-zero exit.
@@ -168,7 +175,7 @@ In:
     - Second run with no new records (and even when extra fields are added to rendered records) uploads zero files and reports all records as skipped.
     - Missing local `index-cache.txt` rebuilds known keys from remote `index/*.txt` via `lsf` + `cat` and skips already-uploaded records.
     - Two clones of the same repo get distinct `clone_id`s and upload to disjoint `clones/<clone-id>/` remote paths.
-    - `--dry-run` performs zero `copyto` calls and writes no `index-cache.txt` or `last-backup.json`.
+    - `--dry-run` performs zero `copyto` calls and writes no `clone-id`, `index-cache.txt`, or `last-backup.json` (even starting from a missing local cache).
     - `--evidence` uploads blobs to `evidence/blobs/<sha256>` with `--ignore-existing` (no `--immutable`) and calls to `evidence/clones/<clone-id>/calls/...` with `--immutable --ignore-existing`, counting and skipping immutable conflicts rather than failing or overwriting.
   - CLI parsing and dispatch in `clutch/__main__.py`:
     - Named test `test_cli_backup_no_config_verbs` verifying `backup install`, `backup setup`, and `backup probe` succeed in an empty `tmp_path` with no `config.yaml` (and refuse when `config.yaml` is invalid or rclone/remote fails with exit 2).
@@ -188,6 +195,7 @@ Out:
 - pyproject.toml
 - clutch/config.py
 - clutch/git.py
+- tests/git_fake.py
 - clutch/rclone.py
 - clutch/backup.py
 - clutch/__main__.py
@@ -205,10 +213,11 @@ Out:
 3. `clutch/rclone.py` runs `rclone` strictly via argv lists through `ProcessExec` (never `shell=True`), resolves `rclone_bin` before `PATH`, raises `RcloneNotFound` with a paved road naming `clutch backup install` when absent (not a raw `FileNotFoundError`), and passes `--immutable` and `--ignore-existing` on `copyto`, verified by `./dev.py test tests/unit/test_backup.py`.
 4. `clutch/backup.py` partitions backups by `project_id` and per-clone `clone_id` so two clones of the same repo never share a `clones/<clone-id>/` remote path, computes `record_key` without the record body so repeated runs or extra body fields upload zero duplicates, rebuilds a missing local index cache from remote `index/*.txt`, uploads each batch `.jsonl` strictly before its index `.txt`, performs zero uploads or state writes on `--dry-run`, uploads `--evidence` blobs with `--ignore-existing` and per-clone call records with `--immutable --ignore-existing` (skipping immutable conflicts instead of overwriting), and writes `client_secret` only to the rclone config file (never on argv), verified by `./dev.py test tests/unit/test_backup.py`.
 5. `clutch backup install|setup|probe|run` parse, print complete help and parseable examples, allow `install|setup|probe` without `config.yaml`, wire `backup run` to `--data-dir` (defaulting to `default_data_dir(env)` without silent fallback) plus `index` and `box_messages`, exit 0 on success and exit 2 with `clutch backup: ... -- ...` on refusal, and keep `clutch/` free of `dev.py` references, verified by `./dev.py test tests/unit/test_backup.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_help.py tests/integration/test_engine_text_verbs.py tests/integration/test_backup_packaging.py`.
+6. `tests/git_fake.py::GitFake` defines `remote_url(self, dir: Path, name: str = "origin") -> str | None` with `@_method(None)` matching `clutch/git.py::Git.remote_url`, and `tests/unit/test_backup.py` uses `GitFake` for all git seam doubles (no local Git stand-in class), verified by `./dev.py test tests/unit/test_git_fake.py tests/integration/test_git_fake_adoption.py tests/unit/test_backup.py`.
 
 ## Verification
 ```
-./dev.py test tests/unit/test_backup.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_help.py tests/integration/test_engine_text_verbs.py tests/integration/test_backup_packaging.py
+./dev.py test tests/unit/test_backup.py tests/unit/test_git_fake.py tests/integration/test_git_fake_adoption.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_help.py tests/integration/test_engine_text_verbs.py tests/integration/test_backup_packaging.py
 ```
 
 ## Definition of rejected
