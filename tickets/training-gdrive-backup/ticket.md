@@ -14,6 +14,8 @@ kind: feature
 - clutch/training.py::index_files
 - clutch/config.py::TrainingData
 - clutch/config.py::Config
+- clutch/config.py::_find_null
+- clutch/config.py::load_config
 - clutch/git.py::Git
 - clutch/statedb.py::default_data_dir
 - clutch/evidence/store.py::EvidenceStore
@@ -29,11 +31,13 @@ kind: feature
 - tests/unit/test_main_help.py
 - tests/unit/test_host_running.py
 - tests/unit/test_readme.py
+- tests/unit/test_help.py::test_vocabularies_covered
+- tests/integration/test_host_contract.py::inventory
 - tests/integration/test_host_contract.py::test_host_contract_schema_coverage
 - tests/integration/test_engine_text_verbs.py
 
 ## Goal / Why
-Deliver `docs/roadmap.md` row 252 (`training-gdrive-backup` from `docs/training-backup-plan.md`): add the `clutch backup` CLI group (`install`, `setup`, `probe`, `run [--evidence] [--dry-run] [--data-dir PATH]`), the `rclone-bin` argv wrapper (`clutch/rclone.py`), the `backup` config block (`clutch/config.py`), the `clutchwork[backup]` optional dependency (`pyproject.toml`), and the append-only, deduplicated, clone-safe Google Drive backup engine (`clutch/backup.py`) that backs up training exports and optional raw `--evidence` blobs and call records from `~/.local/share/clutch/` (or checkout `state_dir`) partitioned by `project_id`.
+Deliver `docs/roadmap.md` row 252 (`training-gdrive-backup` from `docs/training-backup-plan.md`): add the `clutch backup` CLI group (`install`, `setup`, `probe`, `run [--evidence] [--dry-run] [--data-dir PATH]`), the `rclone-bin` argv wrapper (`clutch/rclone.py`), the `backup` config block (`clutch/config.py`), the `clutchwork[backup]` optional dependency (`pyproject.toml`), and the append-only, deduplicated, clone-safe Google Drive backup engine (`clutch/backup.py`) that backs up training exports and optional raw `--evidence` blobs and call records from `~/.local/share/clutch/` (or an explicit `--data-dir`) partitioned by `project_id`.
 
 Today training exports and evidence live only on the local machine; operators have no clutch verb to install or configure `rclone-bin`, verify Drive access, or upload deduplicated append-only training records and evidence without risking overwrites or clashes across multiple clones.
 
@@ -66,9 +70,9 @@ Today training exports and evidence live only on the local machine; operators ha
 - disposition: extend
 - owner: clutch/config.py, clutch/docs/host-contract.md, pyproject.toml
 - consumers: `clutch/__main__.py`, `clutch/backup.py`, `tests/integration/test_host_contract.py`, `tests/integration/test_backup_packaging.py`
-- observable change: Add `Backup(StrictModel)` (`remote: NonBlank = "gdrive:clutch-training"`, `project: NonBlank | None = None`, `rclone_config: PathField | None = None`) and `backup: Backup = Backup()` on `Config` in `clutch/config.py`, resolving a relative `rclone_config` against `base` (after `.expanduser()`) in `Config._resolve_paths`; add `backup` to `Config.defaults` and a `Backup` block to `config-fields` in `clutch/docs/host-contract.md`; add `backup = ["rclone-bin"]` under `[project.optional-dependencies]` in `pyproject.toml`.
-- compatibility: `backup` is optional with defaults, so all existing `config.yaml` files remain valid and explicit `null` remains refused.
-- acceptance: `Config().backup` defaults to `Backup(remote="gdrive:clutch-training", project=None, rclone_config=None)`, invalid/blank/null/unknown keys are refused, `pyproject.toml` declares the `backup` extra, and `clutch/docs/host-contract.md` `config-fields` matches `Config` and `Backup`.
+- observable change: Add `Backup(StrictModel)` (`remote: NonBlank = "gdrive:clutch-training"`, `project: NonBlank | None = None`, `rclone_config: PathField | None = None`) and `backup: Backup = Backup()` on `Config` in `clutch/config.py`, resolving a relative `rclone_config` against `base` (after `.expanduser()`) in `Config._resolve_paths`; add `backup` to `Config.defaults` and a `Backup` block to `config-fields` in `clutch/docs/host-contract.md`; add `backup = ["rclone-bin"]` under `[project.optional-dependencies]` in `pyproject.toml`. Explicit `null` at both top-level (`backup: null`) and nested (`backup.project: null`, `backup.rclone_config: null`) levels is refused by `clutch/config.py::load_config` via its recursive `_find_null(raw, "")` check before `Config.model_validate`.
+- compatibility: `backup` is optional with defaults, so all existing `config.yaml` files remain valid and explicit `null` remains refused via `_find_null`.
+- acceptance: `Config().backup` defaults to `Backup(remote="gdrive:clutch-training", project=None, rclone_config=None)`, blank/nested-null/unknown keys are refused with `ConfigError`, `pyproject.toml` declares the `backup` extra, and `clutch/docs/host-contract.md` `config-fields` matches `Config` and `Backup` under `inventory()`.
 - tests: `tests/unit/test_backup.py`, `tests/integration/test_backup_packaging.py`
 - post-merge source of truth: `clutch/config.py`, `clutch/docs/host-contract.md`, `pyproject.toml`
 
@@ -85,11 +89,11 @@ Today training exports and evidence live only on the local machine; operators ha
 ### Backup CLI group and command docs (`clutch/__main__.py`, `clutch/docs/host-running.md`, `clutch/docs/host-training.md`, `docs/how-clutch-works.md`, `README.md`)
 - disposition: extend
 - owner: clutch/__main__.py, clutch/docs/host-running.md, clutch/docs/host-training.md, docs/how-clutch-works.md, README.md
-- consumers: operators running `clutch backup install|setup|probe|run`, `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/integration/test_engine_text_verbs.py`, `tests/integration/test_help.py`
-- observable change: Add top-level `backup` group in `clutch/__main__.py` with `_command`-registered subcommands `install`, `setup`, `probe`, and `run` (`--evidence`, `--dry-run`, `--data-dir PATH`), plus `handle_backup()` wiring `clutch/backup.py` and `clutch/rclone.py` (with `install`, `setup`, and `probe` usable without `config.yaml`, and `run` requiring `config.yaml` and `training_data.enabled: true`). Document all four verbs in `clutch/docs/host-running.md`, `docs/how-clutch-works.md`, `README.md`, and add a `## Google Drive backup` section to `clutch/docs/host-training.md`.
-- compatibility: Purely additive CLI group; `clutch/help.py` covers only VS Code extension / dashboard surfaces so CLI-only `backup` verbs need no `clutch/help.py` entry.
-- acceptance: `clutch backup install|setup|probe|run` parse, print help/examples, and execute through injected seams; `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/unit/test_help.py`, `tests/integration/test_help.py`, and `tests/integration/test_engine_text_verbs.py` all pass.
-- tests: `tests/unit/test_backup.py`, `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/integration/test_engine_text_verbs.py`, `tests/integration/test_backup_packaging.py`
+- consumers: operators running `clutch backup install|setup|probe|run`, `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/integration/test_engine_text_verbs.py`
+- observable change: Add top-level `backup` group in `clutch/__main__.py` with `_command`-registered subcommands `install`, `setup`, `probe`, and `run` (`--evidence`, `--dry-run`, `--data-dir PATH`), add `backup install|setup|probe` to the pre-`load_config` exemption in `main()`, add `"backup": handle_backup` to `handlers`, and wire `backup run` to `EvidenceStore(data_dir, ...)` (where `data_dir = args.data_dir or default_data_dir(env)`, with zero silent fallback to `config.state_dir`), `index = training.index_files(config.state_dir / "index.duckdb", checkout.fs.size)`, and `box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages()`. Document all four verbs in `clutch/docs/host-running.md`, `docs/how-clutch-works.md`, `README.md`, and add a `## Google Drive backup` section to `clutch/docs/host-training.md`.
+- compatibility: Purely additive CLI group; `clutch/help.py` covers only VS Code extension / dashboard surfaces (`tests/unit/test_help.py::test_vocabularies_covered` checks only extension vocabularies and `tests/integration/test_help.py` checks `vscode-clutchwork/package.json`), so CLI-only `backup` verbs need no `clutch/help.py` entry.
+- acceptance: `clutch backup install|setup|probe|run` parse, print help/examples, execute through injected seams (`install|setup|probe` without `config.yaml`, `run` against `data_dir` without fallback), and `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/unit/test_help.py`, `tests/integration/test_engine_text_verbs.py`, and `tests/integration/test_backup_packaging.py` all pass.
+- tests: `tests/unit/test_backup.py`, `tests/unit/test_main_help.py`, `tests/unit/test_host_running.py`, `tests/unit/test_readme.py`, `tests/unit/test_help.py`, `tests/integration/test_engine_text_verbs.py`, `tests/integration/test_backup_packaging.py`
 - post-merge source of truth: `clutch/__main__.py`, `clutch/docs/host-running.md`, `clutch/docs/host-training.md`
 
 ## Scope in / Scope out
@@ -100,6 +104,7 @@ In:
   - Add `Backup(StrictModel)` with `remote: NonBlank = "gdrive:clutch-training"`, `project: NonBlank | None = None`, and `rclone_config: PathField | None = None`.
   - Add `backup: Backup = Backup()` to `Config`.
   - In `Config._resolve_paths`: if `self.backup.rclone_config is not None`, expand `~` via `.expanduser()` and resolve relative paths against `base` (`base / expanded`).
+  - Nested explicit `null` values (`backup: {project: null}`, `backup: {rclone_config: null}`) are already refused by `load_config`'s recursive `_find_null(raw, "")` check before `Config.model_validate` (same mechanism as `index.embed` and `report_inbox`).
   - Nothing else changes in `clutch/config.py`.
 - `clutch/git.py`:
   - Add `async def remote_url(self, dir: Path, name: str = "origin") -> str | None` on `Git`: calls `_, rc, out, _ = await self._call(dir, "remote", "get-url", name)` and returns `out.strip() or None` when `rc == 0`, else `None`.
@@ -127,28 +132,31 @@ In:
     - `install_rclone(exec_, *, env, cwd, python_executable=sys.executable, finder=None, which=shutil.which) -> str`: runs `["uv", "pip", "install", "--python", python_executable, "rclone-bin"]` via `exec_.run`, then resolves and returns `await rclone.version()`.
     - `setup_backup(rclone, *, remote_spec, client_id, client_secret, fs, chmod=os.chmod) -> dict`: validates `remote_spec` and non-blank credentials, writes drive config via `upsert_drive_config`, runs `await rclone.reconnect(remote_name)`, calls `await rclone.mkdir(remote_spec)` and `await rclone.lsd(remote_spec)`, and returns `{remote, config_path, verified: True}`.
     - `probe_backup(rclone, *, remote_spec, exists=Path.exists) -> dict`: verifies `rclone.version()`, verifies `exists(rclone.config_path)` (else raises `BackupError` directing to `clutch backup setup`), verifies `mkdir` + `lsd` on `remote_spec`, returns `{version, config_path, remote, ok: True}`.
-    - `run_backup(*, store, git, repo, redactor, config, rclone, fs, data_dir, clock, evidence=False, dry_run=False, kinds=..., box_messages=(), index=None, staging_dir=None, db_lookup=lookup_db_project) -> dict`:
+    - `run_backup(*, store, git, repo, redactor, config, rclone, fs, data_dir, clock, evidence=False, dry_run=False, kinds=("implement", "preference", "review", "diagnosis", "ticket", "conflict", "triage"), box_messages=(), index=None, staging_dir=None, db_lookup=lookup_db_project) -> dict`:
       - Resolves `project_id`, `clone_dir`, `clone_id`, and remote paths under `<remote_spec>/<project_id>/`.
-      - Calls `training.render(...)` to build scrubbed training records across all kinds.
+      - Calls `training.render(...)` to build scrubbed training records across all requested `kinds`.
       - Loads `known_keys` via `load_known_keys`, filters out already-uploaded keys (and in-run duplicates), counts `new_records` and `skipped_records`.
       - If `new_records > 0` and `not dry_run`: writes `<batch>.jsonl` and `<batch>.txt` in `staging_dir` (default `clone_dir / "staging"`), uploads batch to `clones/<clone-id>/records/<batch>.jsonl` FIRST with `copyto(..., immutable=True, ignore_existing=True)`, THEN uploads index to `clones/<clone-id>/index/<batch>.txt` with `copyto(..., immutable=True, ignore_existing=True)`, updates `clone_dir / "index-cache.txt"`, and removes the staging files.
       - If `evidence`: walks `store.root / "blobs"` (`<prefix>/<sha256>`) and uploads each blob to `<base>/evidence/blobs/<sha256>` with `immutable=False, ignore_existing=True` (unless `dry_run`); walks `store.root / "calls"` (`<entry>/{start.json,end.json,normalized/*.json}`) and uploads each file to `<base>/evidence/clones/<clone-id>/calls/<rel>` with `immutable=True, ignore_existing=True` (unless `dry_run`), counting and skipping immutable conflicts rather than overwriting.
       - Writes `clone_dir / "last-backup.json"` when `not dry_run`, and returns summary dict (`project_id`, `clone_id`, `remote_path`, `dry_run`, `new_records`, `skipped_records`, `blobs_uploaded`, `calls_uploaded`, `skipped_calls`, `bytes_uploaded`).
 - `clutch/__main__.py`:
+  - Import `Backup` from `clutch.config`, `BackupError` from `clutch.backup`, `RcloneError` from `clutch.rclone`, and `default_data_dir` from `clutch.statedb`.
   - Add top-level `backup` group in `_parser()` with `_command`-registered subcommands `install`, `setup` (`--remote`, `--rclone-config`), `probe` (`--remote`, `--rclone-config`), and `run` (`--evidence`, `--dry-run`, `--data-dir PATH`), each with complete `summary`, `does`, `reads`, `writes`, `lock`, `exits`, and parseable `examples`.
+  - Update the pre-`load_config` exemption condition in `main(...)` to include `(args.verb == "backup" and args.backup_verb in {"install", "setup", "probe"})` so those three subcommands execute without requiring `config.yaml`, and add `"backup": handle_backup` to `handlers`.
   - Add `handle_backup()` in `main(...)`:
-    - `backup install`, `backup setup`, and `backup probe` run without requiring `config.yaml` (reading `config.backup` defaults if `config.yaml` exists and loads, else `Backup()` defaults; `setup` prompts interactively for client ID and client secret via `terminal` / `getpass`, refusing non-interactive stdin unless `terminal` is injected, and never accepts client secret as a CLI flag).
-    - `backup run` loads `config.yaml`, enforces `config.training_data.require_enabled()`, chooses `data_dir` from `--data-dir` or `default_data_dir(env)` (using `EvidenceStore(data_dir, ...)` when `(data_dir / "evidence").is_dir()`, else `config.state_dir`), runs `backup.run_backup(...)`, prints summary counts and remote path, and returns 0 (or exit 2 on `BackupError` / `RcloneError` / `ConfigError`).
-  - Handle `BackupError` and `RcloneError` in `main(...)`'s refusal handler so they print `clutch backup: <message> -- <paved_road>` and exit 2.
+    - For `backup install`: runs `backup.install_rclone(exec_=exec_ or SubprocessExec(), env=env, cwd=repo)` and prints the rclone version.
+    - For `backup setup` and `backup probe`: reads `Backup()` defaults, or loads `load_config(args.config, cwd=repo).backup` when `(args.config or repo / "config.yaml").is_file()` (so a present but invalid config still fails closed). `setup` prompts interactively for client ID and client secret via `terminal` / `getpass`, refusing non-interactive stdin unless `terminal` is injected, and never accepts client secret as a CLI flag.
+    - For `backup run`: runs after `load_config` with `checkout`; enforces `config.training_data.require_enabled()`; sets `data_dir = args.data_dir if args.data_dir is not None else default_data_dir(env)` and ALWAYS builds `EvidenceStore(data_dir, checkout.fs, checkout.fs.read_bytes, checkout.fs.size, redactor.scrub)` with zero silent fallback to `config.state_dir`; loads `index = training.index_files(config.state_dir / "index.duckdb", checkout.fs.size)` and `box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages()` (matching `handle_training()`); calls `backup.run_backup(...)` with all 7 default kinds, prints counts and remote path, and returns 0.
+  - Handle `BackupError` (printing `clutch backup: {exc.message} -- {exc.paved_road}`) and `RcloneError` (printing `clutch backup: {exc} -- check rclone installation and remote configuration, then retry clutch backup`) in `main(...)`'s refusal handler returning exit 2.
   - Nothing else changes in `clutch/__main__.py`.
-- Documentation updates (do not hand-edit `clutch:meta` headers; Check refreshes them):
+- Documentation updates (Check owns `clutch:meta` header refresh automatically; none of the Verification tests check `clutch:meta` hashes):
   - `clutch/docs/host-running.md`: add `backup install`, `backup setup`, `backup probe`, and `backup run` rows to the verb table (matching `_parser()` for `tests/unit/test_host_running.py::test_verb_table_matches_parser`, with zero `dev.py` mentions).
-  - `clutch/docs/host-contract.md`: add `backup: {remote: gdrive:clutch-training, project: null, rclone_config: null}` under `Config.defaults` and a `Backup:` block (`required: []`, `defaults: {remote: gdrive:clutch-training, project: unset, rclone_config: unset}`) in `config-fields` so `tests/integration/test_host_contract.py::test_host_contract_schema_coverage` passes.
-  - `clutch/docs/host-training.md`: add a `## Google Drive backup` section covering `clutch backup install|setup|probe|run`, `--evidence`, `--dry-run`, Drive folder layout, `drive.file` scope (changing OAuth clients re-uploads), and secret/redaction handling (zero `dev.py` mentions).
+  - `clutch/docs/host-contract.md`: in the `config-fields` YAML block, add `backup: {remote: gdrive:clutch-training, project: null, rclone_config: null}` under `Config.defaults` (matching `index: {embed: null, implement_hint: false}` because `tests/integration/test_host_contract.py::inventory` compares `BaseModel.model_dump()` directly against the nested dict) and add a `Backup:` block (`required: []`, `defaults: {remote: gdrive:clutch-training, project: unset, rclone_config: unset}`, matching `Index:` where `inventory()` maps top-level `"unset"` to `None`).
+  - `clutch/docs/host-training.md`: add a `## Google Drive backup` section covering `clutch backup install|setup|probe|run`, `--evidence`, `--dry-run`, `--data-dir`, Drive folder layout, `drive.file` scope (changing OAuth clients re-uploads), and secret/redaction handling (zero `dev.py` mentions).
   - `docs/how-clutch-works.md`: add `backup install`, `backup setup`, `backup probe`, and `backup run` rows to section `2.1 Verbs`.
   - `README.md`: add `uv run clutch backup install|setup|probe|run` entries above `## Developing clutch` (using only `uv run clutch backup ...` so `tests/unit/test_readme.py` passes).
 - Create `tests/unit/test_backup.py` (unit tests using `tmp_path` and in-memory fakes only; zero real subprocesses, network calls, or repo file reads):
-  - `Backup` config defaults, explicit values, `rclone_config` resolution, and refusal of blank/null/unknown keys.
+  - `Backup` config defaults, explicit values, `rclone_config` resolution, refusal of blank/unknown keys, and named test `test_backup_config_refuses_nested_null` loading `backup: {project: null}` and `backup: {rclone_config: null}` via `load_config_text` and asserting `ConfigError` with `.key == "backup.project"` / `"backup.rclone_config"`.
   - `Git.remote_url` returning trimmed URL on rc 0 and `None` on non-zero rc / empty output via `FakeExec`.
   - `Rclone` argv construction (`--config`, `--immutable`, `--ignore-existing`), `resolve_rclone_binary` (`rclone_bin` finder -> `which` fallback -> `RcloneNotFound`), and `RcloneError` on non-zero exit.
   - `resolve_project_id` precedence (`override` -> `origin_url` hash -> `db_project_id` -> `repo.name`), invalid override refusal, and `clone_state_dir` isolation for two clones of the same repo.
@@ -162,17 +170,19 @@ In:
     - Two clones of the same repo get distinct `clone_id`s and upload to disjoint `clones/<clone-id>/` remote paths.
     - `--dry-run` performs zero `copyto` calls and writes no `index-cache.txt` or `last-backup.json`.
     - `--evidence` uploads blobs to `evidence/blobs/<sha256>` with `--ignore-existing` (no `--immutable`) and calls to `evidence/clones/<clone-id>/calls/...` with `--immutable --ignore-existing`, counting and skipping immutable conflicts rather than failing or overwriting.
-  - CLI parsing and dispatch in `clutch/__main__.py` for `backup install`, `backup setup`, `backup probe`, and `backup run` (both success exit 0 and refusal exit 2).
+  - CLI parsing and dispatch in `clutch/__main__.py`:
+    - Named test `test_cli_backup_no_config_verbs` verifying `backup install`, `backup setup`, and `backup probe` succeed in an empty `tmp_path` with no `config.yaml` (and refuse when `config.yaml` is invalid or rclone/remote fails with exit 2).
+    - Named test `test_cli_backup_run_uses_data_dir_without_fallback` verifying `clutch backup run` uses `--data-dir` (or `default_data_dir(env)` when omitted) for `EvidenceStore`, never silently falls back to `config.state_dir`, and passes `index` and `box_messages` through to `run_backup`.
 - Create `tests/integration/test_backup_packaging.py` (read-only repo-file checks anchored on `Path(__file__).resolve().parents[2]`, zero disk writes or subprocesses):
   - Asserts `pyproject.toml` declares `backup = ["rclone-bin"]` under `[project.optional-dependencies]`.
-  - Asserts `clutch/docs/host-contract.md` `config-fields` YAML block includes `backup` under `Config.defaults` and a matching `Backup` model block matching `clutch.config.Backup.model_fields`.
+  - Asserts `clutch/docs/host-contract.md` `config-fields` YAML block satisfies `inventory(Config, rows["Config"])` and `inventory(Backup, rows["Backup"])` with `Backup` present in `rows`.
   - Asserts `clutch/docs/host-training.md` includes `## Google Drive backup` documenting `clutch backup` verbs and `drive.file`.
 
 Out:
 - Restore / merge verb (`clutch backup pull`) — explicitly out of scope in `docs/training-backup-plan.md` ("Not in scope").
 - Scheduled/automatic backups — explicitly out of scope in `docs/training-backup-plan.md`.
 - `host doctor` backup row and `view status` last-backup line — not requested by `docs/roadmap.md` row 252 (`clutch backup install|setup|probe|run`); untouched so existing `test_doctor_overdue.py` and `test_doctor.py` exact-output assertions remain unchanged.
-- `clutch/index.py`, `clutch/fold.py`, `clutch/training.py`, `clutch/evidence/store.py`, and any hot test files (`tests/integration/test_cli.py`, etc.).
+- `clutch/index.py`, `clutch/fold.py`, `clutch/training.py`, `clutch/evidence/store.py`, `clutch/help.py`, and any hot test files (`tests/integration/test_cli.py`, etc.).
 
 ## Scope fence
 - pyproject.toml
@@ -191,21 +201,21 @@ Out:
 
 ## Acceptance criteria
 1. `pyproject.toml` declares `backup = ["rclone-bin"]` under `[project.optional-dependencies]` (not omitted or misspelled), verified by `./dev.py test tests/integration/test_backup_packaging.py`.
-2. `clutch/config.py` defines `Backup` with defaults `remote="gdrive:clutch-training"`, `project=None`, `rclone_config=None`, refuses blank/null/unknown keys (not silently accepting them), and `clutch/docs/host-contract.md` `config-fields` matches `Config` and `Backup`, verified by `./dev.py test tests/unit/test_backup.py tests/integration/test_backup_packaging.py`.
+2. `clutch/config.py` defines `Backup` with defaults `remote="gdrive:clutch-training"`, `project=None`, `rclone_config=None`, refuses blank/nested-null/unknown keys via `_find_null` and strict validation (not silently accepting them), and `clutch/docs/host-contract.md` `config-fields` matches `Config` and `Backup` under `inventory()`, verified by `./dev.py test tests/unit/test_backup.py tests/integration/test_backup_packaging.py`.
 3. `clutch/rclone.py` runs `rclone` strictly via argv lists through `ProcessExec` (never `shell=True`), resolves `rclone_bin` before `PATH`, raises `RcloneNotFound` with a paved road naming `clutch backup install` when absent (not a raw `FileNotFoundError`), and passes `--immutable` and `--ignore-existing` on `copyto`, verified by `./dev.py test tests/unit/test_backup.py`.
 4. `clutch/backup.py` partitions backups by `project_id` and per-clone `clone_id` so two clones of the same repo never share a `clones/<clone-id>/` remote path, computes `record_key` without the record body so repeated runs or extra body fields upload zero duplicates, rebuilds a missing local index cache from remote `index/*.txt`, uploads each batch `.jsonl` strictly before its index `.txt`, performs zero uploads or state writes on `--dry-run`, uploads `--evidence` blobs with `--ignore-existing` and per-clone call records with `--immutable --ignore-existing` (skipping immutable conflicts instead of overwriting), and writes `client_secret` only to the rclone config file (never on argv), verified by `./dev.py test tests/unit/test_backup.py`.
-5. `clutch backup install|setup|probe|run` parse, print complete help and parseable examples, exit 0 on success and exit 2 with `clutch backup: ... -- ...` on refusal, and keep `clutch/` free of `dev.py` references, verified by `./dev.py test tests/unit/test_backup.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_help.py tests/integration/test_help.py tests/integration/test_engine_text_verbs.py tests/integration/test_backup_packaging.py`.
+5. `clutch backup install|setup|probe|run` parse, print complete help and parseable examples, allow `install|setup|probe` without `config.yaml`, wire `backup run` to `--data-dir` (defaulting to `default_data_dir(env)` without silent fallback) plus `index` and `box_messages`, exit 0 on success and exit 2 with `clutch backup: ... -- ...` on refusal, and keep `clutch/` free of `dev.py` references, verified by `./dev.py test tests/unit/test_backup.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_help.py tests/integration/test_engine_text_verbs.py tests/integration/test_backup_packaging.py`.
 
 ## Verification
 ```
-./dev.py test tests/unit/test_backup.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_help.py tests/integration/test_help.py tests/integration/test_engine_text_verbs.py tests/integration/test_backup_packaging.py
+./dev.py test tests/unit/test_backup.py tests/unit/test_main_help.py tests/unit/test_host_running.py tests/unit/test_readme.py tests/unit/test_help.py tests/integration/test_engine_text_verbs.py tests/integration/test_backup_packaging.py
 ```
 
 ## Definition of rejected
 - Any `shell=True` or shell-assembled command in `clutch/rclone.py` or `clutch/backup.py`.
 - Passing OAuth `client_secret` or token on any command-line argv, or writing rclone credentials into the repository checkout.
 - Uploading an index file before its matching batch file, or using an rclone verb/flag that deletes, renames, or overwrites remote files.
-- Any mention of `dev.py` under `clutch/` or any failing test in `test_main_help.py`, `test_host_running.py`, `test_readme.py`, `test_help.py`, `test_host_contract.py`, or `test_backup_packaging.py`.
+- Any mention of `dev.py` under `clutch/` or any failing test in `test_main_help.py`, `test_host_running.py`, `test_readme.py`, `test_help.py`, or `test_backup_packaging.py`.
 - Editing any file outside `## Scope fence` or adding tests to a hot test file.
 
 ## Time budget
