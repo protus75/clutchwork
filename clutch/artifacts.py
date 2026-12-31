@@ -71,8 +71,16 @@ class Finding(FrozenModel):
     kind: Literal["spec_gap", "authoring_error"] | None = None
     unit: str | None = None
 
+    scope: Literal["systemic", "page"] | None = Field(default=None, exclude_if=lambda value: value is None)
+    root_path: NonBlank | None = Field(default=None, exclude_if=lambda value: value is None)
+    affected_count: Annotated[int, Field(ge=1)] | None = Field(default=None, exclude_if=lambda value: value is None)
+
     @model_validator(mode="after")
-    def _unit_only_for_spec_gap(self) -> "Finding":
+    def _validate_context(self) -> "Finding":
+        if self.root_path is not None and self.scope is None:
+            raise ValueError("supply page or systemic scope with root_path")
+        if self.affected_count is not None and self.scope != "systemic":
+            raise ValueError("use affected_count only with systemic scope")
         if self.unit is not None and self.kind != "spec_gap":
             raise ValueError("unit is non-null only for kind spec_gap")
         return self

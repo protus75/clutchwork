@@ -34,7 +34,7 @@ from clutch.llm import TIERS, AgentEffort, AgentTier, LLMRequest, LLMResult
 from clutch.llmeffect import member_index
 from clutch.redact import Redactor, secret_names
 from clutch.seams import Clock, ExecutableNotFound, FileSystem, GroupExec, ProcessExec
-from clutch.specs import load_spec
+from clutch.specs import load_spec, spec_relpath
 
 if TYPE_CHECKING:
     from clutch.watchdog import EventConsumer
@@ -60,8 +60,8 @@ def engine_version() -> str:
     return importlib.metadata.version("clutchwork")
 
 
-def spec_version(surface: str) -> str:
-    return load_spec((Path(__file__).parent / "specs" / f"{surface}.md").read_text()).meta.version
+def spec_version(surface: str, *, specs_dir: Path | None = None) -> str:
+    return load_spec(((specs_dir or Path(__file__).parent / "specs") / spec_relpath(surface)).read_text()).meta.version
 
 
 @dataclass(frozen=True)
@@ -590,7 +590,7 @@ class CliAdapter:
                     "surface": surface,
                     "attempt": int(attempt),
                     "call": int(call),
-                    "engine": {"version": engine_version(), "spec": f"{surface}.md", "spec_version": spec_version(surface)},
+                    "engine": {"version": engine_version(), "spec": spec_relpath(surface), "spec_version": spec_version(surface)},
                     "route": {
                         "tier": req.tier,
                         "effort": req.effort,

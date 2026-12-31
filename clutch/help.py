@@ -166,6 +166,8 @@ _add(
     "2. Commands",
 )
 
+_add("step", {"doc_review": "Runs a document review lens stage."}, "15. Documents")
+
 _add(
     "box",
     {

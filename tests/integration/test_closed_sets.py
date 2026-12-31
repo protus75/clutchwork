@@ -11,8 +11,8 @@ plan change first (the owning section names the set), then a deliberate edit her
 # purpose: Pins every closed vocabulary, enumerated set and shipped engine constant by exact value, and checks the seams refuse values outside those sets
 # relates: [clutch/artifacts.py, clutch/audit.py, clutch/author.py, clutch/baseline.py, clutch/box.py, clutch/caps.py, clutch/checkpoint.py, clutch/config.py]
 # owner: engine
-# verified: ca265ccf
-# hash: 48ee2a61139052c65cde44e89e7bfc9123bd80de0d6bf4a276fd15ddf56c49f7
+# verified: 1c4f95ac
+# hash: 8b67debf7b3963788c58500fe1888a85c2d58493735cb0576908d80b0490919c
 
 import typing
 from typing import get_args
@@ -308,7 +308,7 @@ def test_serve_closed_sets_and_constants():
 
 
 def test_specs_closed_sets_and_constants():
-    assert specs.ENGINE_LLM_SURFACES == frozenset({"meta", "author", "diagnose", "implement", "requisition_review", "resolve", "retro", "review", "review_visual", "rework", "triage"})
+    assert specs.ENGINE_LLM_SURFACES == frozenset({"doc_review", "meta", "author", "diagnose", "implement", "requisition_review", "resolve", "retro", "review", "review_visual", "rework", "triage"})
     assert specs.RENDER_BOUND_CHARS == 400000
     assert specs.REQ_RENDER_HEADROOM == 0.75
     assert specs.SPEC_MAX_LINES == 200

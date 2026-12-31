@@ -5,7 +5,7 @@ from typing import Literal, Protocol, Sequence, TypeVar
 
 from pydantic import Field
 
-from clutch.artifacts import Finding, FrozenModel, NonBlank, ReviewVerdict
+from clutch.artifacts import Finding, FrozenModel, NonBlank
 
 DIAGNOSIS_ORDER = ("escalate", "abandon-human", "split", "reject", "retry")
 TRIAGE_ORDER = ("declined", "tombstone", "author")
@@ -14,7 +14,7 @@ TRIAGE_ORDER = ("declined", "tombstone", "author")
 class PanelMember(FrozenModel):
     provider: NonBlank
     model: NonBlank
-    verdict: NonBlank
+    verdict: NonBlank | None = None
 
 
 class DroppedMember(FrozenModel):
@@ -26,6 +26,7 @@ class MergedFinding(FrozenModel):
     finding: Finding
     agreement: NonBlank
     members: list[int]
+    affected_paths: list[str] = Field(default_factory=list)
 
 
 class PanelFacts(FrozenModel):
@@ -44,7 +45,7 @@ def _facts(combiner, members, dropped, *, merged=None, kept_index=None):
         combiner=combiner,
         member_count=len(members) + len(dropped),
         members=members,
-        verdict_counts=dict(Counter(member.verdict for member in members)),
+        verdict_counts=dict(Counter(member.verdict for member in members if member.verdict is not None)),
         dropped=dropped,
         merged=merged or [],
         kept_index=kept_index,
@@ -52,29 +53,68 @@ def _facts(combiner, members, dropped, *, merged=None, kept_index=None):
     )
 
 
-def findings_union(replies: Sequence[ReviewVerdict], members: list[PanelMember], dropped: list[DroppedMember] | None = None, *, rma_code: str | None = "ticket") -> tuple[ReviewVerdict, PanelFacts]:
+class _FindingReply(Protocol):
+    @property
+    def verdict(self) -> str | None: ...
+    @property
+    def summary(self) -> str: ...
+    @property
+    def findings(self) -> Sequence[Finding]: ...
+
+
+FindingReply = TypeVar("FindingReply", bound=_FindingReply)
+
+
+def findings_union(
+    replies: Sequence[FindingReply], members: list[PanelMember], dropped: list[DroppedMember] | None = None, *, rma_code: str | None = "ticket", verdict_order: Sequence[str] | None = None
+) -> tuple[FindingReply, PanelFacts]:
     """Merge findings in reply order; member indexes refer to the supplied replies."""
     if not replies or len(replies) != len(members):
         raise ValueError("one member is required for each nonempty reply")
-    groups: list[tuple[Finding, list[str], list[int]]] = []
+    groups: list[list[tuple[int, Finding]]] = []
+    roots = {}
     for index, reply in enumerate(replies):
         for finding in reply.findings:
-            matching = [(i, f) for i, (f, _, _) in enumerate(groups) if (f.code, f.path) == (finding.code, finding.path)]
-            exact = next((i for i, f in matching if f.line == finding.line), None)
-            if finding.line is None:
-                target = matching[0][0] if matching else None
-            else:
-                target = exact if exact is not None else next((i for i, f in matching if f.line is None), None)
+            if finding.root_path:
+                key = finding.code, finding.root_path
+                if key not in roots:
+                    roots[key] = []
+                    groups.append(roots[key])
+                roots[key].append((index, finding))
+                continue
+            matching = [g for g in groups if (f := g[0][1]).root_path is None and (f.code, f.path) == (finding.code, finding.path)]
+            target = next((g for g in matching if g[0][1].line == finding.line), None)
+            if finding.line is None and matching:
+                target = matching[0]
+            elif target is None:
+                target = next((g for g in matching if g[0][1].line is None), None)
             if target is None:
-                groups.append((finding, [finding.message], [index]))
-            else:
-                _, messages, indexes = groups[target]
-                if finding.message not in messages:
-                    messages.append(finding.message)
-                if index not in indexes:
-                    indexes.append(index)
-    merged = [MergedFinding(finding=f.model_copy(update={"message": "\n".join(messages)}), agreement=f"{len(indexes)}/{len(replies)}", members=indexes) for f, messages, indexes in groups]
-    verdict = max((reply.verdict for reply in replies), key={"approve": 0, "snag": 1, "rma": 2}.get)
+                target = []
+                groups.append(target)
+            target.append((index, finding))
+
+    merged = []
+    for group in groups:
+        first = group[0][1]
+        indexes = list(dict.fromkeys(i for i, _ in group))
+        paths = []
+        messages = []
+        for _, f in group:
+            prefix = ""
+            if f.root_path and f.path and f.path != f.root_path:
+                prefix = f"{f.path}: "
+                if f.path not in paths:
+                    paths.append(f.path)
+            messages.append(prefix + f.message)
+        update = {"message": "\n".join(dict.fromkeys(messages))}
+        if first.root_path:
+            count = max(len(paths), max(f.affected_count or 1 for _, f in group))
+            line = first.line if len({(f.path, f.line) for _, f in group}) == 1 else None
+            update.update(scope="systemic", path=first.root_path, line=line, affected_count=count)
+        merged.append(MergedFinding(finding=first.model_copy(update=update), agreement=f"{len(indexes)}/{len(replies)}", members=indexes, affected_paths=paths))
+    votes = [reply.verdict for reply in replies if reply.verdict is not None]
+    order = verdict_order if verdict_order is not None else ("rma", "snag", "approve")
+    verdict = min(votes, key=order.index, default=None)
     findings = [item.finding for item in merged if verdict != "rma" or rma_code is None or item.finding.code == rma_code]
     combined = type(replies[0])(verdict=verdict, summary="\n".join(reply.summary for reply in replies), findings=findings)
     return combined, _facts("findings-union", members, dropped or [], merged=merged)

@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 22c08c90
-hash: 2e997e368b8bbd27f0887a71ec47d44f43073daf9fb76138c9afcbdefb02350d
+verified: 1c4f95ac
+hash: e2c1d3b37e1b79d128e6c89d45f9140287ac59c4d1304062f73a1ba661c3cb66
 -->
 # How ClutchWork works
 
@@ -852,7 +852,9 @@ A record consists of `calls/<escaped key>/start.json` and `end.json`, with the k
 
 - `schema`: `clutch.evidence.call/1.0`.
 - `id`, `group`, `run_seq`, `surface`, `attempt` and `call` come from the key; `stem` is null for a ticketless call.
-- `engine`: `version` is the installed `clutchwork` package version, `spec` is `<surface>.md`, and `spec_version` is that spec's frontmatter version.
+- `engine`: `version` is the installed `clutchwork` package version, and `spec_version` is the prompt spec's frontmatter version.
+  `spec` records the path relative to `clutch/specs/` returned by `clutch/specs/__init__.py::spec_relpath`.
+  The default is `<surface>.md`. `SURFACE_SPEC_PATHS` overrides it for `doc_review`, which records `doc/lens.md`.
 - `route`: `tier`, `effort`, provider-name `candidates` in route order, the `chosen` provider, `reason` (`first`, `spill` or `failover`), and `config_sha`, the SHA-256 of the config snapshot's `repr`.
 - `provider`: `name`, adapter class `adapter`, `kind`, `package`, and `cli_version` read by preflight in this process, or null. `billing` is `local` for a `base_url` provider, `metered` for one with `auth`, otherwise `subscription`.
 - `model.requested`: the requested model.
@@ -966,6 +968,21 @@ The registry in `clutch/docs_agent/facets.py` resolves a selection by reading on
 `triggers/<trigger>.md` and the selected `facets/<dimension>/<tag>.md` files under
 `clutch/specs/doc/`. It checks applicability and dependencies before returning the instructions.
 Use `clutch doc facets --trigger render --dimension format --json` to see format tags and summaries.
+
+The `doc_review` surface uses `clutch/specs/doc/lens.md`. For each lens stage,
+`clutch/docs_agent/review.py` gives the driver only the declared document and render
+artifacts or selected outputs from earlier stages of this run. Each call runs in isolation.
+The driver asks for a correction if a location misses a heading or line range, a verdict
+falls outside the lens vocabulary, or synthesis fails to account for each input finding ID
+exactly once across clusters, findability, low confidence and drops with reasons.
+
+Only the final stage requires a verdict. Intermediate members can return `verdict=None`
+and then contribute no vote to `verdict_counts`. For direct panels, the first verdict
+in the lens order that received a vote wins. In `clutch/panel.py`, `findings_union`
+groups page findings with the same code and `root_path` into one systemic finding.
+It keeps page paths, messages and reporting members, using the larger of the distinct
+page count and the highest reported affected count. The Markdown report shows member
+models and providers and ranks synthesis clusters by blocking status, then agreement.
 
 `clutch doc render docs/plan.md` writes `docs/plan.html`. The standard-library renderer
 in `clutch/docs_agent/render.py` embeds CSS from `clutch/specs/doc/themes/` (light by
