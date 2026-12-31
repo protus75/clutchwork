@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 24f6b5f6
-hash: e8044227ed9df58593c5e2f00aaa1fb9abb05c6fa76cc9c2746c0962c6afc9e1
+verified: 0ed84c10
+hash: c2a9b7feb07976ebcbf4bc4d2f08ab49e49f034f5411411db0712fb11f43d0d0
 -->
 # How ClutchWork works
 
@@ -56,7 +56,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `meta fill [paths]` | yes | Fill metadata using a read-only model; refuse a named path selecting no tracked file under a configured root. |
 | `view watch [--once]` | no | Prints a live text view of the configured host state, refreshing every three seconds unless `--once` is supplied. |
 | `service ping` | no | Check the per-user service and start it with --start. |
-| `service serve` | no | Run the per-user service in the foreground with optional `--workspace DIR` and read-only loopback dashboard `--http HOST:PORT`. |
+| `service serve` | no | Run the per-user service in the foreground. Add `--serve` to process registered projects’ impromptu and roadmap queues with UnifiedServe. Use `--workspace DIR` for settings and queue views and `--http HOST:PORT` for the read-only loopback dashboard. |
 | `service status` | no | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | no | Stop the per-user service if running. |
 | `self upgrade` | no | Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service. |
@@ -107,7 +107,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `ticket review <stem>` | no | Reviews the named ticket committed on `main` against merged code and journals its verdict and ticket blob SHA. A ticket with an unmerged dependency gets a provisional review that is printed but not journaled, so the drain reviews it again before its first run. Refuses missing, invalid, settled, or rejected tickets without a model call. Prints findings and exits 0 on approve, 1 on snag or rma. |
 | `engine run <stem>` | yes | Reconciles orphans, validates the named ticket and drives it through every stage. The worktree holds uncommitted stage artifacts until cleanup. Refuses a stem that is missing, invalid, merged, not `confirmed`, or has unmerged dependencies. |
 | `engine drain [--detach] [--parked STEM] [--deadline ISO]` | yes | Runs every eligible ticket to quiescence (section 7.1); `--detach` starts its own session and appends to `<state_dir>/drain.out`. The self-upgrade re-exec sets `--parked` and `--deadline`, not the operator. |
-| `engine serve [--detach]` | yes | Runs the continuous daemon until `engine kill`, `engine stop`, or a signal (section 7.2). `--detach` appends to `<state_dir>/serve.out` and checks startup briefly. |
+| `engine serve [--detach]` | yes | Use `--workspace DIR` to run UnifiedServe through the per-user service. `CLUTCH_WORKSPACE` selects this mode when both `--config` and checkout `config.yaml` are absent. In workspace mode `--detach` starts processing over RPC and `service stop` drains it. In a file-backed checkout the daemon runs until `engine kill`, `engine stop`, or a signal (section 7.2). `--detach` appends to `<state_dir>/serve.out` and checks startup briefly. |
 | `engine retro` | try | Runs a retro report only when invoked, now or queued on the running engine (section 9.5); refuses while a non-engine holder has the lock. |
 | `engine calibrate` | no | Runs only when invoked. Reads the last `calibration.every` completed Implement calls from the journal, measuring minutes from each `effect_intent` to `effect_completion` and taking provider and model from completion `cost`. Reads expected minutes from each `tickets/<stem>/ticket.md`; calls without a readable estimate are left out. Journals one `estimate_calibration` signal and prints rows with the run count, median estimate, and median and 90th-percentile actual minutes per provider and model. |
 | `box suggest <summary>` | no | File an idea. With `index.embed`, review near-duplicates at or above `--threshold`, count one with `--duplicate-of` or skip comparison with `--force`. |
@@ -557,7 +557,11 @@ Both verbs use `uv run --project <engine checkout> python -m clutch` followed by
 
 ### 7.2 `serve`
 
-The continuous daemon. On start it takes the lock, reconciles and rebuilds timers,
+In workspace mode the per-user service runs one loop for registered projects. The `serve.start`, `serve.status` and `serve.stop` RPCs control that loop independently of the dashboard. The service waits for active work and merges before closing DuckDB. After each merge it refreshes both Markdown queue views when a workspace is configured.
+
+The loop reads `max_runs`, `author_ahead` and `provider_routes` from `workspace.yaml` at startup. Model stages load provider definitions from the workspace’s `config.yaml` when present, otherwise from the registered project’s `config.yaml`. The loop can start without either file. Check `serve.status` for a setup error if authoring stops.
+
+The file-backed daemon takes the checkout lock on start, reconciles and rebuilds timers,
 publishes `state_dir/control/active.json`, and runs five loops (every 0.1s):
 
 - **Watcher:** re-reads tickets, debounced, skipping stems settled or rejected in the journal; a ticket that fails to parse keeps
@@ -713,7 +717,7 @@ routing accepts either a single name or an ordered list under `provider_routes.r
 
 `clutch/specs/ask/` holds operator prompt templates rendered by `prompt`, not driver specs.
 
-Every model call goes through one driver (`clutch/driver.py`) using a prompt spec from `clutch/specs/`:
+File-backed model calls go through one driver (`clutch/driver.py`) using a prompt spec from `clutch/specs/`:
 
 | Spec | Used for | Replies |
 |---|---|---|
@@ -815,7 +819,7 @@ scorecard, proposals) and files new proposals as `retro_finding` messages. It su
 
 ## 10. State on disk
 
-Everything lives under `state_dir` (this repo: `.clutch/state`).
+File-backed state lives under `state_dir` (here `.clutch/state`). Workspace processing stores worktrees and evidence beside the per-user `state.duckdb`.
 
 ### 10.1 Files
 
@@ -827,7 +831,7 @@ Everything lives under `state_dir` (this repo: `.clutch/state`).
 | `engine.log` | Per-call events carry `call_key`. Diagnostics including `engine_start` and `engine_stop` for drain, serve and run, and `phase_start` and `phase_end` for preflight and retro checks, and stage start/end events for every stage, including Check and merge. Stages do not nest on one driver except for resolve and review inside merge admission and visual review and meta fill inside Check; a gate run inside a stage logs under that stage. Requisition reviews nested in author or rework have no stage events of their own; a standalone review logs them under the reviewed ticket's stem; redacted, rotated at 16 MiB with 3 backups, and never authoritative. |
 | `dist/` | Wheel and sdist last built by `clutch release publish`; `uv build --clear` empties it on each publish. |
 | `drain.out` | Output appended by `engine drain --detach`. |
-| `serve.out` | Output appended by `engine serve --detach`. |
+| `serve.out` | Output appended by file-backed `engine serve --detach`. |
 | `coverage-map.json` | Written by `coverage map` and read by requisition review. |
 | `queue.json` | Derived pick order, timestamp, `Runs before` hints, and idle free-slot reasons (`waiting`, `hold`) shown as row status in watch and the extension. |
 | `scratch/` | Graphics render directories and retro window files read by agents by path, distinct from `evidence/scratch/`. |

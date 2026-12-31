@@ -17,6 +17,7 @@ from clutch.fold import FoldError, fold_documents
 from clutch.journal import render_ts
 from clutch.seams import ProcessExec, spawn_detached
 from clutch.statedb import DuplicateProjectError, DuplicateRowError, RevisionConflictError, StateDB, UnknownProjectError, UnknownRowError, UnknownTicketError, default_data_dir, default_db_path
+from clutch.unified_serve import build_unified_serve
 from clutch.workspace import WorkspaceError, check_digest, default_workspace_dir, parse_impromptu, parse_roadmap, write_view
 
 ERROR_CODES = frozenset(
@@ -110,7 +111,9 @@ class ServiceLock:
 
 
 class ServiceDispatcher:
-    def __init__(self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None, workspace_dir=None, fold_synthesizer=None, http_url=None):
+    def __init__(
+        self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None, workspace_dir=None, fold_synthesizer=None, http_url=None, service=None
+    ):
         self.fold_synthesizer = fold_synthesizer
         self.workspace_dir = workspace_dir
         self.db = db
@@ -148,6 +151,9 @@ class ServiceDispatcher:
             "verdict.apply": db.apply_verdict,
             "events.list": db.list_events,
         }
+
+        if service:
+            self.methods.update({"serve.start": service.start_serve, "serve.stop": service.stop_serve, "serve.status": service.serve_status})
 
     def dispatch(self, request):
         identity = None
@@ -294,7 +300,14 @@ class ServiceDispatcher:
             request = json.loads(line)
         except ValueError:
             request = None
-        return json.dumps(self.dispatch(request)) + "\n"
+        response = self.dispatch(request)
+        if asyncio.iscoroutine(response.get("result")):
+            return self._drain_response(response)
+        return json.dumps(response) + "\n"
+
+    async def _drain_response(self, response):
+        response["result"] = await response["result"]
+        return json.dumps(response) + "\n"
 
 
 class StateService:
@@ -312,8 +325,17 @@ class StateService:
         http_server_factory=asyncio.start_server,
         ui_html_path=None,
         help_data=None,
+        serve_active: bool = False,
+        serve_factory=None,
+        env=None,
         on_drain: Callable[[], Awaitable[None]] | None = None,
     ):
+        self.serve_active = serve_active
+        self.serve_factory = serve_factory or build_unified_serve
+        self.env = os.environ if env is None else env
+        self.serve_task = None
+        self.serve_error = None
+        self.serve_workspace = None
         self.on_drain = on_drain
         self.workspace_dir = workspace_dir
         self.socket_path = Path(socket_path)
@@ -331,13 +353,44 @@ class StateService:
         self.stopping = asyncio.Event()
         self.clients = set()
 
+    def serve_status(self):
+        return dict(
+            running=self.serve_task is not None and not self.serve_task.done(), pid=os.getpid(), workspace_dir=str(self.serve_workspace) if self.serve_workspace else None, error=self.serve_error
+        )
+
+    def start_serve(self, *, workspace_dir=None):
+        if self.stopping.is_set():
+            raise ServiceError("Service is shutting down")
+        if not self.serve_status()["running"]:
+            directory = self.dispatcher._directory(workspace_dir)
+            loop = self.serve_factory(self.db, workspace_dir=directory, state_dir=self.db.path.parent, env=self.env)
+            self.serve_workspace = directory
+            self.serve_error = None
+            self.serve_stop = asyncio.Event()
+            self.serve_task = asyncio.create_task(self._run_serve(loop))
+        return self.serve_status()
+
+    async def _run_serve(self, loop):
+        try:
+            await loop.run(self.serve_stop)
+        except Exception as exc:
+            self.serve_error = str(exc)
+
+    async def stop_serve(self):
+        if self.serve_task is not None:
+            self.serve_stop.set()
+            await self.serve_task
+        return self.serve_status()
+
     async def start(self):
         self.lock.acquire()
         self.stopping.clear()
         try:
             self.db.open()
             recovery = self.db.reconcile_on_startup()
-            self.dispatcher = ServiceDispatcher(self.db, workspace_dir=self.workspace_dir, socket_path=self.socket_path, clock=self.db.clock, recovery=recovery, on_shutdown=self.stopping.set)
+            self.dispatcher = ServiceDispatcher(
+                self.db, workspace_dir=self.workspace_dir, socket_path=self.socket_path, clock=self.db.clock, recovery=recovery, on_shutdown=self.stopping.set, service=self
+            )
             self.socket_path.parent.mkdir(parents=True, exist_ok=True)
             self.socket_path.unlink(missing_ok=True)
             self.server = await self.server_factory(self._handle_client, str(self.socket_path))
@@ -345,6 +398,8 @@ class StateService:
             if self.http_viewer:
                 await self.http_viewer.start()
                 self.dispatcher.info["http_url"] = self.http_viewer.url
+            if self.serve_active:
+                self.start_serve()
         except BaseException:
             await self.stop()
             raise
@@ -353,7 +408,10 @@ class StateService:
         self.clients.add(writer)
         try:
             while not self.stopping.is_set() and (line := await reader.readline()):
-                writer.write(self.dispatcher.dispatch_line(line).encode())
+                response = self.dispatcher.dispatch_line(line)
+                if asyncio.iscoroutine(response):
+                    response = await response
+                writer.write(response.encode())
                 await writer.drain()
         finally:
             self.clients.discard(writer)
@@ -363,6 +421,7 @@ class StateService:
     async def stop(self):
         self.stopping.set()
         try:
+            await self.stop_serve()
             if self.server:
                 self.server.close()
                 for writer in self.clients:
@@ -516,7 +575,9 @@ def main(argv=None, *, run_service=None):
     parser.add_argument("--socket", type=Path, default=default_socket_path())
     parser.add_argument("--workspace", type=Path, default=default_workspace_dir())
     parser.add_argument("--http", metavar="HOST:PORT", help="Serve the read-only dashboard on loopback")
+    parser.add_argument("--serve", action="store_true", help="Run the registered workspace queues")
     args = parser.parse_args(argv)
+    options = {"serve_active": True} if args.serve else {}
     if args.http is not None:
         from clutch.httpviewer import parse_loopback_http
 
@@ -524,11 +585,10 @@ def main(argv=None, *, run_service=None):
             parse_loopback_http(args.http)
         except ValueError as exc:
             parser.error(str(exc))
-        if run_service:
-            return run_service(args.db, args.socket, http_addr=args.http)
-    elif run_service:
-        return run_service(args.db, args.socket)
-    asyncio.run(StateService(args.db, args.socket, workspace_dir=args.workspace, http_addr=args.http).run())
+        options["http_addr"] = args.http
+    if run_service:
+        return run_service(args.db, args.socket, **options)
+    asyncio.run(StateService(args.db, args.socket, workspace_dir=args.workspace, **options).run())
 
 
 if __name__ == "__main__":

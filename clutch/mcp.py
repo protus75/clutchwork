@@ -303,6 +303,7 @@ class BoxDismiss(Repo):
 
 
 class EngineStart(Repo):
+    workspace: str | None = None
     mode: Literal["drain", "serve"]
 
 
@@ -666,6 +667,11 @@ class ClutchMCPServer:
                 value = _json(self._document(args))
             except (docset.DocsetError, review.DocReviewError, derive.DocDeriveError, fold.DocFoldError, RenderError, facets.FacetError, WorkspaceError, OSError, UnicodeError) as exc:
                 raise runner.Refusal(str(exc), "Check the document paths, workspace and facet choices, then retry", code=name.removeprefix("clutch_") + "_error") from None
+            return value, json.dumps(value)
+        if name == "clutch_engine_start" and args.mode == "serve" and (args.workspace is not None or (args.repo is None and self.default_repo() is None)):
+            directory = args.workspace or default_workspace_dir(self.env)
+            params = {"workspace_dir": str((self.cwd / directory).resolve())} if directory else {}
+            value = asyncio.run(self._service_client().call("serve.start", params, ensure_started=True))
             return value, json.dumps(value)
         if name == "clutch_service_control":
             client = self._service_client()

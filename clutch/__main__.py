@@ -485,13 +485,14 @@ def _parser() -> argparse.ArgumentParser:
         service_sub,
         "serve",
         summary="run the per-user service in the foreground",
-        does="Run until service stop or Ctrl-C. Enable the read-only loopback dashboard with --http.",
-        reads="Per-user database and dashboard bundle.",
-        writes="Database, service socket and workspace queue views on request.",
+        does="Run until service stop or Ctrl-C. Use --serve to process registered projects and --http for the read-only loopback dashboard.",
+        reads="Per-user database, dashboard bundle and workspace settings.",
+        writes="Database, service socket and workspace queue views. With --serve, worktrees, evidence and merged commits.",
         lock="Per-user service lock.",
         exits="0 on shutdown or Ctrl-C, 2 on invalid address, bind or service error.",
-        examples=["clutch service serve --http 127.0.0.1:8787"],
+        examples=["clutch service serve --http 127.0.0.1:8787", "clutch service serve --serve --workspace ~/work"],
     )
+    service_serve.add_argument("--serve", action="store_true", help="Run the impromptu and roadmap queues")
     service_serve.add_argument("--http", metavar="HOST:PORT", help="Loopback HTTP address")
     service_serve.add_argument("--workspace", type=Path, metavar="DIR", help="Workspace directory (defaults to CLUTCH_WORKSPACE)")
     status = _command(
@@ -1435,14 +1436,15 @@ def _parser() -> argparse.ArgumentParser:
         engine_sub,
         "serve",
         summary="run the continuous daemon",
-        does="Run the continuous daemon until engine kill, engine stop or a signal.",
-        reads="Config, tickets and journal.",
-        writes="Ticket commits, journal events and engine state; --detach appends to <state_dir>/serve.out in its own session.",
-        lock="Writer lock; the child takes it with --detach.",
+        does="Run file-backed tickets until engine stop, engine kill or a signal. --workspace runs registered projects until service stop or Ctrl-C. CLUTCH_WORKSPACE selects this mode when both --config and checkout config.yaml are absent.",
+        reads="Checkout config, tickets and journal, or workspace settings and DuckDB queues.",
+        writes="Ticket commits and engine state, plus the checkout journal or workspace database, evidence and queue views.",
+        lock="Checkout writer lock or per-user service lock in workspace mode.",
         exits="0 after kill, stop or a signal, or confirmed detached startup; 1 when a component fails; 2 on refusal or startup timeout.",
-        examples=["clutch engine serve", "clutch engine serve --detach"],
+        examples=["clutch engine serve", "clutch engine serve --detach", "clutch engine serve --workspace ~/work --detach"],
     )
-    sv.add_argument("--detach", action="store_true", help="run in its own session and append to <state_dir>/serve.out")
+    sv.add_argument("--workspace", type=Path, metavar="DIR", help="Run workspace queues through the per-user service")
+    sv.add_argument("--detach", action="store_true", help="Start workspace processing over RPC, or detach the checkout daemon and append to <state_dir>/serve.out")
     run = _command(
         engine_sub,
         "run",
@@ -1753,12 +1755,30 @@ def main(
     repo = Path(cwd) if cwd is not None else Path.cwd()
     env = dict(os.environ) if env is None else env
 
-    if args.verb == "service" and args.service_verb == "serve":
+    engine_workspace = None
+    if args.verb == "engine" and args.engine_verb == "serve":
+        engine_workspace = args.workspace
+        if engine_workspace is None and args.config is None and not (repo / "config.yaml").exists():
+            engine_workspace = default_workspace_dir(env)
+    if engine_workspace or (args.verb == "service" and args.service_verb == "serve"):
         try:
-            service = StateService(default_db_path(env), default_socket_path(env), workspace_dir=args.workspace or default_workspace_dir(env), http_addr=args.http)
-            asyncio.run(service_runner(service))
-        except (ValueError, ServiceError, OSError) as exc:
-            return _fail("service serve", str(exc))
+            directory = engine_workspace or args.workspace or default_workspace_dir(env)
+            workspace = (repo / directory).resolve() if directory else None
+            if engine_workspace and args.detach:
+                client = service_client or ServiceClient(default_socket_path(env), db_path=default_db_path(env), spawn=spawn)
+                print(json.dumps(asyncio.run(client.call("serve.start", {"workspace_dir": str(workspace)}, ensure_started=True))))
+            else:
+                service = StateService(
+                    default_db_path(env),
+                    default_socket_path(env),
+                    workspace_dir=workspace,
+                    http_addr=None if engine_workspace else args.http,
+                    serve_active=bool(engine_workspace) or args.serve,
+                    env=env,
+                )
+                asyncio.run(service_runner(service))
+        except (ValueError, ServiceError, WorkspaceError, OSError) as exc:
+            return _fail(f"{args.verb} serve", str(exc))
         except KeyboardInterrupt:
             pass
         return 0

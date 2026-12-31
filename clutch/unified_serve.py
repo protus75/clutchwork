@@ -1,6 +1,8 @@
 """Bounded fileless authoring and dispatch over the workspace queues."""
 
 import asyncio
+import json
+import os
 import re
 from collections import defaultdict, deque
 from collections.abc import Callable, Collection, Mapping, Sequence
@@ -10,10 +12,23 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from clutch import pipeline, tickets
+from clutch.artifacts import DiagnosisReply, ReviewVerdict
+from clutch.author import AuthorReply
+from clutch.config import Candidate, ConfigError, Route, load_config
+from clutch.driver import unwrap_fence
 from clutch.evidence.store import EvidenceStore
 from clutch.git import Git
-from clutch.seams import ProcessExec
+from clutch.llm import LLMRequest
+from clutch.providers import ENGINE_ENV_VARS, ProviderLLM, ProviderSession, ProviderSetupError
+from clutch.redact import Redactor, secret_names
+from clutch.requisition import FIRST_REVIEW, RequisitionReply
+from clutch.rework import ReworkReply
+from clutch.runner import SPECS_DIR, call_timeout
+from clutch.seams import LocalFileSystem, ProcessExec, SubprocessExec
+from clutch.specs import load_spec, render
+from clutch.stages import ImplementReply
 from clutch.statedb import StateDB
+from clutch.workspace import WorkspaceConfig, load_workspace, select_review_provider, write_view
 
 SETTLED_STATES = frozenset({"merged", "already_satisfied"})
 Key = tuple[str, str]
@@ -177,6 +192,8 @@ class ProjectMergeQueue:
 
 
 class UnifiedServe:
+    workspace_dir: Path | None = None
+
     def __init__(
         self,
         *,
@@ -403,6 +420,9 @@ class UnifiedServe:
                 outcome = pipeline.PipelineOutcome(ticket_id=tid, stem=item.stem, state="escalated", attempts=len(attempts), summary=str(exc))
             completed.append(outcome)
             if outcome.state == "merged":
+                if self.workspace_dir:
+                    write_view(self.workspace_dir, "impromptu", self.db.list_impromptu_rows())
+                    write_view(self.workspace_dir, "roadmap", self.db.list_roadmap_rows())
                 await self.mark_stale_revisions(item.project_id)
             elif outcome.state not in SETTLED_STATES:
                 self.db.set_ticket_state(ticket_id=tid, state=outcome.state)
@@ -471,12 +491,161 @@ class UnifiedServe:
     async def run(self, stop_event: asyncio.Event) -> list[pipeline.PipelineOutcome]:
         outcomes = []
         stop = asyncio.create_task(stop_event.wait())
-        while not stop_event.is_set():
-            outcomes.extend((await self.step()).completed)
-            await asyncio.wait([stop, *self.flying.values()], timeout=self.poll_interval, return_when=asyncio.FIRST_COMPLETED)
-        await stop
-        if self.flying:
-            await asyncio.wait(self.flying.values())
-            outcomes.extend(await self._harvest())
-        await asyncio.gather(*(queue.drain() for queue in self.merge_queues.values()))
+        try:
+            while not stop_event.is_set():
+                outcomes.extend((await self.step()).completed)
+                await asyncio.wait([stop, *self.flying.values()], timeout=self.poll_interval, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            stop.cancel()
+            await asyncio.gather(stop, return_exceptions=True)
+            if self.flying:
+                await asyncio.wait(self.flying.values())
+                outcomes.extend(await self._harvest())
+            await asyncio.gather(*(queue.drain() for queue in self.merge_queues.values()))
         return outcomes
+
+
+def build_unified_serve(
+    db: StateDB,
+    *,
+    workspace_dir: Path | None = None,
+    state_dir: Path | None = None,
+    env=None,
+    llm_factory=None,
+    author_fn=None,
+    req_review_fn=None,
+    implement_fn=None,
+    code_review_fn=None,
+    diagnose_fn=None,
+    rework_fn=None,
+    refresh_rework_fn=None,
+) -> UnifiedServe:
+    """Compose the workspace loop. Provider configuration is only needed at the first model call."""
+    workspace = load_workspace(workspace_dir) if workspace_dir and (workspace_dir / "workspace.yaml").exists() else WorkspaceConfig()
+    state_dir = state_dir or db.path.parent
+    env = {k: v for k, v in (os.environ if env is None else env).items() if k not in ENGINE_ENV_VARS}
+    # Git runs before we know which provider keys are configured. Keep those out of host commands too.
+    host_env = {
+        k: v for k, v in env.items() if k in {"PATH", "HOME", "USER", "LANG", "TMPDIR", "GIT_CONFIG_NOSYSTEM", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"}
+    }
+    exec_ = SubprocessExec()
+    git = Git(exec_, env=host_env, timeout=30)
+    fs = LocalFileSystem()
+    secrets = {}
+    evidence = EvidenceStore(state_dir, fs, fs.read_bytes, fs.size, lambda text: Redactor(secrets).scrub(text))
+
+    def provider(project, surface, tier, providers):
+        repo = Path(project["root_path"])
+        root = workspace_dir if workspace_dir and (workspace_dir / "config.yaml").is_file() else repo
+        try:
+            config = load_config(None, cwd=root).model_copy(update={"state_dir": state_dir})
+        except ConfigError as exc:
+            raise ProviderSetupError(str(exc)) from exc
+        secrets.update({name: env[name] for name in secret_names(config) if name in env})
+        if providers:
+            unknown = set(providers) - {p.name for p in config.providers}
+            if unknown:
+                raise ProviderSetupError(f"Declare {sorted(unknown)} in {root / 'config.yaml'} or change provider_routes.{surface}")
+            config.routing.insert(0, Route(tier=tier, surface=surface, candidates=[Candidate(provider=name) for name in providers]))
+        session = ProviderSession(config, journal=None, clock=db.clock, sleep=asyncio.sleep, timers=None)
+        return ProviderLLM(config, exec_=exec_, fs=fs, env=env, cwd=repo, timeout=call_timeout(config), session=session)
+
+    async def call(surface, model, stem, *, project=None, record=None, worktree=None, implement_provider=None, **inputs):
+        if project is None:
+            project = db.get_project(project_id=record["project_id"])
+        spec = load_spec((SPECS_DIR / f"{surface}.md").read_text())
+        route = workspace.provider_routes.get(surface, ())
+        names = (route,) if isinstance(route, str) else tuple(route)
+        if surface == "review":
+            names = select_review_provider(workspace, implement_provider=implement_provider).ordered
+        llm = (llm_factory or provider)(project=project, surface=surface, tier=spec.meta.tier, providers=names)
+        prompt = render(spec, {key: inputs.get(key, "none") for key in spec.inputs})
+        req = LLMRequest(surface=surface, rendered=prompt, tier=spec.meta.tier, effort=spec.meta.effort, subject=stem, worktree=worktree)
+        result = await llm.call(req)
+        return model.model_validate_json(unwrap_fence(result.text)), result
+
+    def provenance(result):
+        return dict(provider=result.provider, model=result.model, raw_output=result.text.encode())
+
+    async def author(*, project, stem, source_kind, source_row_id, sibling_stems, **kwargs):
+        rows = db.list_roadmap_rows if source_kind == "roadmap" else db.list_impromptu_rows
+        row = next(r for r in rows(project=project["slug"]) if r["row_id"] == source_row_id)
+        request = json.dumps(row, default=str)
+        reply, _ = await call(
+            "author",
+            AuthorReply,
+            stem,
+            project=project,
+            request=request,
+            roadmap_row=request if source_kind == "roadmap" else "none",
+            guide=(SPECS_DIR.parent / "docs" / "host-authoring.md").read_text(),
+            skeletons="\n".join(f"{kind}:\n{tickets.template(kind)}" for kind in tickets.KINDS),
+            open_tickets="\n".join(sibling_stems) or "none",
+        )
+        if reply.stem != stem or tickets.split_frontmatter(reply.ticket) is None:
+            raise pipeline.PipelineError(f"Expected a ticket with frontmatter for {stem}")
+        return tickets.stamp(tickets.stamp(reply.ticket, "source", "human"), "state", "confirmed")
+
+    async def requisition(*, project, stem, ticket_text, **kwargs):
+        repo = Path(project["root_path"])
+        draft, _ = tickets.lint_memory(stem, ticket_text, repo, **pipeline._inventory(db, project["id"]))
+        context = "\n\n".join(f"### {entry}\n{tickets.render_context(repo, entry)}" for entry in draft.context)
+        reply, result = await call("requisition_review", RequisitionReply, stem, project=project, ticket=ticket_text, context=context, prior_review=FIRST_REVIEW)
+        return pipeline.RequisitionResult(**reply.model_dump(exclude={"dependents"}), **provenance(result))
+
+    async def implement(*, ticket, revision, worktree, context, lessons, **kwargs):
+        spec = revision["spec"]
+        files = "\n\n".join(f"### {entry}\n{text}" for entry, text in zip(spec["context"], context, strict=True))
+        reply, result = await call("implement", ImplementReply, ticket["stem"], record=ticket, worktree=worktree, ticket=spec["markdown"], context=files, retry_findings="\n".join(lessons) or "none")
+        return pipeline.WorkerHandoffPayload(
+            outcome=reply.outcome,
+            summary=reply.summary,
+            rejected_simpler_approach=reply.dead_ends,
+            findings=[f.model_dump() for f in reply.findings],
+            second_problems=[problem.summary for problem in reply.second_problems],
+            **provenance(result),
+        )
+
+    async def review(*, ticket, revision, run_record, diff, **kwargs):
+        reply, result = await call("review", ReviewVerdict, ticket["stem"], record=ticket, ticket=revision["spec"]["markdown"], diff=diff, implement_provider=run_record.get("provider"))
+        return pipeline.ReviewResult(**reply.model_dump(), **provenance(result))
+
+    async def diagnose(*, ticket, revision, handoffs, **kwargs):
+        reply, result = await call("diagnose", DiagnosisReply, ticket["stem"], record=ticket, ticket=revision["spec"]["markdown"], harvest=json.dumps(handoffs, default=str))
+        action = {"retry": "retry", "split": "rework"}.get(reply.verdict, "escalate")
+        return pipeline.DiagnosisResult(root_cause=reply.lessons[0], action=action, summary="\n".join(reply.lessons), lessons=reply.lessons, raw_output=result.text.encode())
+
+    async def rework(*, ticket, revision, findings=None, handoffs=None, diagnosis=None, **kwargs):
+        reply, result = await call(
+            "rework",
+            ReworkReply,
+            ticket["stem"],
+            record=ticket,
+            ticket=revision["spec"]["markdown"],
+            findings=json.dumps(findings or handoffs, default=str),
+            supervise=json.dumps(diagnosis) if diagnosis else "none",
+        )
+        if reply.action != "update" or reply.tickets[0].stem != ticket["stem"]:
+            raise pipeline.PipelineError(f"Expected one update for {ticket['stem']}, got {reply.action}")
+        return pipeline.ReworkResult(ticket_text=reply.tickets[0].ticket, summary=reply.action, raw_output=result.text.encode())
+
+    loop = UnifiedServe(
+        db=db,
+        git=git,
+        exec_=exec_,
+        worktrees_root=state_dir / "worktrees",
+        env=host_env,
+        evidence=evidence,
+        max_runs=workspace.max_runs,
+        author_ahead=workspace.author_ahead,
+        author_fn=author_fn or author,
+        req_review_fn=req_review_fn or requisition,
+        implement_fn=implement_fn or implement,
+        code_review_fn=code_review_fn or review,
+        diagnose_fn=diagnose_fn or diagnose,
+        rework_fn=rework_fn or rework,
+        refresh_rework_fn=refresh_rework_fn or rework,
+    )
+    loop.workspace_dir = workspace_dir
+    loop.execution["review_candidates"] = select_review_provider(workspace).ordered
+    return loop

@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 24f6b5f6
-hash: a25cd7d4b54ac8f842fcb1d9cc62604aef8d8858828fb151f9307bb3251552db
+verified: 0ed84c10
+hash: 581cd2e4a540daa402b21dd5083454e7a028ab49fd97798168f20743fe44b34d
 -->
 # Running ClutchWork on a host
 
@@ -16,13 +16,13 @@ uv run clutch host doctor
 uv run clutch engine serve
 ```
 
-Use the same prefix for the other verbs below; for example, `clutch provider install` reports provider CLIs. The host checkout remains the working directory; `--config PATH` before the verb selects a different config. `engine serve` is the normal mode: it runs until `engine kill`, `engine stop`, or Ctrl-C. `engine drain` is a finite run to quiescence. Closing its terminal, SIGTERM, or Ctrl-C ends it as `engine kill` does. Serve stops on SIGHUP as it does on Ctrl-C: an unjournaled stop that the next start reconciles. A running serve picks up config edits and new ticket files live. Drafts, including a new hand-written ticket authored `state: draft`, wait for `ticket confirm`.
+Use the same prefix for the other verbs below; for example, `clutch provider install` reports provider CLIs. For file-backed tickets, run from the host checkout. Put `--config PATH` before the verb to select a different config. File-backed `engine serve` runs until `engine kill`, `engine stop`, or Ctrl-C. `engine drain` is a finite run to quiescence. Closing its terminal, SIGTERM, or Ctrl-C ends it as `engine kill` does. Serve stops on SIGHUP as it does on Ctrl-C: an unjournaled stop that the next start reconciles. A running serve picks up config edits and new ticket files live. Drafts, including a new hand-written ticket authored `state: draft`, wait for `ticket confirm`.
 
 | Verb | Works while serve runs? | What it does |
 |---|---|---|
 | `view watch` | Yes | Show the live text view; `--once` prints one view. |
 | `service ping` | Yes | Check the per-user service and start it with --start. |
-| `service serve` | Yes | Run the per-user service in the foreground with optional `--workspace DIR` and read-only loopback dashboard `--http HOST:PORT`. |
+| `service serve` | Yes | Run the per-user service in the foreground. Add `--serve` to process registered projects’ impromptu and roadmap queues with UnifiedServe. Use `--workspace DIR` for settings and queue views and `--http HOST:PORT` for the read-only loopback dashboard. |
 | `service status` | Yes | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | Yes | Stop the per-user service if running. |
 | `self upgrade` | Yes | Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service. |
@@ -93,13 +93,13 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `ticket confirm` | Yes | Apply or publish a keep verdict after interactive confirmation. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
 | `ticket reject` | Yes | Apply or publish a reject verdict with an optional `--reason` after interactive confirmation. Submission is not applied completion; serve applies ticket verdicts during active Check or model work. |
 | `engine drain` | No | Run eligible tickets to quiescence. `--detach` runs in its own session, surviving terminal or editor closing, and appends output to `<state_dir>/drain.out`. |
-| `engine serve` | No | Run the continuous daemon. `--detach` runs in its own session, surviving terminal or editor closing, appends output to `<state_dir>/serve.out`, and briefly checks startup or reports an immediate refusal. |
+| `engine serve` | No | Use `--workspace DIR` to run UnifiedServe through the per-user service. `CLUTCH_WORKSPACE` selects this mode when both `--config` and checkout `config.yaml` are absent. In workspace mode `--detach` starts processing over RPC and `service stop` drains it. For file-backed tickets, `--detach` runs in its own session, surviving terminal or editor closing, appends output to `<state_dir>/serve.out`, and briefly checks startup or reports an immediate refusal. |
 
-Stop serve before `evidence prune`, `index build`, `roadmap author`, `box dismiss`, `release bump`, `release publish`, `release ship`, `engine run`, `engine drain`, or another `engine serve`: each takes the writer lock outright and refuses while it is held. `host doctor` also needs the lock available to pass its probe. There is one writer per host; the kernel releases its lock when the holder exits. Never delete `clutch.lock`—wait for or stop the holder instead.
+Stop file-backed serve before `evidence prune`, `index build`, `roadmap author`, `box dismiss`, `release bump`, `release publish`, `release ship`, `engine run`, `engine drain`, or another `engine serve`: each takes the writer lock outright and refuses while it is held. `host doctor` also needs the lock available to pass its probe. There is one writer per host; the kernel releases its lock when the holder exits. Never delete `clutch.lock`—wait for or stop the holder instead.
 
 ## Private dashboard
 
-If the service is already running, use `clutch service stop` first. Run `clutch service serve --http 127.0.0.1:8787` and open the loopback URL or use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) for private HTTPS with `tailscale serve 8787` (`tailscale serve https / http://127.0.0.1:8787` on older clients). Restrict tailnet access to trusted readers. Do not enable Funnel. `engine stop` does not stop the viewer. Stopping the viewer with Ctrl-C or `service stop` does not stop the engine.
+If the service is already running, use `clutch service stop` first. Run `clutch service serve --http 127.0.0.1:8787` and open the loopback URL or use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) for private HTTPS with `tailscale serve 8787` (`tailscale serve https / http://127.0.0.1:8787` on older clients). Restrict tailnet access to trusted readers. Do not enable Funnel. `engine stop` does not stop the viewer. Ctrl-C or `service stop` drains the workspace loop and stops the viewer. A separate checkout daemon keeps running.
 
 ## Reporting a clutch problem upstream
 
