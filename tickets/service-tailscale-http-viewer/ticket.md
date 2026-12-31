@@ -16,6 +16,15 @@ kind: feature
 - clutch/service.py::ServiceDispatcher
 - clutch/service.py::StateService
 - clutch/service.py::main
+- clutch/statedb.py::StateDB.list_projects
+- clutch/statedb.py::StateDB.get_project
+- clutch/statedb.py::StateDB.list_impromptu_rows
+- clutch/statedb.py::StateDB.list_roadmap_rows
+- clutch/statedb.py::StateDB.list_tickets
+- clutch/statedb.py::StateDB.get_ticket
+- clutch/statedb.py::StateDB.get_ticket_revision
+- clutch/statedb.py::StateDB.list_attempts
+- clutch/statedb.py::StateDB.list_stage_handoffs
 - clutch/observe.py::workspace_snapshot
 - clutch/observe.py::workspace_only_snapshot
 - clutch/__main__.py::_service_command
@@ -56,7 +65,7 @@ Today `clutch/ui/dashboard.html` can only be opened inside an Antigravity MCP Ap
 - earning reason: Independently accessed network boundary for desktop and Android browser clients (`docs/remote-view-plan.md` Architecture table and `docs/roadmap.md` row 251), keeping HTTP protocol validation, response framing, and security headers isolated from DuckDB storage and Unix-socket RPC dispatch.
 - observable change: Create `clutch/httpviewer.py` exposing `parse_loopback_http(addr: str) -> tuple[str, int]` (accepting only `127.0.0.1`, `localhost`, or `[::1]` with port `0..65535`; raising `ValueError` for non-loopback hosts, schemes, paths, or invalid ports), `is_allowed_host(host: str | None) -> bool` (accepting only loopback hosts and valid `*.ts.net` Tailscale MagicDNS hostnames), `is_same_origin(origin: str | None, host: str | None) -> bool`, `build_workspace_from_db(db, *, project=None) -> dict`, `build_ticket_artifacts_from_db(db, ticket_id: str) -> dict | None`, and `HttpViewerServer(db, *, host, port, clock=..., server_factory=asyncio.start_server, ui_html_path=None, read_html=None, help_data=None, max_header_bytes=16384, max_response_bytes=4*1024*1024)`. Implements read-only (`GET`/`HEAD`) routes `/`, `/index.html`, `/manifest.webmanifest`, `/api/health`, `/api/snapshot[?project=<slug>]`, and `/api/tickets/<ticket_id>/artifacts`; coalesces concurrent `/api/snapshot` builds per project key in memory; injects `<meta name="viewport" ...>` and `<link rel="manifest" href="/manifest.webmanifest">` into served HTML; sets `Cache-Control: no-store` on `/api/*`, `X-Content-Type-Options: nosniff`, and restrictive `Content-Security-Policy` on HTML; rejects non-`GET`/`HEAD` with `405` (`Allow: GET, HEAD`), invalid `Host` or cross-origin `/api/*` `Origin` with `403`, unknown `project` with `400`, unknown ticket with `404`, oversized responses with `413`, missing HTML bundle with `503`, and all unknown or traversal paths with `404`.
 - compatibility: Purely additive new module; disabled unless `--http` / `http_addr` is supplied.
-- acceptance: All address, Host, Origin, method, route, coalescing, header, error-code, and artifact-confinement invariants pass in `tests/unit/test_service_http_viewer.py` (>= 90% unit coverage under `clutch.testguard`) and over a real loopback socket in `tests/integration/test_service_http_viewer.py`.
+- acceptance: All address, Host, Origin, method, route, coalescing, header, error-code, and artifact-confinement invariants pass in `tests/unit/test_service_http_viewer.py` (exercising every branch under `clutch.testguard` via injected seams) and over a real loopback socket in `tests/integration/test_service_http_viewer.py`.
 - tests: `tests/unit/test_service_http_viewer.py`, `tests/integration/test_service_http_viewer.py`
 - post-merge source of truth: `clutch/httpviewer.py`
 
@@ -75,17 +84,17 @@ Today `clutch/ui/dashboard.html` can only be opened inside an Antigravity MCP Ap
 - owner: clutch/__main__.py
 - consumers: Operators running `clutch service serve [--http HOST:PORT] [--workspace DIR]`, `tests/unit/test_main_help.py`
 - observable change: Add `serve` subcommand to the `service` command group via `_command` with `--http HOST:PORT` and `--workspace DIR`, plus injectable `service_runner` hook on `main(...)` (defaulting to running `StateService(...).run()`). Update the `service` group description to list `ping, serve, status, stop`. Return exit code `2` with a clear stderr message on invalid `--http` address, `ServiceError`, or bind `OSError`, and exit `0` on clean shutdown or `KeyboardInterrupt`.
-- compatibility: Existing `service ping`, `service status`, `service stop`, and all other command groups remain unchanged. Disjoint from `training-gdrive-backup` (`backup` group) and `index-parquet-vss-sidecar` (`index` group) in `clutch/__main__.py`, so either merge order is clean.
+- compatibility: Existing `service ping`, `service status`, `service stop`, and all other command groups remain unchanged (`tests/unit/test_main_help.py`, `tests/unit/test_service.py`, and `tests/unit/test_mcp_cli_service_client.py` run unchanged as regression checks). Disjoint from `training-gdrive-backup` (`backup` group) and `index-parquet-vss-sidecar` (`index` group) in `clutch/__main__.py`, so either merge order is clean.
 - acceptance: `clutch help service serve`, `clutch service serve --help`, and `tests/unit/test_main_help.py` pass; non-loopback `--http 0.0.0.0:8787` exits `2` with stderr diagnostics without binding a socket.
-- tests: `tests/unit/test_service_http_viewer.py`, `tests/unit/test_main_help.py`, `tests/unit/test_mcp_cli_service_client.py`
+- tests: `tests/unit/test_service_http_viewer.py`
 - post-merge source of truth: `clutch/__main__.py`
 
 ### Remote read-only browser adapter and responsive dashboard UI (`clutch/ui/app.js`, `clutch/ui/dashboard.css`, `clutch/ui/dashboard.html`)
 - disposition: extend
 - owner: clutch/ui/app.js, clutch/ui/dashboard.css (bundled into `clutch/ui/dashboard.html` via `./dev.py ui-bundle`)
 - consumers: Standalone desktop/Android browsers over HTTP/Tailscale Serve, Antigravity MCP App host (`ui://clutch/dashboard.html`), `tests/http_viewer_dashboard.js`, `tests/mcp_app_dashboard*.js`
-- observable change: Export `createHttpAppAdapter(fetchFn = globalThis.fetch)` in `clutch/ui/app.js` and auto-select it in `createDashboardApp` when `options.app` is omitted and running standalone over `http:`/`https:` (`options.http || (window.location.protocol in http/https && window.self === window.top)`). In read-only mode (`app.readOnly || snap?.readOnly`), render a read-only toolbar (`Remote viewer (read-only)`, last-updated timestamp, manual Refresh), hide write/control/config/repo-switcher actions, retain the last successful snapshot and `focus` selection with a `Stale` notice on fetch failure, and recover automatically on reconnection while preserving `focus` if still present. Add responsive tablet/mobile CSS rules (`@media (max-width: 768px)`) in `clutch/ui/dashboard.css` and rebuild `clutch/ui/dashboard.html` with `./dev.py ui-bundle`.
-- compatibility: When an MCP App `options.app` is supplied (or inside an MCP iframe) with snapshots lacking `readOnly: true`, existing MCP App behavior and all `tests/mcp_app_dashboard*.js` harnesses remain unchanged. Zero sorting, filtering, or domain policy in JavaScript.
+- observable change: Export `createHttpAppAdapter(fetchFn = globalThis.fetch)` in `clutch/ui/app.js` and auto-select it in `createDashboardApp` when `options.app` is omitted and running standalone over `http:`/`https:` (`Boolean(options.http) || (typeof window !== "undefined" && typeof window.location !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:") && window.self === window.top)`). In read-only mode (`app.readOnly || snap?.readOnly`), render a read-only toolbar (`Remote viewer (read-only)`, last-updated timestamp, manual Refresh), hide write/control/config/repo-switcher actions, retain the last successful snapshot and `focus` selection with a `Stale` notice on fetch failure, and recover automatically on reconnection while preserving `focus` if still present. Add responsive tablet/mobile CSS rules (`@media (max-width: 768px)`) in `clutch/ui/dashboard.css` and rebuild `clutch/ui/dashboard.html` with `./dev.py ui-bundle`.
+- compatibility: When an MCP App `options.app` is supplied (as in all existing `tests/mcp_app_dashboard*.js` harnesses, even when fake `window` omits `location` and `self`) or inside an MCP iframe with snapshots lacking `readOnly: true`, existing MCP App behavior remains unchanged. Zero sorting, filtering, or domain policy in JavaScript.
 - acceptance: Bundled `clutch/ui/dashboard.html` runs standalone with `createHttpAppAdapter`, fetches `/api/snapshot` (and `?project=<slug>` on project switch), hides all mutation controls, displays `Stale` while retaining last snapshot and selection on network error, clears `Stale` on recovery, and passes both `tests/http_viewer_dashboard.js` and existing MCP App dashboard tests.
 - tests: `tests/http_viewer_dashboard.js`, `tests/integration/test_service_http_viewer.py`, `tests/integration/test_dashboard_workspace_views.py`, `tests/integration/test_mcp_app_dashboard.py`
 - post-merge source of truth: `clutch/ui/app.js`, `clutch/ui/dashboard.css`, `clutch/ui/dashboard.html`
@@ -109,7 +118,7 @@ In:
   - `parse_loopback_http(addr: str) -> tuple[str, int]`: parses `HOST:PORT` (including `[::1]:PORT`); allows only `127.0.0.1`, `localhost`, and `::1` with integer port `0..65535`; rejects all other hosts, missing/out-of-range ports, schemes, or paths with `ValueError`.
   - `is_allowed_host(host: str | None) -> bool`: allows `127.0.0.1`, `localhost`, `[::1]` (with optional `:port`) and valid `*.ts.net` Tailscale MagicDNS hostnames (with optional `:port`); rejects missing, malformed, or arbitrary external `Host` headers.
   - `is_same_origin(origin: str | None, host: str | None) -> bool`: permits omitted `Origin`, or `http`/`https` `Origin` whose `netloc` matches `Host` case-insensitively; rejects cross-origin `Origin`.
-  - `build_workspace_from_db(db, *, project: str | None = None) -> dict` and `build_ticket_artifacts_from_db(db, ticket_id: str) -> dict | None`: read-only queries against `StateDB` reusing `observe.workspace_snapshot`; validates `ticket_id` (rejecting empty, `/`, `..`, `\x00`, or whitespace) and never accepts or opens arbitrary filesystem paths.
+  - `build_workspace_from_db(db, *, project: str | None = None) -> dict` and `build_ticket_artifacts_from_db(db, ticket_id: str) -> dict | None`: read-only queries against `StateDB` using `db.list_projects()`, `db.list_impromptu_rows()`, `db.list_roadmap_rows()`, `db.list_tickets()`, `db.get_ticket(ticket_id=ticket_id)`, `db.get_project(project_id=ticket["project_id"])`, `db.get_ticket_revision(ticket_id=tid, rev=t["current_rev"])`, `db.list_attempts(ticket_id=tid)`, and `db.list_stage_handoffs(ticket_id=tid)`, reusing `observe.workspace_snapshot`; validates `ticket_id` (rejecting empty, `/`, `..`, `\x00`, or whitespace) and never accepts or opens arbitrary filesystem paths.
   - `HttpViewerServer`: injectable `server_factory=asyncio.start_server`, `read_html` (default reading `ui_html_path or DEFAULT_DASHBOARD_HTML`), `help_data`, `clock`, `max_header_bytes=16384`, `max_response_bytes=4*1024*1024`.
   - Routes: `GET`/`HEAD` for `/`, `/index.html`, `/manifest.webmanifest`, `/api/health`, `/api/snapshot[?project=<slug>]`, `/api/tickets/<ticket_id>/artifacts`.
   - In-memory per-project `asyncio.Task` coalescing for `/api/snapshot` so concurrent requests share one build.
@@ -124,7 +133,7 @@ In:
   - Dispatch `service serve` via optional `service_runner` parameter on `main(...)` (defaulting to `StateService(default_db_path(env), default_socket_path(env), workspace_dir=args.workspace or default_workspace_dir(env), http_addr=args.http).run()`), catching `(ValueError, ServiceError, OSError)` -> `_fail("service serve", str(exc))` (exit 2) and `KeyboardInterrupt` -> exit 0.
   - Merge-order note: only touch the `service` group and its dispatch branch; leave `backup` (`training-gdrive-backup`) and `index` (`index-parquet-vss-sidecar`) untouched so either merge order is clean.
 - `clutch/ui/app.js`, `clutch/ui/dashboard.css`, `clutch/ui/dashboard.html`:
-  - Export `createHttpAppAdapter(fetchFn = globalThis.fetch)` in `clutch/ui/app.js` and auto-select it for standalone HTTP/HTTPS browser loads (`options.http || (window.location.protocol in http/https && window.self === window.top)` when `options.app` is omitted).
+  - Export `createHttpAppAdapter(fetchFn = globalThis.fetch)` in `clutch/ui/app.js` and auto-select it for standalone HTTP/HTTPS browser loads (`Boolean(options.http) || (typeof window !== "undefined" && typeof window.location !== "undefined" && (window.location.protocol === "http:" || window.location.protocol === "https:") && window.self === window.top)` when `options.app` is omitted, so fake DOMs lacking `window.location`/`window.self` never throw).
   - Add read-only UI mode (`app.readOnly || snap?.readOnly`): hide all mutation controls, config controls, repo switcher, and agent prompt bar; show read-only header + last refresh time + manual Refresh; keep last successful `snap` and `focus` on fetch error with a `Stale` notice and recover cleanly on reconnection.
   - Add responsive tablet/mobile CSS rules in `clutch/ui/dashboard.css` (`@media (max-width: 768px)`).
   - Regenerate `clutch/ui/dashboard.html` using `./dev.py ui-bundle` and commit the updated bundle.
@@ -133,12 +142,13 @@ In:
   - `docs/how-clutch-works.md`: add `service serve` row to the Section 2 verb table next to `service ping`/`status`/`stop`.
   - `README.md`: add `uv run clutch service serve --http 127.0.0.1:8787` line next to the existing `service ping`/`status`/`stop` lines.
 - Tests:
-  - Create `tests/unit/test_service_http_viewer.py` (pure unit tests under `clutch.testguard`, using only `tmp_path` and injected fakes/seams, achieving >= 90% unit coverage of `clutch/httpviewer.py` and preserving >= 90% unit coverage of `clutch/service.py`).
+  - Create `tests/unit/test_service_http_viewer.py` (pure unit tests under `clutch.testguard`, using only `tmp_path` and injected fakes/seams, exercising every new branch in `clutch/httpviewer.py`, `clutch/service.py`, `clutch/observe.py`, and `clutch/__main__.py`).
   - Create `tests/integration/test_service_http_viewer.py` and add `"test_service_http_viewer.py"` to `REAL_IO_TESTS` in `tests/integration/conftest.py`.
-  - Create `tests/http_viewer_dashboard.js` driven by `tests/integration/test_service_http_viewer.py` against the rebuilt `clutch/ui/dashboard.html`.
+  - Create `tests/http_viewer_dashboard.js` driven by `tests/integration/test_service_http_viewer.py` against the rebuilt `clutch/ui/dashboard.html` (including a check that passing `options.app` with a fake `window` lacking `location`/`self` keeps MCP mode without throwing).
 
 Out:
 - Remote write controls (confirm/reject/engine start/stop/kill over HTTP), per-user application login/accounts, Tailscale Funnel or public internet exposure, service worker caching of API responses, native Android app, and streaming/SSE updates.
+- `clutch/help.py`: CLI command help lives solely with the parser in `clutch/__main__.py` (`clutch/help.py` owns only VS Code extension surfaces and snapshot vocabularies; `service ping`, `service status`, and `service stop` have no entries in `clutch/help.py`, so `service serve` needs no `clutch/help.py` entry).
 - Any edits to `clutch/box.py`, `clutch/triage.py`, `clutch/index.py`, `clutch/backup.py`, `clutch/driver.py`, `clutch/docs_agent/`, `dev.py`, `clutch/help.py`, `clutch/mcp.py`, or any hot test file (`test_daemon_composition.py`, `test_drain.py`, `test_mergequeue.py`, `test_stages.py`, `test_cli.py`, `test_watch.py`, `serve_rig.py`).
 
 ## Scope fence
@@ -176,7 +186,6 @@ Out:
 - Leaking local filesystem paths (`root_path`, `rootPath`, `configPath`, `stateDir`, `worktree_path`, or local `help[*].link.path`) in HTTP JSON responses, or allowing arbitrary filesystem path reads.
 - Setting permissive `Access-Control-Allow-Origin` or omitting `Cache-Control: no-store` on `/api/*` responses.
 - Naming `dev.py` anywhere under `clutch/`, breaking existing MCP App dashboard behavior, adding tests to any hot test file, or modifying any file outside `## Scope fence`.
-- Falling below 90% unit coverage on `clutch/httpviewer.py` or `clutch/service.py`.
 
 ## Time budget
 - expected: 15m
