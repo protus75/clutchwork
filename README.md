@@ -218,6 +218,11 @@ The host guides ship inside the installed package; `uv run clutch host docs` pri
 
 Run `uv run clutch doc facets` to list document triggers and facets. Use `--trigger render --json` to inspect output formats and themes.
 Run `uv run clutch doc render docs/plan.md` for standalone HTML. Add `--theme dark` for dark colors, `--format markdown` for unchanged source, or `--format pdf` with a workspace PDF command.
+Use `clutch prompt doc-plan [files...]` to work through a plan one question at a time.
+Run `clutch doc draft --from notes.md 'ideas/*.md' --out docs/design` with configured providers
+to write `plan.md` and `docset.yaml`. You can also pass an indexed topic to `--from`.
+Unanswered questions go under `## Open decisions`.
+
 Run `uv run clutch doc derive docs/design --type overview --audience user` with configured providers to write an audited draft, a fidelity report and provenance in `docset.yaml`.
 Run `uv run clutch doc status` to check derived documents and render artifacts for drift. Add `--json` for section details.
 

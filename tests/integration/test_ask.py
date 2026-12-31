@@ -4,8 +4,8 @@
 # purpose: Integration tests for operator prompt rendering: stem, ticket path and state dir substitution, the host_notes data block, missing-ticket refusal, no state writes, and the box and drafts prompts
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/config.py, clutch/seams.py, clutch/specs/__init__.py, tests/integration/test_cli.py]
 # owner: engine
-# verified: dfcc05e6
-# hash: cb1e6ee78abf13cca7137899af855b9007bb1d8709f1bc25d60de2b51dc03fa6
+# verified: cb7fd595
+# hash: 66c24c60f2dab2566b1f4983238a56b767d9782d2941dc081b916dcc04c3838e
 from pathlib import Path
 
 import pytest
@@ -24,7 +24,7 @@ def config(tmp_path):
     return load_config(None, cwd=tmp_path)
 
 
-@pytest.mark.parametrize("kind", [kind for kind in ask.KINDS if kind not in {"box", "drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "author", "roadmap", "vibe", "fold"}])
+@pytest.mark.parametrize("kind", [kind for kind in ask.KINDS if kind not in {"box", "drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "author", "roadmap", "doc-plan", "vibe", "fold"}])
 def test_each_kind_renders_stem_ticket_and_state_dir(config, tmp_path, kind):
     text = ask.render(kind, "unique-stem", config, tmp_path)
     assert "`unique-stem`" in text  # A fixed or missing stem gives a different prompt.

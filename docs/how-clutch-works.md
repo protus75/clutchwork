@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 98f82808
-hash: 16d427dedc4f345597e69092565e10e6d4101e59fa7e21479099319884d3b2c7
+verified: cb7fd595
+hash: 1537c977a16eeddb616aae88901539fa315074fa988bbf92093a7642f14549f7
 -->
 # How ClutchWork works
 
@@ -87,6 +87,8 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `config init [--write]` | no | Prints a suggested `config.yaml` built from the provider CLIs found (project or system) and the model names they serve, validated with the real loader; `--write` publishes it when no `config.yaml` exists. Undetermined models are written as `OPERATOR-SETS-THIS`. |
 | `doc facets [--dimension DIM] [--trigger TRIG] [--json]` | no | List shipped triggers and facet summaries without configuration. Exits 0 on success or 2 for invalid filters or specs. |
 | `doc render INPUT [--format FMT] [--theme NAME] [--out PATH] [--workspace DIR] [--json]` | no | Render HTML, pass through Markdown or run the workspace PDF command. Exits 0 on success or 2 on refusal. |
+| `doc draft --from SOURCE ... --out DIR [--type TYPE] [--audience AUDIENCE] [--tone TONE] [--examples PATH ...] [--canonical NAME] [--overwrite] [--json]` | no | Write a canonical document and manifest. Exits 0 on success or 2 on refusal or model failure. |
+| `prompt doc-plan [files...]` | no | Print the interactive planning prompt for optional source files. |
 | `doc derive DOCSET --type TYPE --audience AUDIENCE [--tone TONE] [--out PATH] [--examples PATH ...] [--discard-edits] [--json]` | no | Use configured providers to derive and audit Markdown. Exits 0 for an audited draft, 2 on refusal or model failure. |
 | `doc status [PATH ...] [--workspace DIR] [--project SLUG] [--json]` | no | Check document and artifact drift without configuration. Exits 0 even with drift or no sets, 2 on invalid inputs or unreadable documents. |
 | `help [command ...]` | no | Prints command help and examples from each command parser in `clutch/__main__.py`; `--help` or `-h` before a command does the same. Exits 0, or 2 for an unknown command. |
@@ -994,6 +996,16 @@ The registry in `clutch/docs_agent/facets.py` resolves a selection by reading on
 `triggers/<trigger>.md` and the selected `facets/<dimension>/<tag>.md` files under
 `clutch/specs/doc/`. It checks applicability and dependencies before returning the instructions.
 Use `clutch doc facets --trigger render --dimension format --json` to see format tags and summaries.
+
+Run `clutch prompt doc-plan [files...]` for a guided discussion, one question at a time.
+To draft directly, run `clutch doc draft --from notes.md 'ideas/*.md' --out docs/design`.
+A source that is neither a glob nor an existing file is a topic for the project index.
+Run `clutch index build` if the index is missing. The isolated `doc_draft` call sees
+only the selected sources, topic metadata and optional `--tone examples --examples PATH ...`
+samples. It defaults to a developer plan in the default tone. The driver requests
+corrections for missing or reordered sections and requires `## Open decisions` for
+unanswered questions. The command writes `plan.md` (or `--canonical NAME`) and
+`docset.yaml`. Use `--overwrite` only to replace them and reset derived entries.
 
 The `doc_review` surface uses `clutch/specs/doc/lens.md`. For each lens stage,
 `clutch/docs_agent/review.py` gives the driver only the declared document and render

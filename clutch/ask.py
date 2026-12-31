@@ -16,10 +16,11 @@ For urgent bugs, small tweaks and ad-hoc tasks, call clutch_impromptu_add. Split
 Use clutch_prompt for detailed procedures (vibe, fold, diagnose, roadmap) and clutch_open_dashboard to inspect queue state."""
 
 REPO_FREE = ("vibe", "fold")
-KINDS = ("diagnose", "running", "review", "box", "drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "author", "roadmap", *REPO_FREE)
+KINDS = ("diagnose", "running", "review", "box", "drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "author", "roadmap", "doc-plan", *REPO_FREE)
 
 
 DESCRIPTIONS = {
+    "doc-plan": "Draft a plan interactively from optional source files.",
     "diagnose": "Diagnose a ticket, selecting the running prompt when it is live.",
     "running": "Inspect a running ticket.",
     "review": "Audit a ticket against merged and confirmed work.",
@@ -34,12 +35,18 @@ DESCRIPTIONS = {
     "roadmap": "Print the roadmap creation and maintenance prompt.",
 }
 TAKES = {kind: ("box" if kind == "box" else "none" if kind in ("drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "roadmap", *REPO_FREE) else "stem") for kind in KINDS}
+TAKES["doc-plan"] = "files"
 
 
-def render(kind: str, stem: str, config: Config | None, repo: Path | None) -> str:
+def render(kind: str, stem, config: Config | None, repo: Path | None, *, specs_dir: Path | None = None) -> str:
     if kind not in KINDS:
         raise ValueError(f"unknown prompt kind: {kind}")
-    if kind in REPO_FREE:
+    if kind == "doc-plan":
+        base = specs_dir or SPECS_DIR
+        facet = (base / "doc/facets/type/plan.md").read_text()
+        template = Template((base / "ask/doc-plan.md").read_text())
+        result = template.substitute(facet=facet, files="\n".join(f"- {path}" for path in stem) or "(none supplied)")
+    elif kind in REPO_FREE:
         result = (SPECS_DIR / "ask" / f"{kind}.md").read_text()
     else:
         state = config.state_dir.resolve()
@@ -155,6 +162,8 @@ def resolve_prompt(kind, stems=(), *, name=None, config, repo, running_stems, dr
             raise Refusal(str(exc), "repair the host prompt file", code="invalid_prompt") from None
     if kind not in KINDS:
         raise Refusal(f"unknown prompt kind: {kind}", "run clutch prompt list", code="unknown_prompt")
+    if TAKES[kind] == "files":
+        return render(kind, stems, config, repo), None
     if TAKES[kind] == "none":
         if stems:
             raise Refusal(f"{kind} takes no stem" if kind != "drafts" else "drafts prompt takes no stems", f"run clutch prompt {kind} with no stems", code="invalid_arguments")

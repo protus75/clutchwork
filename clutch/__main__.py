@@ -327,12 +327,32 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="verb", required=True, metavar="<command>")
     doc = sub.add_parser(
         "doc",
-        help="inspect, derive and render documents",
-        description="Inspect document instructions and sets, derive documents or render Markdown. Subcommands: facets, derive, render, status.",
-        epilog="Examples:\nclutch doc facets\nclutch doc derive docs/design --type spec --audience developer\nclutch doc render docs/plan.md\nclutch doc status",
+        help="inspect, draft, derive and render documents",
+        description="Inspect document instructions and sets, draft, derive or render Markdown. Subcommands: facets, draft, derive, render, status.",
+        epilog="Examples:\nclutch doc facets\nclutch doc draft --from notes.md --out docs/design\nclutch doc derive docs/design --type spec --audience developer\nclutch doc render docs/plan.md\nclutch doc status",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     doc_sub = doc.add_subparsers(dest="doc_verb", required=True)
+    draft = _command(
+        doc_sub,
+        "draft",
+        summary="Draft a canonical Markdown document",
+        does="Draft from files, globs or indexed topics and check required headings and open decisions.",
+        reads="Host configuration, source files, optional project index and tone examples.",
+        writes="Canonical Markdown, docset.yaml and model call records.",
+        lock="None.",
+        exits="0 on success, 2 for invalid inputs, existing targets or model failure.",
+        examples=["clutch doc draft --from notes.md --out docs/design", 'clutch doc draft --from "merge queue" --out docs/queue --json'],
+    )
+    draft.add_argument("--out", required=True, type=Path, help="Document set directory")
+    draft.add_argument("--from", dest="sources", required=True, nargs="+", help="Source files, globs or indexed topics")
+    draft.add_argument("--type", default="plan", help="Document type (default plan)")
+    draft.add_argument("--audience", default="developer", help="Audience (default developer)")
+    draft.add_argument("--tone", default="default", help="Tone facet (default or examples)")
+    draft.add_argument("--examples", nargs="*", type=Path, default=(), help="Tone sample files")
+    draft.add_argument("--canonical", help="Canonical filename (default TYPE.md)")
+    draft.add_argument("--overwrite", action="store_true", help="Replace existing canonical Markdown and manifest")
+    draft.add_argument("--json", action="store_true", help="Print the full draft result")
     derive = _command(
         doc_sub,
         "derive",
@@ -657,7 +677,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     prompt_sub = prompt.add_subparsers(dest="kind", required=True)
     for kind in ask.KINDS:
-        example = f"clutch prompt {kind}" + ("" if ask.TAKES[kind] == "none" else " example")
+        example = f"clutch prompt {kind}" + ("" if ask.TAKES[kind] in ("none", "files") else " example")
         command = _command(
             prompt_sub,
             kind,
@@ -669,7 +689,7 @@ def _parser() -> argparse.ArgumentParser:
             exits="0 on success; 2 on refusal.",
             examples=[example],
         )
-        command.add_argument("stems", nargs="*")
+        command.add_argument("stems", nargs="*", metavar="files" if ask.TAKES[kind] == "files" else "stems")
     host_prompt = _command(
         prompt_sub,
         "host",
@@ -1511,7 +1531,7 @@ def main(
     if invocation and invocation[0] in ("--help", "-h"):
         invocation = ["help", *invocation[1:]]
     args = parser.parse_args(invocation)
-    if args.verb == "doc" and args.doc_verb != "derive":
+    if args.verb == "doc" and args.doc_verb not in ("derive", "draft"):
         if args.doc_verb == "render":
             from clutch.docs_agent.render import RenderError, render_document
             from clutch.workspace import load_workspace
@@ -2381,6 +2401,43 @@ def main(
     def handle_context():
         return _run_context_suggest(config, repo, args.stem, env=env, fs=checkout.fs, require=args.require)
 
+    def handle_doc_draft():
+        from clutch.docs_agent.draft import DocDraftError, draft_document
+        from clutch.driver import Driver
+
+        async def run():
+            session = build_control(checkout).providers
+            try:
+                llm = await _preflighted_llm(checkout, session)
+                driver = Driver.from_config(config, journal=checkout.journal, llm=llm, env=env, clock=clock, sleep=checkout.sleep, fs=checkout.fs)
+                return await draft_document(
+                    driver,
+                    repo / args.out,
+                    args.sources,
+                    repo,
+                    checkout.fs,
+                    type_tag=args.type,
+                    audience_tag=args.audience,
+                    tone_tag=args.tone,
+                    example_paths=[repo / path for path in args.examples],
+                    canonical_name=args.canonical,
+                    overwrite=args.overwrite,
+                    config=config,
+                    root=repo,
+                    exec_=checkout.exec_,
+                    env=child_env(env, config, serving=None),
+                    creator=index.default_creator,
+                )
+            finally:
+                await session.close()
+
+        try:
+            result = asyncio.run(run())
+        except DocDraftError as exc:
+            return _fail("doc draft", str(exc))
+        print(result.model_dump_json() if args.json else f"doc draft: {result.docset_dir}/{result.canonical_path} ({len(result.open_questions)} open questions)")
+        return 0
+
     def handle_derive():
         from clutch.docs_agent.derive import DocDeriveError, derive_document
         from clutch.driver import Driver
@@ -2417,7 +2474,7 @@ def main(
         return 0
 
     handlers = {
-        "doc": handle_derive,
+        "doc": lambda: handle_doc_draft() if args.doc_verb == "draft" else handle_derive(),
         "context": handle_context,
         "index": handle_index,
         "meta": handle_meta,

@@ -65,6 +65,7 @@ STEP_NAMES = {
     "check": "Check",
     "merge": "Merge",
     "review": "Review",
+    "doc_draft": "Doc draft",
     "doc_derive": "Doc derive",
     "doc_review": "Doc review",
     "review_visual": "Visual review",

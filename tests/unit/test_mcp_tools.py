@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: 22c08c90
-# hash: 684e3994606740de35a84f79d3fb2ce4dd34e24ba3eb1f79db42a282355a313c
+# verified: cb7fd595
+# hash: f8d292058a5bb09df4f76566d4c72a7fc580126eb5068515b6e178f193fb0fd6
 from types import SimpleNamespace
 
 import pytest
@@ -395,4 +395,4 @@ def test_prompt_argument_catalog(tmp_path):
         kind: [{"name": "repo", "required": False}]
         + ([{"name": "stem", "required": True}] if kind in {"diagnose", "running", "review", "author"} else [{"name": "ids", "required": True}] if kind == "box" else [])
         for kind in ("diagnose", "running", "review", "author", "box", "drafts", "drain-loop", "plan-ticket-drain", "plan-ticket-serve", "roadmap", "vibe", "fold")
-    } | {"host": [{"name": "repo", "required": False}, {"name": "name", "required": False}]}
+    } | {"doc-plan": [{"name": "repo", "required": False}, {"name": "files", "required": False}], "host": [{"name": "repo", "required": False}, {"name": "name", "required": False}]}

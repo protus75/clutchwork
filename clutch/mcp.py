@@ -839,7 +839,9 @@ class ClutchMCPServer:
             result = []
             for kind in ask.KINDS:
                 arguments = [{"name": "repo", "required": False}]
-                if ask.TAKES[kind] != "none":
+                if ask.TAKES[kind] == "files":
+                    arguments.append({"name": "files", "required": False})
+                elif ask.TAKES[kind] != "none":
                     arguments.append({"name": "ids" if kind == "box" else "stem", "required": True})
                 result.append({"name": kind, "description": ask.DESCRIPTIONS[kind], "arguments": arguments})
             result.append({"name": "host", "description": HOST_PROMPT_DESCRIPTION, "arguments": [{"name": "repo", "required": False}, {"name": "name", "required": False}]})
@@ -887,21 +889,22 @@ class ClutchMCPServer:
                 except (runner.Refusal, ConfigError, JournalCorruption, GitError, UnknownBoxId) as exc:
                     raise DomainError(_error(exc)) from None
             args = params.get("arguments", {})
-            if not isinstance(args, dict) or set(args) - {"repo", "stem" if ask.TAKES[kind] == "stem" else "ids" if kind == "box" else "repo"}:
-                raise InvalidParams("invalid prompt arguments")
             takes = ask.TAKES[kind]
-            arg = args.get("stem" if takes == "stem" else "ids") if takes != "none" else None
-            if takes != "none" and not arg:
+            key = {"stem": "stem", "box": "ids", "files": "files", "none": "repo"}[takes]
+            if not isinstance(args, dict) or set(args) - {"repo", key}:
+                raise InvalidParams("invalid prompt arguments")
+            arg = args.get(key, [])
+            if takes in ("stem", "box") and not arg:
                 raise InvalidParams("missing prompt argument")
             if takes == "stem" and not isinstance(arg, str):
                 raise InvalidParams("invalid stem")
-            if takes == "box":
+            if takes in ("box", "files"):
                 if isinstance(arg, str):
                     stems = [s for s in re.split(r"[,\s]+", arg) if s]
                 elif isinstance(arg, list) and all(isinstance(s, str) for s in arg):
                     stems = arg
                 else:
-                    raise InvalidParams("invalid ids")
+                    raise InvalidParams(f"invalid {key}")
             else:
                 stems = [arg] if takes == "stem" else []
             if args.get("repo") is not None and not isinstance(args["repo"], str):

@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 98f82808
-hash: 77128adf977fa1f85f9627de12d2aa70af6b601cc54a33261c5493c9048653dc
+verified: cb7fd595
+hash: 34c83559af390ebae116a2d07b726026048e079ab41dd2ac9e612323b0b08b4f
 -->
 # Running ClutchWork on a host
 
@@ -38,13 +38,14 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `engine calibrate` | Yes | Run only when invoked; status and doctor report overdue calibration. Journal and print, per provider and model, the median estimate and the median and 90th-percentile actual Implement minutes of the last `calibration.every` completed Implement calls. |
 | `host antigravity` | Yes | Install or refresh the global Antigravity plugin (or `--plugin-dir PATH`), or write workspace skills with `--workspace`. `--verify` checks the installed plugin. |
 | `host doctor` | No | Inspect setup, including parallel provider concurrency, graphics judge independence and panel provider concurrency; its lock probe reports a held lock as a failure and excess evidence size as a warning. Warns when the installed Antigravity plugin MCP configuration drifts or its executable cannot resolve. Also reports overdue retro and calibration reminders without running them. |
-| `prompt` | Yes | Use `prompt vibe` for the chat workflow and `prompt fold` for turning settled plans into roadmap rows. List prompts with `prompt list` and render host prompts with `prompt host <name> [stem]`; render an operator prompt for a ticket, a new ticket stem (`author`), named box IDs, all committed drafts, the drain loop, the plan-ticket-drain or plan-ticket-serve kickoff, or roadmap creation and maintenance without writing state; both plan kickoffs require explicit Sonnet selection for Claude subagents; follow the roadmap prompt with `clutch roadmap status` and `clutch prompt plan-ticket-drain`. |
+| `prompt` | Yes | Use `doc-plan [files...]` to guide a plan discussion and hand off to `clutch doc draft`. Use `prompt vibe` for the chat workflow and `prompt fold` for turning settled plans into roadmap rows. List prompts with `prompt list` and render host prompts with `prompt host <name> [stem]`; render an operator prompt for a ticket, a new ticket stem (`author`), named box IDs, all committed drafts, the drain loop, the plan-ticket-drain or plan-ticket-serve kickoff, or roadmap creation and maintenance without writing state; both plan kickoffs require explicit Sonnet selection for Claude subagents; follow the roadmap prompt with `clutch roadmap status` and `clutch prompt plan-ticket-drain`. |
 | `provider probe` | Yes | Probe declared providers and models. |
 | `provider install` | Yes | Install named provider CLIs into the host project as pnpm dev dependencies; with no names, report each adapter's package, location, and version; non-pnpm providers are installed separately. |
 | `config init` | Yes | Print a suggested `config.yaml` from the provider CLIs found and the models they serve; `--write` creates `config.yaml` when none exists. |
 | `config update` | Yes | List the model names each declared provider serves and say which configured names are current, replaced, or not served; reports names as unverified when the listing is empty with a problem; writes nothing. |
 | `doc facets` | Yes | List document triggers and facets without configuration or a lock. Filter with `--dimension` or `--trigger` and use `--json` for structured output. |
 | `doc render` | Yes | Render Markdown as HTML (default), PDF with `documents.render.pdf`, or unchanged Markdown. Select `--format`, `--theme` for HTML or PDF, `--out`, `--workspace` or `--json`. |
+| `doc draft` | Yes | Draft canonical Markdown and `docset.yaml` with configured providers and no writer lock. Use `--from` for files, globs or indexed topics and `--out DIR` for the destination. Review both files before using `--overwrite`. |
 | `doc derive` | Yes | Derive Markdown from a docset with configured providers and no writer lock. Choose `--type` and `--audience`, optionally `--tone examples --examples PATH ...`, `--out PATH` or `--json`. Review local edits before using `--discard-edits`. The command records the fidelity verdict and report in `docset.yaml`. |
 | `doc status` | Yes | Check derived documents and render artifacts without configuration or a lock. Pass paths or search a workspace with `--workspace` and optional `--project`. Use `--json` for section details. |
 | `help` | Yes | Print a command's help and examples; `clutch --help <command>` does the same. |

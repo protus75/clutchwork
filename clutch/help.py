@@ -166,6 +166,7 @@ _add(
     "2. Commands",
 )
 
+_add("step", {"doc_draft": "Drafts a canonical Markdown document from declared sources."}, "15. Documents")
 _add("step", {"doc_derive": "Derives a target document from a canonical docset source."}, "15. Documents")
 _add("step", {"doc_review": "Runs a document review lens stage."}, "15. Documents")
 
