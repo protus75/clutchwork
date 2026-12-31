@@ -738,7 +738,7 @@ class ClutchMCPServer:
             except (ValueError, KeyError, OSError) as exc:
                 raise runner.Refusal(str(exc) or "evidence unavailable", "choose a readable evidence call", code="evidence_error") from None
         elif name == "clutch_context_suggest":
-            files, chunks = context.suggest_for_stem(cfg.state_dir, checkout.repo, args.stem, fs=fs, connect=self.connect)
+            files, chunks = context.suggest_for_stem(index.index_dir(checkout.repo, env=self.env), checkout.repo, args.stem, fs=fs, connect=self.connect)
             value = {"stem": args.stem, "files": files, "chunks": chunks}
         elif name == "clutch_index_query":
             value = asyncio.run(

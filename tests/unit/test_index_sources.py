@@ -4,8 +4,8 @@
 # purpose: Index additional source records and preserve incremental updates.
 # relates: [clutch/box.py, tests/unit/test_index_build.py]
 # owner: engine
-# verified: 8c543cf0
-# hash: 6d3c6615d1a8e0d0c1f21fed984fe13326fb2782a197e5512f02c435644028d5
+# verified: 22c08c90
+# hash: 63eda491119b1b6e47631b41a458bc56f2a0e67eb5f095c1ff5c56cf167c0d54
 import hashlib
 
 import pytest
@@ -91,7 +91,7 @@ async def test_incremental_box_and_embeddings(rig):
     assert files[f"box:{second}"][5] == hashlib.sha256(b"Same summary").hexdigest()
     chunks = rows(rig, "chunks")
     assert {r[1] for r in chunks if r[0].startswith("box:")} == {f"box:{i}#summary" for i in (first, second, third)}
-    assert {(r[0], r[1]) for r in rows(rig, "embeddings")} == {(r[0], r[1]) for r in chunks}
+    assert {r[0] for r in rows(rig, "embeddings")} == {r[1] for r in chunks}
     rig.statements.clear()
     assert await run(rig) == []
     assert not any(s.startswith(("INSERT INTO files", "INSERT INTO chunks", "INSERT INTO embeddings", "DELETE FROM files", "DELETE FROM chunks", "DELETE FROM embeddings")) for s in rig.statements)
@@ -106,7 +106,9 @@ async def test_incremental_box_and_embeddings(rig):
     assert len(writes) == 3 and all(f"box:{first}" in s for s in writes)
     box.path(box.get(second)).unlink()
     assert await run(rig) == []
-    for table in ("files", "chunks", "embeddings"):
+    selectors = {r[0] for r in rows(rig, "embeddings")}
+    assert f"box:{second}#summary" not in selectors and "docs/roadmap.md#row 1" in selectors
+    for table in ("files", "chunks"):
         assert not any(r[0] == f"box:{second}" for r in rows(rig, table))
         assert any(r[0] == "docs/roadmap.md" for r in rows(rig, table))
 

@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 150a517e
-hash: 538288b52cc2c19d34f7fa3f66c3f8f0f17339a835e20a3fac00b1d6e32f3690
+verified: 22c08c90
+hash: 2e997e368b8bbd27f0887a71ec47d44f43073daf9fb76138c9afcbdefb02350d
 -->
 # How ClutchWork works
 
@@ -933,7 +933,11 @@ The review-baseline report (`review-baseline-report.json`, written by `eval/harn
 
 ## 14. Project index
 
-The project index at `<state_dir>/index.duckdb` is a rebuildable cache, never read by dispatch. Its five tables are `files` (tracked file metadata), `chunks` (sections and definitions), `embeddings` (vectors), `touches` (ticket changes), and `calls` (evidence records). With `index.embed` unset, there is no `embeddings` table. A merge refreshes an existing index file. With `index.implement_hint: true` the Implement prompt carries a `related_files` block of at most 10 lines and 3,000 characters, `none` or `unavailable: ...` when the index has nothing or cannot be read in 5 seconds, never failing or delaying Implement.
+The project index is a rebuildable cache under `~/.local/share/clutch/indexes/<project_id>/`. It respects `XDG_DATA_HOME` and defaults to a project ID derived from the resolved repository path. Dispatch never reads it. A merge refreshes it when `files.parquet` exists.
+
+Each build atomically replaces each file. Context suggestions, prompt hints and training exports can read the Parquet tables without locking or opening the search database. The tables are `files.parquet` (tracked file metadata), `chunks.parquet` (sections and definitions), `touches.parquet` (ticket changes) and `calls.parquet` (evidence records). Search joins chunks by selector to the disposable `sidecar.duckdb`, which holds full-text search (FTS) over `fts_chunks` and, when embedding succeeds, vectors in `embeddings` with a VSS (HNSW) index. Run `clutch index build` to recreate the sidecar.
+
+With `index.implement_hint: true` the Implement prompt carries a `related_files` block of at most 10 lines and 3,000 characters, `none` or `unavailable: ...` when the index has nothing or cannot be read in 5 seconds, never failing or delaying Implement.
 
 `clutch index build` creates or refreshes the index under the writer lock. Its outcomes are:
 

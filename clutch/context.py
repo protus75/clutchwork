@@ -6,6 +6,8 @@ from pathlib import Path
 
 import duckdb
 
+from clutch import index
+from clutch.seams import LocalFileSystem
 from clutch.tickets import context_path, in_fence
 
 
@@ -50,24 +52,23 @@ def suggest(conn, stem, fence, context, goal) -> tuple[list[tuple[str, str]], li
     return result_files, [(selector, "matches " + ", ".join(found[:5])) for selector, found in matches[:5]]
 
 
-def hint_block(state_dir: Path, stem, fence, context, text, *, connect=duckdb.connect) -> str:
+def hint_block(index_dir: Path, stem, fence, context, text, *, connect=duckdb.connect) -> str:
     try:
         if not text.strip():
             return "none"
-        path = state_dir / "index.duckdb"
-        if not path.exists():
-            return "unavailable: no_index (run clutch index build)"
-        conn = connect(str(path), read_only=True)
+        conn = index.open_parquet_views(index_dir, fs=LocalFileSystem(), connect=connect)
         try:
             files, sections = suggest(conn, stem, fence, context, text)
             return "\n".join(("- " + " ".join(selector.split()) + "  # " + " ".join(reason.split()))[:300] for selector, reason in [*files, *sections]) or "none"
         finally:
             conn.close()
+    except FileNotFoundError:
+        return "unavailable: no_index (run clutch index build)"
     except Exception:
         return "unavailable: index_unreadable"
 
 
-def suggest_for_stem(state_dir, root, stem, *, fs, connect=duckdb.connect):
+def suggest_for_stem(index_dir, root, stem, *, fs, connect=duckdb.connect):
     from clutch import runner, tickets
     from clutch.tickets import ticket_path
 
@@ -84,19 +85,14 @@ def suggest_for_stem(state_dir, root, stem, *, fs, connect=duckdb.connect):
             raise runner.Refusal(f"refused: missing or blank {name}", f"fill in ## {name}", code="missing_section")
     fence, _ = tickets._bullets(sections["Scope fence"], "Scope fence", str(path))
     entries, _ = tickets._bullets(sections.get("Context", ""), "Context", str(path))
-    database = state_dir / "index.duckdb"
     try:
-        fs.size(database)
-    except FileNotFoundError:
-        raise runner.Refusal("no_index", "run clutch index build", code="no_index") from None
-    except OSError:
-        raise runner.Refusal("index_unreadable", "retry after the running refresh finishes, or run clutch index build if the index lacks a table", code="index_unreadable") from None
-    try:
-        conn = connect(str(database), read_only=True)
+        conn = index.open_parquet_views(index_dir, fs=fs, connect=connect)
         try:
             files, chunks = suggest(conn, stem, fence, entries, sections["Goal / Why"])
         finally:
             conn.close()
-    except duckdb.Error:
+    except FileNotFoundError:
+        raise runner.Refusal("no_index", "run clutch index build", code="no_index") from None
+    except OSError, duckdb.Error:
         raise runner.Refusal("index_unreadable", "retry after the running refresh finishes, or run clutch index build if the index lacks a table", code="index_unreadable") from None
     return files, chunks

@@ -21,7 +21,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
-from clutch import git, images, meta, visual
+from clutch import git, images, index, meta, visual
 from clutch.artifacts import (
     OUTCOMES,
     REVIEW_BASELINE_REPORT,
@@ -584,12 +584,12 @@ HINT_TIMEOUT_S = 5.0
 HINT_HEADROOM_CHARS = 50_000
 
 
-async def related_files(config, ticket, *, hint=hint_block) -> str:
+async def related_files(config, ticket, *, hint=hint_block, index_dir=None) -> str:
     try:
         if not config.index.implement_hint:
             return "none"
         text = ticket.sections["Goal / Why"] + "\n" + ticket.sections.get("Scope in / Scope out", "")
-        return await asyncio.wait_for(asyncio.to_thread(hint, config.state_dir, ticket.stem, list(ticket.scope_fence), list(ticket.context), text), HINT_TIMEOUT_S)
+        return await asyncio.wait_for(asyncio.to_thread(hint, index_dir, ticket.stem, list(ticket.scope_fence), list(ticket.context), text), HINT_TIMEOUT_S)
     except TimeoutError:
         return "unavailable: timeout"
     except Exception:
@@ -743,9 +743,11 @@ async def implement(ctx: StageContext, ticket: Ticket, *, attempt: int) -> Stage
         after_terminal = history[next(i for i, event in enumerate(history) if event is terminal) + 1 :]
         keep = not any(e.type == EventType.SIGNAL and e.ticket == stem and e.body.get("signal") == "merge_conflict_rerun" for e in after_terminal)
     worktree = await prepare_worktree(ctx, stem, keep=keep)
+    directory = None
     no_room = False
     try:
         if ctx.config.index.implement_hint:
+            directory = index.index_dir(ctx.repo, env=ctx.env)
             ticket_text = (ctx.repo / ticket_path(stem)).read_text()
             if (prior := prior_attempts(ctx, stem)) is not None:
                 ticket_text = _in_criteria_position(ticket_text, prior)
@@ -753,7 +755,7 @@ async def implement(ctx: StageContext, ticket: Ticket, *, attempt: int) -> Stage
             no_room = len(inputs["ticket"]) + len(inputs["context"]) > RENDER_BOUND_CHARS - HINT_HEADROOM_CHARS
     except Exception:
         pass  # The normal stage construction retains responsibility for input failures.
-    related = "none" if no_room else await related_files(ctx.config, ticket)
+    related = "none" if no_room else await related_files(ctx.config, ticket, index_dir=directory)
     stage, spec = implement_stage(ctx, ticket, worktree, related)
     try:
         result = await ctx.driver.run(

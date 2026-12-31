@@ -5,8 +5,8 @@
 # purpose: Checks the DuckDB index build: file, chunk, touch and call rows, metadata parsing, incremental updates and deletion, git and creator failures, and embeddings
 # relates: [clutch/evidence/store.py, clutch/git.py, clutch/index.py, clutch/seams.py]
 # owner: engine
-# verified: 01d081d3
-# hash: bccaae65b79299c60ffbf974a683d193bd8b83af09460869ccc02e200f2c24bc
+# verified: 22c08c90
+# hash: 378e70a27d7711bb06d982f24873d011a5ab96cbe21f8a9c6ea947b12f87bc03
 
 import hashlib
 from types import SimpleNamespace as NS
@@ -118,12 +118,24 @@ def rig(tmp_path):
 
 async def run(rig, connect=None):
     return await build(
-        rig.config, rig.root, fs=rig.fs, git=rig.git, exec_=rig.exec, env={"X": "y"}, store=rig.store, creator=rig.creator, connect=connect or (lambda path: Connection(path, rig.statements))
+        rig.config,
+        rig.root,
+        directory=rig.root,
+        fs=rig.fs,
+        git=rig.git,
+        exec_=rig.exec,
+        env={"X": "y"},
+        store=rig.store,
+        creator=rig.creator,
+        connect=connect or (lambda path: Connection(path, rig.statements)),
     )
 
 
 def rows(rig, table):
-    conn = duckdb.connect(str(rig.root / "index.duckdb"))
+    if table != "embeddings":
+        with duckdb.connect(":memory:") as conn:
+            return conn.execute("SELECT * FROM read_parquet(?) ORDER BY 1, 2", [str(rig.root / f"{table}.parquet")]).fetchall()
+    conn = duckdb.connect(str(rig.root / "sidecar.duckdb"))
     try:
         return conn.execute(f"SELECT * FROM {table} ORDER BY 1, 2").fetchall()
     finally:
@@ -134,8 +146,8 @@ def rows(rig, table):
 async def test_rows_and_open(rig):
     paths = []
     assert await run(rig, lambda path: (paths.append(path), Connection(path, rig.statements))[1]) == []
-    assert paths == [str(rig.root / "index.duckdb")]
-    assert (rig.root / "index.duckdb").exists()
+    assert paths == [str(rig.root / ".sidecar.duckdb.tmp")]
+    assert (rig.root / "sidecar.duckdb").exists()
     a, b = rows(rig, "files")
     assert a == ("a.md", "", "", "[]", "", hashlib.sha256((rig.root / "a.md").read_bytes()).hexdigest(), 38)
     assert b[0:5] == ("b.py", "", "Module purpose.", "[]", "")
@@ -168,7 +180,7 @@ async def test_open_failure(rig):
 
     assert await run(rig, fail) == ["db_open_failed: broken"]
     assert rig.creator.calls == []
-    assert not (rig.root / "index.duckdb").exists()
+    assert not (rig.root / "sidecar.duckdb").exists()
 
 
 @pytest.mark.asyncio
@@ -214,12 +226,12 @@ async def test_incremental_and_deletion(rig):
     assert len(rows(rig, "touches")) == 2 and len(rows(rig, "calls")) == 1
     rig.fs.write(rig.root / "a.md", b"# Changed\nnew\n")
     assert await run(rig) == []
-    assert [r for r in rows(rig, "embeddings") if r[0] == "b.py"] == [r for r in original if r[0] == "b.py"]
+    assert [r for r in rows(rig, "embeddings") if r[0].startswith("b.py::")] == [r for r in original if r[0].startswith("b.py::")]
     rig.git.paths.remove("b.py")
     assert await run(rig) == []
     assert [r[0] for r in rows(rig, "files")] == ["a.md"]
     assert [r[1] for r in rows(rig, "chunks")] == ["a.md#Changed"]
-    assert [r[1] for r in rows(rig, "embeddings")] == ["a.md#Changed"]
+    assert [r[0] for r in rows(rig, "embeddings")] == ["a.md#Changed"]
     assert len(original) == 5
 
 
@@ -289,7 +301,7 @@ def test_default_creator():
 
 
 @pytest.mark.asyncio
-async def test_failed_listing_never_reads_embeddings(rig):
+async def test_failed_listing_preserves_embeddings(rig):
     rig.config.index.embed = ["fake"]
     assert await run(rig) == []
     old = rows(rig, "embeddings")
@@ -298,7 +310,7 @@ async def test_failed_listing_never_reads_embeddings(rig):
     rig.git.fail_ls = True
     findings = await run(rig)
     assert len(findings) == 1 and findings[0].startswith("git_failed:")
-    assert not any("embeddings" in sql.lower() for sql in rig.statements)
+    assert not any(sql.startswith(("DELETE FROM embeddings", "INSERT INTO embeddings")) for sql in rig.statements)
     assert not rig.exec.calls
     assert rows(rig, "embeddings") == old
 

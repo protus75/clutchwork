@@ -23,6 +23,7 @@ from clutch.policy import policy_row, start_state
 from clutch.providers import child_env
 from clutch.requisition import FIRST_REVIEW, RequisitionVerdict, render_prior_review, review_with_identity
 from clutch.runner import SPECS_DIR, Checkout
+from clutch.seams import LocalFileSystem
 from clutch.specs import Spec, load_spec, render
 from clutch.stages import findings_text
 from clutch.status import SETTLED, last_states
@@ -32,19 +33,18 @@ AUTHOR_STUCK_S = 900.0
 PLAN_WHOLE_CHARS = 40_000
 
 
-def context_block(state_dir: Path, text: str, stem: str, *, connect=duckdb.connect) -> str:
+def context_block(index_dir: Path, text: str, stem: str, *, connect=duckdb.connect) -> str:
     try:
         if not text.strip():
             return "none"
-        path = state_dir / "index.duckdb"
-        if not path.exists():
-            return "unavailable: no_index (run clutch index build)"
-        conn = connect(str(path), read_only=True)
+        conn = index.open_parquet_views(index_dir, fs=LocalFileSystem(), connect=connect)
         try:
             _, sections = context.suggest(conn, stem, [], [], text)
             return "\n".join(f"- {selector}  # {reason}" for selector, reason in sections) or "none"
         finally:
             conn.close()
+    except FileNotFoundError:
+        return "unavailable: no_index (run clutch index build)"
     except Exception:
         return "unavailable: index_unreadable"
 
@@ -428,7 +428,12 @@ async def author(checkout: Checkout, driver: Driver, box: Box, message: Message,
 
     open_tickets = await list_open_tickets(checkout)
     estimates = calibration.render(calibration.latest(checkout.journal.read()))
-    suggestions = context_block(checkout.config.state_dir, roadmap.content if roadmap is not None else message.summary + "\n" + message.verdict.rationale, roadmap.stem if roadmap is not None else "")
+    try:
+        directory = index.index_dir(checkout.repo, env=checkout.env)
+    except Exception:
+        suggestions = "unavailable: index_unreadable"
+    else:
+        suggestions = context_block(directory, roadmap.content if roadmap is not None else message.summary + "\n" + message.verdict.rationale, roadmap.stem if roadmap is not None else "")
     neighbor_block = await neighbors_block(checkout, roadmap.content if roadmap is not None else message.summary, message.id, exclude_refs=(f"row {roadmap.number}",) if roadmap is not None else ())
     previous_reply: str | None = None
     next_unused = 1

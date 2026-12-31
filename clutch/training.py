@@ -10,6 +10,7 @@ from pathlib import PurePosixPath
 import duckdb
 from pydantic import TypeAdapter, ValidationError
 
+from clutch import index
 from clutch.artifacts import DiagnosisReply
 from clutch.config import training_exclude
 from clutch.driver import unwrap_fence
@@ -35,16 +36,19 @@ def report(counts):
     ]
 
 
-def index_files(database, size, connect=duckdb.connect):
+def index_files(index_dir, size, connect=duckdb.connect):
     """Read the optional index without changing it."""
     try:
-        size(database)
-        conn = connect(str(database), read_only=True)
+        files_path = index.parquet_path(index_dir, "files")
+        touches_path = index.parquet_path(index_dir, "touches")
+        size(files_path)
+        size(touches_path)
+        conn = connect(":memory:")
     except OSError, duckdb.Error:
         return {}
     try:
-        files = conn.execute("SELECT path, purpose FROM files WHERE path IS NOT NULL").fetchall()
-        touches = conn.execute("SELECT path, ticket FROM touches WHERE path IS NOT NULL AND ticket IS NOT NULL").fetchall()
+        files = conn.execute("SELECT path, purpose FROM read_parquet(?) WHERE path IS NOT NULL", [str(files_path)]).fetchall()
+        touches = conn.execute("SELECT path, ticket FROM read_parquet(?) WHERE path IS NOT NULL AND ticket IS NOT NULL", [str(touches_path)]).fetchall()
         tickets = {}
         for path, ticket in touches:
             tickets.setdefault(path, set()).add(ticket)

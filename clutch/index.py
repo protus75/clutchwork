@@ -11,7 +11,7 @@ from typing import Protocol
 
 import duckdb
 
-from clutch import meta
+from clutch import meta, statedb
 from clutch.box import BOX_DIR, Box, BoxError, parse_record
 from clutch.evidence.store import SKIP
 from clutch.git import GitError
@@ -20,6 +20,47 @@ from clutch.seams import ExecutableNotFound
 EMBED_TIMEOUT_S = 60
 KINDS = ("box", "roadmap", "decision")
 _FLOAT_MAX = 3.4028234663852886e38
+PARQUET_TABLES = ("files", "chunks", "touches", "calls")
+SIDECAR_NAME = "sidecar.duckdb"
+
+
+def project_id_for(root, *, project_id=None) -> str:
+    if project_id and project_id.strip():
+        return project_id
+    return hashlib.sha256(str(Path(root).resolve()).encode("utf-8")).hexdigest()[:16]
+
+
+def index_dir(root, *, env=None, home=None, project_id=None, data_dir=None) -> Path:
+    base = Path(data_dir) if data_dir is not None else statedb.default_data_dir(env, home)
+    return base / "indexes" / project_id_for(root, project_id=project_id)
+
+
+def parquet_path(directory, table) -> Path:
+    if table not in PARQUET_TABLES:
+        raise ValueError(f"unknown index table: {table}")
+    return Path(directory) / f"{table}.parquet"
+
+
+def sidecar_path(directory) -> Path:
+    return Path(directory) / SIDECAR_NAME
+
+
+def _literal(path):
+    return "'" + str(path).replace("'", "''") + "'"
+
+
+def open_parquet_views(directory, *, fs, connect=duckdb.connect, tables=("files", "chunks", "touches")):
+    paths = {table: parquet_path(directory, table) for table in tables}
+    for path in paths.values():
+        fs.size(path)
+    conn = connect(":memory:")
+    try:
+        for table, path in paths.items():
+            conn.execute(f"CREATE VIEW {table} AS SELECT * FROM read_parquet({_literal(path)})")
+        return conn
+    except Exception:
+        conn.close()
+        raise
 
 
 class IndexCreator(Protocol):
@@ -46,7 +87,7 @@ class _Creator:
                 connection.execute("SET hnsw_enable_experimental_persistence = true")
                 connection.execute("CREATE INDEX IF NOT EXISTS embeddings_hnsw ON embeddings USING HNSW (vec)")
             else:
-                connection.execute("PRAGMA create_fts_index('chunks', 'selector', 'text', overwrite=1)")
+                connection.execute("PRAGMA create_fts_index('fts_chunks', 'selector', 'text', overwrite=1)")
         except duckdb.Error as exc:
             return [f"{kind} unavailable: {exc}"]
         return []
@@ -118,7 +159,9 @@ def _extract(path, data):
 
 
 def _write_entry(conn, path, files_row, chunks, has_embeddings):
-    for table in ("files", "chunks") + (("embeddings",) if has_embeddings else ()):
+    if has_embeddings:
+        conn.execute("DELETE FROM embeddings WHERE selector IN (SELECT selector FROM chunks WHERE path = ?)", [path])
+    for table in ("files", "chunks"):
         conn.execute(f"DELETE FROM {table} WHERE path = ?", [path])
     if files_row is not None:
         conn.execute("INSERT INTO files VALUES (?, ?, ?, ?, ?, ?, ?)", files_row)
@@ -156,18 +199,18 @@ async def _embed(conn, config, root, fs, exec_, env):
     if exists:
         typename = conn.execute("SELECT data_type FROM information_schema.columns WHERE table_name = 'embeddings' AND column_name = 'vec'").fetchone()[0]
         length = int(re.search(r"\[(\d+)\]$", typename).group(1))
-    query = "SELECT path, selector, text FROM chunks"
+    query = "SELECT selector, text FROM chunks"
     if exists:
-        query += " WHERE NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.path = chunks.path AND e.selector = chunks.selector)"
-    for path, selector, text in conn.execute(query).fetchall():
+        query += " WHERE NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.selector = chunks.selector)"
+    for selector, text in conn.execute(query).fetchall():
         vector, reason = await _embed_vector(config, root, fs, exec_, env, text, length)
         if reason:
             conn.execute("DROP TABLE IF EXISTS embeddings")
             return [f"embed_failed: {selector}: {reason}"]
         if length is None:
             length = len(vector)
-            conn.execute(f"CREATE TABLE embeddings (path VARCHAR, selector VARCHAR, vec FLOAT[{length}])")
-        conn.execute("INSERT INTO embeddings VALUES (?, ?, ?)", [path, selector, vector])
+            conn.execute(f"CREATE TABLE embeddings (selector VARCHAR, vec FLOAT[{length}])")
+        conn.execute("INSERT INTO embeddings VALUES (?, ?)", [selector, vector])
     return []
 
 
@@ -188,7 +231,11 @@ class Neighbors:
     findings: tuple[str, ...] = ()
 
 
-async def neighbors(config, root, text, *, fs, exec_, env, creator, limit=5, kinds=KINDS, exclude=(), connect=duckdb.connect):
+def _search_join(source):
+    return f" FROM {source} d JOIN read_parquet(?) c ON d.selector = c.selector JOIN read_parquet(?) f ON c.path = f.path"
+
+
+async def neighbors(config, root, text, *, fs, exec_, env, creator, limit=5, kinds=KINDS, exclude=(), connect=duckdb.connect, directory=None, project_id=None):
     """Find indexed box messages, roadmap rows and decisions."""
     if not isinstance(text, str):
         error = "text: not a string"
@@ -206,8 +253,12 @@ async def neighbors(config, root, text, *, fs, exec_, env, creator, limit=5, kin
         error = None
     if error:
         return Neighbors("invalid_input", findings=(f"invalid_input: {error}",))
-    path = config.state_dir / "index.duckdb"
+    target = directory or index_dir(root, env=env, project_id=project_id)
+    path = sidecar_path(target)
+    files, chunks = parquet_path(target, "files"), parquet_path(target, "chunks")
     try:
+        fs.size(files)
+        fs.size(chunks)
         fs.size(path)
     except FileNotFoundError:
         return Neighbors("no_index")
@@ -223,8 +274,8 @@ async def neighbors(config, root, text, *, fs, exec_, env, creator, limit=5, kin
             from clutch import roadmap
 
             # Check both required tables even if the search has no candidates.
-            conn.execute("SELECT path, kind FROM files LIMIT 0")
-            conn.execute("SELECT path, selector, text FROM chunks LIMIT 0")
+            conn.execute("SELECT path, kind FROM read_parquet(?) LIMIT 0", [str(files)])
+            conn.execute("SELECT path, selector, text FROM read_parquet(?) LIMIT 0", [str(chunks)])
             findings = []
             mode = "fulltext"
             if config.index.embed:
@@ -245,30 +296,35 @@ async def neighbors(config, root, text, *, fs, exec_, env, creator, limit=5, kin
                 loaded = creator.load(conn, "fts")
                 if loaded:
                     return Neighbors("fulltext_unavailable", findings=tuple(findings + list(loaded)))
-                if not conn.execute("SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'fts_main_chunks'").fetchone()[0]:
+                if not conn.execute("SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'fts_main_fts_chunks'").fetchone()[0]:
                     return Neighbors("fulltext_unavailable", findings=tuple(findings + ["fts unavailable: index missing"]))
-                sql = "SELECT c.path, c.selector, c.text, f.kind, fts_main_chunks.match_bm25(c.selector, ?) FROM chunks c JOIN files f ON c.path = f.path"
+                source = "fts_chunks"
+                score = "fts_main_fts_chunks.match_bm25(d.selector, ?)"
                 params = [text.strip()]
             else:
-                sql = (
-                    f"SELECT c.path, c.selector, c.text, f.kind, 1 - array_cosine_distance(e.vec, CAST(? AS FLOAT[{length}])) "
-                    "FROM chunks c JOIN files f ON c.path = f.path JOIN embeddings e ON c.path = e.path AND c.selector = e.selector"
-                )
+                source = "embeddings"
+                score = f"1 - array_cosine_distance(d.vec, CAST(? AS FLOAT[{length}]))"
                 params = [vector]
-            hits = []
-            for path, selector, chunk, kind, score in conn.execute(sql, params).fetchall():
-                if kind == "box" and selector == f"{path}#summary" and path.startswith("box:"):
-                    hit_kind, ref = "box", path[4:]
-                elif path == roadmap.ROADMAP and selector.startswith(f"{path}#row "):
-                    hit_kind, ref = "roadmap", selector[len(path) + 1 :]
-                elif kind == "decision":
-                    hit_kind, ref = "decision", path
-                else:
-                    continue
-                if hit_kind in kinds and ref not in exclude and score is not None and math.isfinite(score):
-                    hits.append(Hit(hit_kind, ref, selector, chunk, float(score)))
-            hits.sort(key=lambda hit: (-hit.score, hit.selector))
-            hits = tuple(hits[:limit])
+            # Apply kind and reference filters before limiting ranked results.
+            sql = f"""
+                WITH candidates AS (
+                    SELECT c.path, c.selector, c.text, {score} AS score,
+                        CASE
+                            WHEN f.kind = 'box' AND starts_with(c.path, 'box:') AND c.selector = c.path || '#summary' THEN 'box'
+                            WHEN c.path = ? AND starts_with(c.selector, c.path || '#row ') THEN 'roadmap'
+                            WHEN f.kind = 'decision' THEN 'decision'
+                        END AS kind
+                    {_search_join(source)}
+                )
+                SELECT kind,
+                    CASE kind WHEN 'box' THEN path[5:] WHEN 'roadmap' THEN selector[length(path)+2:] ELSE path END AS ref,
+                    selector, text, score
+                FROM candidates
+                WHERE isfinite(score) AND list_contains(?, kind) AND NOT list_contains(?::VARCHAR[], ref)
+                ORDER BY score DESC, selector LIMIT ?
+            """
+            params.extend([roadmap.ROADMAP, str(chunks), str(files), list(kinds), list(exclude), limit])
+            hits = tuple(Hit(*row) for row in conn.execute(sql, params).fetchall())
             return Neighbors("found" if hits else "no_match", mode, hits, tuple(findings))
         except duckdb.Error as exc:
             return Neighbors("index_unreadable", findings=(f"index_unreadable: {exc}",))
@@ -295,14 +351,18 @@ class QueryResult:
     findings: tuple[str, ...] = ()
 
 
-async def query(config, root, text, *, fs, exec_, env, creator, limit=10, connect=duckdb.connect):
+async def query(config, root, text, *, fs, exec_, env, creator, limit=10, connect=duckdb.connect, directory=None, project_id=None):
     """Search indexed repository chunks without a writer lock."""
     if not isinstance(text, str) or not text.strip() or len(text) > 8000:
         return QueryResult("invalid_input", findings=("invalid_input: text must be non-blank and at most 8000 characters",))
     if type(limit) is not int or not 1 <= limit <= 50:
         return QueryResult("invalid_input", findings=("invalid_input: limit must be an integer in 1..50",))
-    path = config.state_dir / "index.duckdb"
+    target = directory or index_dir(root, env=env, project_id=project_id)
+    path = sidecar_path(target)
+    files, chunks = parquet_path(target, "files"), parquet_path(target, "chunks")
     try:
+        fs.size(files)
+        fs.size(chunks)
         fs.size(path)
     except FileNotFoundError:
         return QueryResult("no_index")
@@ -314,8 +374,8 @@ async def query(config, root, text, *, fs, exec_, env, creator, limit=10, connec
         return QueryResult("index_unreadable", findings=(f"index_unreadable: {exc}",))
     try:
         try:
-            conn.execute("SELECT path, kind, purpose, relates, owner FROM files LIMIT 0")
-            conn.execute("SELECT path, selector, text FROM chunks LIMIT 0")
+            conn.execute("SELECT path, kind, purpose, relates, owner FROM read_parquet(?) LIMIT 0", [str(files)])
+            conn.execute("SELECT path, selector, text FROM read_parquet(?) LIMIT 0", [str(chunks)])
             findings = []
             mode = "fulltext"
             if config.index.embed:
@@ -338,37 +398,36 @@ async def query(config, root, text, *, fs, exec_, env, creator, limit=10, connec
             if mode == "fulltext":
                 try:
                     loaded = creator.load(conn, "fts")
-                    available = not loaded and conn.execute("SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'fts_main_chunks'").fetchone()[0]
+                    available = not loaded and conn.execute("SELECT count(*) FROM information_schema.schemata WHERE schema_name = 'fts_main_fts_chunks'").fetchone()[0]
                 except (OSError, duckdb.Error) as exc:
                     loaded, available = [f"fts unavailable: {exc}"], False
                 if not available:
                     return QueryResult("fulltext_unavailable", findings=tuple(findings + (list(loaded) or ["fts unavailable: index missing"])))
-                score = "fts_main_chunks.match_bm25(c.selector, ?)"
-                join = ""
+                score = "fts_main_fts_chunks.match_bm25(d.selector, ?)"
+                source = "fts_chunks"
                 params = [text.strip()]
             else:
-                score = f"1 - array_cosine_distance(e.vec, CAST(? AS FLOAT[{length}]))"
-                join = " JOIN embeddings e ON c.path = e.path AND c.selector = e.selector"
+                score = f"1 - array_cosine_distance(d.vec, CAST(? AS FLOAT[{length}]))"
+                source = "embeddings"
                 params = [vector]
-            sql = (
-                "SELECT c.path, f.kind, c.selector, f.purpose, f.relates, f.owner, "
-                + score
-                + " FROM chunks c JOIN files f ON c.path = f.path"
-                + join
-                + " WHERE NOT c.path LIKE 'box:%' AND NOT c.path LIKE 'tickets/%'"
-            )
+            sql = f"""
+                WITH candidates AS (
+                    SELECT c.path, f.kind, c.selector, f.purpose, f.relates, f.owner, {score} AS score
+                    {_search_join(source)}
+                    WHERE NOT c.path LIKE 'box:%' AND NOT c.path LIKE 'tickets/%'
+                )
+                SELECT * FROM candidates WHERE isfinite(score) ORDER BY score DESC, selector LIMIT ?
+            """
             hits = []
+            params.extend([str(chunks), str(files), limit])
             for path, kind, selector, purpose, relates, owner, value in conn.execute(sql, params).fetchall():
-                if value is None or not math.isfinite(value):
-                    continue
                 try:
                     parsed = json.loads(relates)
                     parsed = tuple(x for x in parsed if isinstance(x, str)) if isinstance(parsed, list) else ()
                 except TypeError, ValueError:
                     parsed = ()
                 hits.append(QueryHit(path, kind, selector, purpose, parsed, owner, float(value)))
-            hits.sort(key=lambda hit: (-hit.score, hit.selector))
-            hits = tuple(hits[:limit])
+            hits = tuple(hits)
             return QueryResult("found" if hits else "no_match", mode, hits, tuple(findings))
         except (OSError, duckdb.Error) as exc:
             return QueryResult("index_unreadable", findings=(f"index_unreadable: {exc}",))
@@ -376,10 +435,32 @@ async def query(config, root, text, *, fs, exec_, env, creator, limit=10, connec
         conn.close()
 
 
-async def build(config, root, *, fs, git, exec_, env, store, creator, connect=duckdb.connect):
-    """Build the index and return closed-outcome findings."""
+def _reuse_embeddings(conn, fs, path):
     try:
-        conn = connect(str(config.state_dir / "index.duckdb"))
+        fs.size(path)
+        conn.execute(f"ATTACH {_literal(path)} AS prev (READ_ONLY)")
+        try:
+            conn.execute("CREATE TABLE embeddings AS SELECT selector, vec FROM prev.embeddings")
+        finally:
+            conn.execute("DETACH prev")
+    except OSError, duckdb.Error:
+        # A missing or unreadable cache can be regenerated from chunks.
+        return
+
+
+async def build(config, root, *, fs, git, exec_, env, store, creator, connect=duckdb.connect, directory=None, project_id=None):
+    """Build the index and return closed-outcome findings."""
+    target = directory or index_dir(root, env=env, project_id=project_id)
+    tmp_sidecar = target / f".{SIDECAR_NAME}.tmp"
+    try:
+        fs.mkdir(target)
+        try:
+            fs.size(tmp_sidecar)
+        except FileNotFoundError:
+            pass
+        else:
+            fs.remove(tmp_sidecar)
+        conn = connect(str(tmp_sidecar))
     except Exception as exc:
         return [f"db_open_failed: {exc}"]
     try:
@@ -394,10 +475,22 @@ async def build(config, root, *, fs, git, exec_, env, store, creator, connect=du
         fts = not loaded
         findings = []
         box_finding = []
-        conn.execute("CREATE TABLE IF NOT EXISTS files (path VARCHAR, kind VARCHAR, purpose VARCHAR, relates VARCHAR, owner VARCHAR, hash VARCHAR, size BIGINT)")
-        conn.execute("CREATE TABLE IF NOT EXISTS chunks (path VARCHAR, selector VARCHAR, text VARCHAR, tokens BIGINT)")
-        conn.execute("CREATE TABLE IF NOT EXISTS touches (ticket VARCHAR, commit_sha VARCHAR, path VARCHAR)")
-        conn.execute("CREATE TABLE IF NOT EXISTS calls (key VARCHAR, stem VARCHAR, surface VARCHAR, tree_before VARCHAR, tree_after VARCHAR, changed_paths VARCHAR[])")
+        schemas = {
+            "files": "(path VARCHAR, kind VARCHAR, purpose VARCHAR, relates VARCHAR, owner VARCHAR, hash VARCHAR, size BIGINT)",
+            "chunks": "(path VARCHAR, selector VARCHAR, text VARCHAR, tokens BIGINT)",
+            "touches": "(ticket VARCHAR, commit_sha VARCHAR, path VARCHAR)",
+            "calls": "(key VARCHAR, stem VARCHAR, surface VARCHAR, tree_before VARCHAR, tree_after VARCHAR, changed_paths VARCHAR[])",
+        }
+        for table in PARQUET_TABLES:
+            path = parquet_path(target, table)
+            try:
+                fs.size(path)
+            except FileNotFoundError:
+                conn.execute(f"CREATE TABLE {table} {schemas[table]}")
+            else:
+                conn.execute(f"CREATE TABLE {table} AS SELECT * FROM read_parquet(?)", [str(path)])
+        if vss:
+            _reuse_embeddings(conn, fs, sidecar_path(target))
         git_available = True
         try:
             paths = await git.ls_files(root)
@@ -405,8 +498,6 @@ async def build(config, root, *, fs, git, exec_, env, store, creator, connect=du
             git_available = False
             findings.append(f"git_failed: {exc}")
         else:
-            if not config.index.embed:
-                conn.execute("DROP TABLE IF EXISTS embeddings")
             paths = sorted(p for p in paths if Path(p).suffix in (".md", ".py") and (not p.startswith("tickets/") or (Path(p).parent == Path("tickets/decisions") and Path(p).suffix == ".md")))
             old = dict(conn.execute("SELECT path, hash FROM files").fetchall())
             dup_paths = {row[0] for row in conn.execute("SELECT path FROM chunks GROUP BY path, selector HAVING COUNT(*) > 1").fetchall()}
@@ -496,10 +587,18 @@ async def build(config, root, *, fs, git, exec_, env, store, creator, connect=du
             )
         findings.extend(box_finding)
         findings.extend(extension_findings)
+        for table in PARQUET_TABLES:
+            tmp = target / f".{table}.parquet.tmp"
+            conn.execute(f"COPY {table} TO {_literal(tmp)} (FORMAT PARQUET)")
+            fs.replace(tmp, parquet_path(target, table))
+        conn.execute("CREATE TABLE fts_chunks AS SELECT selector, text FROM chunks")
+        for table in PARQUET_TABLES:
+            conn.execute(f"DROP TABLE {table}")
+        if fts:
+            findings.extend(creator.create(conn, "fts"))
         if vss and git_available and _exists(conn, "embeddings"):
             findings.extend(creator.create(conn, "vss"))
-        elif fts:
-            findings.extend(creator.create(conn, "fts"))
-        return findings
     finally:
         conn.close()
+    fs.replace(tmp_sidecar, sidecar_path(target))
+    return findings

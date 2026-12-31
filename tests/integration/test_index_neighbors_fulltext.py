@@ -5,8 +5,8 @@
 # purpose: Checks index neighbor search: full-text ranking, embedding search, and fallback to full-text when embedding fails
 # relates: [clutch/box.py, clutch/index.py, tests/unit/test_index_build.py, tests/unit/test_index_sources.py]
 # owner: engine
-# verified: d32c32ad
-# hash: 35289058408330e6e4ccbe2415367b382a3f134113783e32a616bc4ed7e89462
+# verified: 22c08c90
+# hash: f41f2bacfd5f731d85bb1b973513513a20c8e89e88c4d29581ad378114ca3184
 
 import json
 
@@ -45,7 +45,7 @@ async def test_real_search_and_fallback(rig):
     assert findings == []
 
     async def search(text):
-        return await neighbors(rig.config, rig.root, text, fs=rig.fs, exec_=rig.exec, env={"X": "y"}, creator=rig.creator)
+        return await neighbors(rig.config, rig.root, text, directory=rig.root, fs=rig.fs, exec_=rig.exec, env={"X": "y"}, creator=rig.creator)
 
     result = await search("the drain test is flaky")
     assert (result.outcome, result.mode, result.findings) == ("found", "fulltext", ())

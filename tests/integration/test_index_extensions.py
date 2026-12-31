@@ -5,8 +5,8 @@
 # purpose: Checks that the persistent vss/fts DuckDB extensions survive index rebuilds and that index.py uses only the injected seams with no SQLite
 # relates: [clutch/index.py, tests/unit/test_index_build.py]
 # owner: engine
-# verified: d32c32ad
-# hash: 45501cc1165bd7056079ca30fa29ef1ef11cf7bde6e3e558233f8af159104395
+# verified: 22c08c90
+# hash: cfb0f0e2717479d36817cf1ee68a559c46cd7a1276f73b63793b55c7b20f443e
 
 import ast
 from pathlib import Path
@@ -16,8 +16,6 @@ import pytest
 
 from clutch.index import default_creator
 from tests.unit.test_index_build import Exec, rig, rows, run
-
-pytestmark = pytest.mark.disk_io_skip
 
 
 class RealCreator:
@@ -34,7 +32,7 @@ class RealCreator:
 
 
 def nearest(rig):
-    conn = duckdb.connect(str(rig.root / "index.duckdb"))
+    conn = duckdb.connect(str(rig.root / "sidecar.duckdb"))
     try:
         conn.execute("LOAD vss")
         return conn.execute("SELECT selector FROM embeddings ORDER BY array_distance(vec, [1,2,3]::FLOAT[3]) LIMIT 1").fetchone()
@@ -42,6 +40,7 @@ def nearest(rig):
         conn.close()
 
 
+@pytest.mark.disk_io_skip
 @pytest.mark.asyncio
 async def test_real_extensions_reopened(rig):
     rig.config.index.embed = ["fake"]
@@ -54,7 +53,7 @@ async def test_real_extensions_reopened(rig):
     assert await run(rig) == [] and nearest(rig)
     rig.fs.write(rig.root / "a.md", b"# Third\nnewer")
     assert await run(rig) == [] and nearest(rig)
-    assert [r[1] for r in rows(rig, "embeddings") if r[0] == "a.md"] == ["a.md#Third"]
+    assert [r[0] for r in rows(rig, "embeddings") if r[0].startswith("a.md#")] == ["a.md#Third"]
     rig.fs.write(rig.root / "a.md", b"# Fourth\nfailed")
     rig.exec = Exec([(2, "", "")])
     assert await run(rig) == ["embed_failed: a.md#Fourth: exit 2"]

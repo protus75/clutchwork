@@ -4,8 +4,8 @@
 # purpose: context suggest verb outcomes and exit codes
 # relates: [clutch/__main__.py]
 # owner: engine
-# verified: be8ec7c3
-# hash: 3a1d5c3a2fdff5a279a0cd4f1398b971c6665c71b87a11fc05195f9adf608412
+# verified: 22c08c90
+# hash: 4b45483517890b1ec306b84ea91db3ec365877f02b568cd0822b760e271a13be
 import argparse
 from pathlib import Path
 from types import SimpleNamespace
@@ -31,21 +31,29 @@ class FS:
         return 1
 
 
-def test_outcomes(capsys):
+def test_outcomes(capsys, tmp_path):
     config = SimpleNamespace(state_dir=Path("/state"))
 
-    def connect(path, *, read_only):
-        assert (path, read_only) == ("/state/index.duckdb", True)
-        conn = duckdb.connect(":memory:")
+    from clutch import index
+
+    env = {"XDG_DATA_HOME": str(tmp_path)}
+    directory = index.index_dir("/repo", env=env)
+    directory.mkdir(parents=True)
+    with duckdb.connect(":memory:") as conn:
         conn.execute("CREATE TABLE files (path VARCHAR)")
         conn.execute("CREATE TABLE chunks (path VARCHAR, selector VARCHAR, text VARCHAR)")
         conn.execute("CREATE TABLE touches (ticket VARCHAR, path VARCHAR)")
         conn.execute("INSERT INTO files VALUES ('other')")
         conn.execute("INSERT INTO touches VALUES ('past', 'file'), ('past', 'other')")
-        return conn
+        for table in ("files", "chunks", "touches"):
+            conn.execute(f"COPY {table} TO ? (FORMAT PARQUET)", [str(directory / f"{table}.parquet")])
+
+    def connect(path):
+        assert path == ":memory:"
+        return duckdb.connect(path)
 
     def run(stem, fs, c=connect):
-        return _run_context_suggest(config, Path("/repo"), stem, fs=fs, connect=c)
+        return _run_context_suggest(config, Path("/repo"), stem, env=env, fs=fs, connect=c)
 
     assert run("demo", FS()) == 0
     assert capsys.readouterr().out == "context suggest: suggested\n- other  # changed with file in 1 past tickets\n"

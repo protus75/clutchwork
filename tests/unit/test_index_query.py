@@ -4,9 +4,10 @@
 # purpose: Unit tests for index.query covering ranking, metadata parsing, box/ticket exclusion, limits, embedding fallback, input validation, and closed refusal outcomes using fake DuckDB connections.
 # relates: [clutch/index.py]
 # owner: clutch/index.py
-# verified: 8b0df903
-# hash: c344d08b94fec4eb8d3736912363d461fb9b513ac1c4b96baac28d945c2a507d
+# verified: 22c08c90
+# hash: 1024ac7b7d6ca23daf520534610b2d61ce0a7ccca8bccc1ed6625c55b532b192
 import asyncio
+import math
 from pathlib import Path
 from types import SimpleNamespace as NS
 
@@ -33,6 +34,7 @@ class Conn:
         self.closed = False
 
     def execute(self, sql, params=None):
+        self.params = params
         self.sql = sql
         if self.error:
             raise self.error
@@ -47,7 +49,9 @@ class Conn:
 
     def fetchall(self):
         assert "NOT c.path LIKE 'box:%'" in self.sql and "NOT c.path LIKE 'tickets/%'" in self.sql
-        return [row for row in self.rows if not row[0].startswith(("box:", "tickets/"))]
+        assert "isfinite(score)" in self.sql and "ORDER BY score DESC, selector LIMIT ?" in self.sql
+        rows = [row for row in self.rows if not row[0].startswith(("box:", "tickets/")) and row[-1] is not None and math.isfinite(row[-1])]
+        return sorted(rows, key=lambda row: (-row[-1], row[2]))[: self.params[-1]]
 
     def close(self):
         self.closed = True
@@ -66,7 +70,7 @@ def run(conn=None, text="topic", limit=10, embed=None, fs=None, creator=None, co
     config = NS(state_dir=Path("/state"), index=NS(embed=embed))
 
     def open_db(path, *, read_only):
-        assert path == "/state/index.duckdb" and read_only
+        assert path == str(index.sidecar_path(index.index_dir("/repo", env={}))) and read_only
         return conn
 
     return asyncio.run(index.query(config, Path("/repo"), text, fs=fs or FS(), exec_=None, env={}, creator=creator or Creator(), limit=limit, connect=connect or open_db))

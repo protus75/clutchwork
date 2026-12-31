@@ -4,8 +4,8 @@
 # purpose: Implement index hint outcomes and bounds
 # relates: [clutch/config.py, clutch/context.py, clutch/stages.py]
 # owner: engine
-# verified: a0d5e388
-# hash: 7c49c6c13f804129c56c1492bb5b9bf8e026f80a43a8ac6d56d2cd866518f115
+# verified: 22c08c90
+# hash: 6340e4f14a3a4ddd249fc4f6e37bc789e82eaf87608b32e10772cac9131f1005
 import asyncio
 import threading
 from types import SimpleNamespace
@@ -19,7 +19,7 @@ from clutch.config import Index
 
 
 def index_file(tmp_path, count=1):
-    with duckdb.connect(str(tmp_path / "index.duckdb")) as conn:
+    with duckdb.connect(":memory:") as conn:
         conn.execute("CREATE TABLE files (path VARCHAR)")
         conn.execute("CREATE TABLE chunks (path VARCHAR, selector VARCHAR, text VARCHAR)")
         conn.execute("CREATE TABLE touches (ticket VARCHAR, path VARCHAR)")
@@ -29,22 +29,24 @@ def index_file(tmp_path, count=1):
         conn.executemany(
             "INSERT INTO chunks VALUES (?, ?, ?)", [("clutch/index.py", f"clutch/index.py::{name}", "index build") for name in (["build"] if count == 1 else [f"build{i}" for i in range(count)])]
         )
+        for table in ("files", "chunks", "touches"):
+            conn.execute(f"COPY {table} TO ? (FORMAT PARQUET)", [str(tmp_path / f"{table}.parquet")])
 
 
 def test_exact_and_no_terms(tmp_path):
     index_file(tmp_path)
     calls = []
 
-    def connect(path, *, read_only):
-        calls.append((path, read_only))
-        return duckdb.connect(path, read_only=read_only)
+    def connect(path):
+        calls.append(path)
+        return duckdb.connect(path)
 
     # Wrong: writable connection, sections first, a missing reason, or altered spacing.
     assert (
         context.hint_block(tmp_path, "demo", ["clutch/index.py"], [], "`index.build`", connect=connect)
         == "- clutch/merge.py  # changed with clutch/index.py in 2 past tickets\n- clutch/index.py::build  # matches build, index"
     )
-    assert calls == [(str(tmp_path / "index.duckdb"), True)]
+    assert calls == [":memory:"]
     # Wrong: suppress co-changes with no terms or match unquoted terms.
     assert context.hint_block(tmp_path, "demo", ["clutch/index.py"], [], "index build") == "- clutch/merge.py  # changed with clutch/index.py in 2 past tickets"
     assert context.hint_block(tmp_path, "demo", [], [], "index build") == "none"
@@ -57,8 +59,8 @@ def test_outcomes(tmp_path):
     # Wrong: touching the index for blank text or conflating missing and unreadable.
     assert context.hint_block(tmp_path, "x", [], [], "  ", connect=forbidden) == "none"
     assert context.hint_block(tmp_path, "x", [], [], "text") == "unavailable: no_index (run clutch index build)"
-    with duckdb.connect(str(tmp_path / "index.duckdb")) as conn:
-        conn.execute("CREATE TABLE files (path VARCHAR)")
+    index_file(tmp_path)
+    (tmp_path / "chunks.parquet").write_bytes(b"invalid")
 
     def broken(*args, **kwargs):
         raise duckdb.Error("bad")
@@ -100,8 +102,8 @@ def test_async_outcomes(tmp_path, monkeypatch):
     assert asyncio.run(stages.related_files(config, ticket, hint=hint)) == "none"
     assert calls == []
     config.index.implement_hint = True
-    assert asyncio.run(stages.related_files(config, ticket, hint=hint)) == "suggested"
-    assert calls == [(tmp_path, "demo", ["fence"], ["context"], "goal\nscope")]
+    assert asyncio.run(stages.related_files(config, ticket, hint=hint, index_dir=tmp_path / "project")) == "suggested"
+    assert calls == [(tmp_path / "project", "demo", ["fence"], ["context"], "goal\nscope")]
 
     def broken(*args):
         raise RuntimeError("bad")

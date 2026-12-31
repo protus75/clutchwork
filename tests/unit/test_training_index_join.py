@@ -4,8 +4,8 @@
 # purpose: Tests joining DuckDB file-index purposes and touch counts into SFT export rows, falling back on an unreadable index, and passing the index through the export handler.
 # relates: [clutch/__main__.py, clutch/config.py, clutch/redact.py, clutch/training.py, tests/unit/test_training_export.py]
 # owner: engine
-# verified: cb71e4f8
-# hash: a1cda4de4321f38677f617da0844817bcf132275dd0db814f4517b1a0d695b8b
+# verified: 22c08c90
+# hash: 50dcce16ba290526a146cf6d79a598cd3f5796e8362270ff364fdd30509b11ad
 import asyncio
 import json
 from pathlib import Path
@@ -30,13 +30,16 @@ EXPECTED = [
 
 
 def database(path):
-    conn = duckdb.connect(str(path))
+    path.mkdir(parents=True, exist_ok=True)
+    conn = duckdb.connect(":memory:")
     conn.execute("CREATE TABLE files (path VARCHAR, purpose VARCHAR)")
     conn.execute("CREATE TABLE touches (ticket VARCHAR, path VARCHAR)")
     conn.executemany("INSERT INTO files VALUES (?, ?)", [("clutch/a.py", "parse a"), ("clutch/b.py", None), ("docs/x.md", "guide"), (None, "ignored")])
     conn.executemany(
         "INSERT INTO touches VALUES (?, ?)", [("t1", "clutch/a.py"), ("t2", "clutch/a.py"), ("t0", "clutch/a.py"), ("t1", "clutch/a.py"), ("t1", "clutch/b.py"), (None, "docs/x.md"), ("t3", None)]
     )
+    for table in ("files", "touches"):
+        conn.execute(f"COPY {table} TO ? (FORMAT PARQUET)", [str(path / f"{table}.parquet")])
     conn.close()
 
 
@@ -65,7 +68,7 @@ def render(index_marker=None, *, trajectory=False, secret=False, monkeypatch=Non
 
 
 def test_join_and_layout(tmp_path, monkeypatch):
-    path = tmp_path / "index.duckdb"
+    path = tmp_path / "project"
     database(path)
     index = training.index_files(path, lambda p: p.stat().st_size)
     rows, counts = render(index, trajectory=True, monkeypatch=monkeypatch)
@@ -93,13 +96,13 @@ def test_unreadable(tmp_path):
 
     assert training.index_files(tmp_path / "missing", size) == {}
     assert training.index_files(tmp_path, size) == {}
-    path = tmp_path / "incomplete.duckdb"
-    conn = duckdb.connect(str(path))
-    conn.execute("CREATE TABLE files (path VARCHAR, purpose VARCHAR)")
-    conn.close()
+    path = tmp_path / "incomplete"
+    database(path)
+    (path / "touches.parquet").write_bytes(b"invalid")
     assert training.index_files(path, size) == {}
 
-    def broken(*args, **kwargs):
+    def broken(database):
+        assert database == ":memory:"
         raise duckdb.IOException("locked")
 
     assert training.index_files(path, size, connect=broken) == {}
@@ -108,7 +111,8 @@ def test_unreadable(tmp_path):
 def test_handler(tmp_path, monkeypatch):
     state = tmp_path / "state"
     state.mkdir()
-    path = state / "index.duckdb"
+    env = {"XDG_DATA_HOME": str(tmp_path)}
+    path = entry.index.index_dir(tmp_path, env=env)
     database(path)
     config = NS(state_dir=state, training_data=TrainingData(enabled=True), providers=[], release=NS(pypi_token="TOKEN"))
     monkeypatch.setattr(entry, "load_config", lambda *args, **kwargs: config)
@@ -120,8 +124,8 @@ def test_handler(tmp_path, monkeypatch):
         return {}, dict(implement=0, preference=0, review=0, diagnosis=0, ticket=0, conflict=0, triage=0, dropped=0, skipped=0, heldout=0)
 
     monkeypatch.setattr(training, "render", capture)
-    assert entry.main(["training", "export", "--out", str(tmp_path / "out")], cwd=tmp_path, env={}) == 0
+    assert entry.main(["training", "export", "--out", str(tmp_path / "out")], cwd=tmp_path, env=env) == 0
     assert received[-1]["clutch/a.py"] == ("parse a", frozenset({"t0", "t1", "t2"}))
-    path.unlink()
-    assert entry.main(["training", "export", "--out", str(tmp_path / "out")], cwd=tmp_path, env={}) == 0
+    (path / "files.parquet").unlink()
+    assert entry.main(["training", "export", "--out", str(tmp_path / "out")], cwd=tmp_path, env=env) == 0
     assert received[-1] == {}

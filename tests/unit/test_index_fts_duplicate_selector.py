@@ -4,46 +4,25 @@
 # purpose: Unit tests for duplicate-heading selector suffixing in index extract/build, FTS query and neighbors, and context suggest filtering of suffixed headings
 # relates: [clutch/context.py, clutch/index.py]
 # owner: engine
-# verified: 0a7791a2
-# hash: 7d0a3191b0f266d4c44762df169af61f14626b132e6a5c129fb1d1ed4021418d
+# verified: 22c08c90
+# hash: 714bff77a26e67b421d2202a360c8a9924a659138f3ec482074553220aa19c91
 import hashlib
-from pathlib import Path
 from types import SimpleNamespace as NS
 
 import duckdb
 import pytest
 
 from clutch import context, index
+from clutch.merge import MERGE_CREATOR
+from clutch.seams import LocalFileSystem
 from tests.git_fake import GitFake
 
 DATA = b"# Top\na\n## Dup\nb\n## Dup\nc\n## Dup (2)\nd\n"
 
 
-class FS:
-    def read_bytes(self, path):
-        return DATA
-
-    def size(self, path):
-        return 1
-
-    def listdir(self, path):
-        raise FileNotFoundError(path)
-
-
 class Store:
     def call_keys(self, prefix):
         return []
-
-
-class Connection:
-    def __init__(self, conn):
-        self.conn = conn
-
-    def execute(self, *args):
-        return self.conn.execute(*args)
-
-    def close(self):
-        pass
 
 
 def test_extract_collision_and_python_compatibility():
@@ -53,36 +32,26 @@ def test_extract_collision_and_python_compatibility():
 
 
 @pytest.mark.asyncio
-async def test_refresh_and_fts():
+async def test_refresh_and_fts(tmp_path):
     conn = duckdb.connect(":memory:")
-    conn.execute("LOAD fts")
     conn.execute("CREATE TABLE files (path VARCHAR, kind VARCHAR, purpose VARCHAR, relates VARCHAR, owner VARCHAR, hash VARCHAR, size BIGINT)")
     conn.execute("CREATE TABLE chunks (path VARCHAR, selector VARCHAR, text VARCHAR, tokens BIGINT)")
     conn.execute("INSERT INTO files VALUES ('doc.md', '', '', '[]', '', ?, ?)", [hashlib.sha256(DATA).hexdigest(), len(DATA)])
     conn.execute("INSERT INTO chunks VALUES ('doc.md', 'doc.md#Dup', 'Dup alpha', 2), ('doc.md', 'doc.md#Dup', 'Dup beta', 2)")
-    config = NS(state_dir=Path("/state"), index=NS(embed=None))
-    creator = index.default_creator
-
-    # Load is already done; avoid installation and keep all database access in memory.
-    class Creator:
-        def load(self, conn, kind):
-            return []
-
-        def create(self, conn, kind):
-            return creator.create(conn, kind)
-
-    creator_fake = Creator()
-
-    def connect(*args, **kwargs):
-        return Connection(conn)
-
+    for table in ("files", "chunks"):
+        conn.execute(f"COPY {table} TO ? (FORMAT PARQUET)", [str(tmp_path / f"{table}.parquet")])
+    conn.close()
+    (tmp_path / "doc.md").write_bytes(DATA)
+    config = NS(state_dir=tmp_path, index=NS(embed=None))
+    options = dict(fs=LocalFileSystem(), exec_=None, env={}, creator=MERGE_CREATOR, directory=tmp_path)
     git = GitFake(ls_files=["doc.md"])
-    findings = await index.build(config, Path("/repo"), fs=FS(), git=git, exec_=None, env={}, store=Store(), creator=creator_fake, connect=connect)
+    findings = await index.build(config, tmp_path, git=git, store=Store(), **options)
+    conn = index.open_parquet_views(tmp_path, fs=options["fs"])
     assert findings == []
     assert [row[0] for row in conn.execute("SELECT selector FROM chunks ORDER BY selector").fetchall()] == ["doc.md#Dup", "doc.md#Dup (2)", "doc.md#Dup (2) (2)", "doc.md#Top"]
-    result = await index.query(config, Path("/repo"), "Dup", fs=FS(), exec_=None, env={}, creator=creator_fake, connect=connect)
+    result = await index.query(config, tmp_path, "Dup", **options)
     assert result.outcome == "found"
-    result = await index.neighbors(config, Path("/repo"), "Dup", fs=FS(), exec_=None, env={}, creator=creator_fake, connect=connect)
+    result = await index.neighbors(config, tmp_path, "Dup", **options)
     assert (result.outcome, result.mode) == ("no_match", "fulltext")
     conn.close()
 

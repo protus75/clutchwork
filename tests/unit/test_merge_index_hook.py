@@ -5,8 +5,8 @@
 # purpose: Post-merge index refresh: skipped without an index, logs built/findings/failed outcomes, never breaks the squash, and loads extensions without installing them
 # relates: [clutch/evidence/store.py, clutch/merge.py, clutch/providers.py, clutch/seams.py]
 # owner: engine
-# verified: 452057e3
-# hash: cbf522d5ae012143cb7efe6c3604c9696034237ef1afb03ba88db98efa78e698
+# verified: 22c08c90
+# hash: 2669ca250da352793ac3cb61dddb049dd844fab325be95ef2bcec3360bbad006
 
 import asyncio
 import json
@@ -27,7 +27,10 @@ from tests.git_fake import GitFake
 def context(tmp_path):
     config = NS(state_dir=tmp_path, index=NS(embed=None), providers=[NS(auth="SECRET")], release=NS(pypi_token="TOKEN"))
     driver = NS(redactor=NS(scrub=lambda s: s), clock=lambda: datetime(2026, 1, 1, tzinfo=UTC))
-    return NS(config=config, repo=tmp_path, fs=LocalFileSystem(), git=GitFake(), exec_=object(), env={"SECRET": "hidden", "KEEP": "yes"}, driver=driver)
+    env = {"SECRET": "hidden", "KEEP": "yes", "XDG_DATA_HOME": str(tmp_path)}
+    directory = merge.index.index_dir(tmp_path, env=env)
+    directory.mkdir(parents=True, exist_ok=True)
+    return NS(directory=directory, config=config, repo=tmp_path, fs=LocalFileSystem(), git=GitFake(), exec_=object(), env=env, driver=driver)
 
 
 def records(ctx):
@@ -40,17 +43,19 @@ async def test_outcomes(tmp_path, monkeypatch):
     build = AsyncMock(return_value=[])
     monkeypatch.setattr(merge.index, "build", build)
     assert await merge.refresh_index(ctx) is None
+    (ctx.directory / "sidecar.duckdb").touch()
+    await merge.refresh_index(ctx)
     assert build.await_count == 0
-    assert not (tmp_path / "index.duckdb").exists()
+    assert not (ctx.directory / "files.parquet").exists()
     assert not (tmp_path / "engine.log").exists()
-    (tmp_path / "index.duckdb").touch()
+    (ctx.directory / "files.parquet").touch()
     assert await merge.refresh_index(ctx) is None
     assert build.await_count == 1
     args, kwargs = build.await_args
     assert args[0] is ctx.config and args[1] == ctx.repo
     assert kwargs["fs"] is ctx.fs and kwargs["git"] is ctx.git and kwargs["exec_"] is ctx.exec_
     assert kwargs["creator"] is merge.MERGE_CREATOR and isinstance(kwargs["store"], EvidenceStore)
-    assert kwargs["env"] == child_env(ctx.env, ctx.config) == {"KEEP": "yes"}
+    assert kwargs["env"] == child_env(ctx.env, ctx.config) == {"KEEP": "yes", "XDG_DATA_HOME": str(tmp_path)}
     assert [(r["event"], r["outcome"]) for r in records(ctx)] == [("index_refresh", "built")]
     (tmp_path / "engine.log").unlink()
     build.return_value = ["git_failed: x"]
@@ -61,7 +66,7 @@ async def test_outcomes(tmp_path, monkeypatch):
 @pytest.mark.asyncio
 async def test_failures(tmp_path, monkeypatch):
     ctx = context(tmp_path)
-    (tmp_path / "index.duckdb").touch()
+    (ctx.directory / "files.parquet").touch()
     build = AsyncMock()
     monkeypatch.setattr(merge.index, "build", build)
     for exc in (RuntimeError("bad"), duckdb.Error("bad"), OSError("bad")):
@@ -94,7 +99,8 @@ def test_creator():
         assert merge.MERGE_CREATOR.load(conn, kind) == []
         assert calls == [f"LOAD {kind}"]
         calls.clear()
-        assert merge.MERGE_CREATOR.create(conn, kind) == [] and calls == []
+        assert merge.MERGE_CREATOR.create(conn, kind) == []
+        assert "USING HNSW" in calls[-1] if kind == "vss" else "fts_chunks" in calls[-1]
 
         def fail(sql):
             raise duckdb.Error("offline")
@@ -125,7 +131,7 @@ async def test_squash_order_and_failure(tmp_path, monkeypatch):
     first_events = events[:]
     assert first_events[0][1]["to"] == "merged" and first_events[1] == "hook"
     events.clear()
-    (tmp_path / "index.duckdb").touch()
+    (ctx.directory / "files.parquet").touch()
     monkeypatch.setattr(merge.index, "build", AsyncMock(side_effect=RuntimeError("bad")))
     second = await merge.write_squash(ctx, ticket, "reviewed", attempt=1)
     assert second == first and events == first_events
@@ -136,10 +142,12 @@ async def test_squash_order_and_failure(tmp_path, monkeypatch):
 async def test_real_build(tmp_path, monkeypatch):
     ctx = context(tmp_path)
     (tmp_path / "a.md").write_text("# Heading\ncontent\n")
-    duckdb.connect(str(tmp_path / "index.duckdb")).close()
+    with duckdb.connect(":memory:") as conn:
+        conn.execute("CREATE TABLE files(path VARCHAR, kind VARCHAR, purpose VARCHAR, relates VARCHAR, owner VARCHAR, hash VARCHAR, size BIGINT)")
+        conn.execute("COPY files TO ? (FORMAT PARQUET)", [str(ctx.directory / "files.parquet")])
     ctx.git = GitFake(ls_files=["a.md"], ticket_touches=[])
     loads, statements = [], []
-    monkeypatch.setattr(merge.MERGE_CREATOR, "load", lambda conn, kind: (loads.append(kind), [])[1])
+    monkeypatch.setattr(merge.MERGE_CREATOR, "load", lambda conn, kind: (loads.append(kind), conn.execute("LOAD fts"), [])[2])
     monkeypatch.setattr(merge, "EvidenceStore", lambda *args: NS(call_keys=lambda prefix: []))
     original = merge.index.build
 
@@ -159,9 +167,9 @@ async def test_real_build(tmp_path, monkeypatch):
 
     monkeypatch.setattr(merge.index, "build", build)
     await merge.refresh_index(ctx)
-    conn = duckdb.connect(str(tmp_path / "index.duckdb"))
+    conn = duckdb.connect(":memory:")
     try:
-        assert conn.execute("SELECT path FROM files").fetchall() == [("a.md",)]
+        assert conn.execute("SELECT path FROM read_parquet(?)", [str(ctx.directory / "files.parquet")]).fetchall() == [("a.md",)]
     finally:
         conn.close()
     assert loads == ["fts"] and not any(s.upper().startswith("INSTALL") for s in statements)

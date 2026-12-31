@@ -836,7 +836,7 @@ def _parser() -> argparse.ArgumentParser:
         "suggest",
         summary="suggest ticket context",
         does="Suggest files and sections for a ticket.",
-        reads="The ticket file and <state_dir>/index.duckdb.",
+        reads="The ticket file and Parquet tables under ~/.local/share/clutch/indexes/<project_id>/ (sidecar.duckdb is optional).",
         writes="Nothing; prints suggestions.",
         lock="None; read-only, works while serve runs.",
         exits="0 suggested or none; 1 none with --require; 2 refused, no_index or index_unreadable.",
@@ -858,7 +858,7 @@ def _parser() -> argparse.ArgumentParser:
         summary="build the project index",
         does="Build or refresh the project index.",
         reads="Config, tracked files, git history, evidence store, Suggestion Box and index.embed command output.",
-        writes="<state_dir>/index.duckdb.",
+        writes="Parquet tables and sidecar.duckdb under ~/.local/share/clutch/indexes/<project_id>/.",
         lock="Writer lock.",
         exits="0 built; 1 built with findings; 2 not built or refused.",
         examples=["clutch index build"],
@@ -868,7 +868,7 @@ def _parser() -> argparse.ArgumentParser:
         "query",
         summary="search the project index",
         does="Search indexed repository chunks by topic.",
-        reads="<state_dir>/index.duckdb and index.embed command output.",
+        reads="Parquet tables and sidecar.duckdb under ~/.local/share/clutch/indexes/<project_id>/ and index.embed command output.",
         writes="Nothing to the index; prints matches.",
         lock="None; read-only, works while serve runs.",
         exits="0 found or none; 2 invalid_input, no_index, index_unreadable or fulltext_unavailable.",
@@ -1389,9 +1389,9 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
-def _run_context_suggest(config, root, stem, *, fs, connect=duckdb.connect, require=False):
+def _run_context_suggest(config, root, stem, *, fs, env=None, connect=duckdb.connect, require=False):
     try:
-        files, chunks = context.suggest_for_stem(config.state_dir, root, stem, fs=fs, connect=connect)
+        files, chunks = context.suggest_for_stem(index.index_dir(root, env=env), root, stem, fs=fs, connect=connect)
     except runner.Refusal as exc:
         return _fail("context suggest", str(exc))
     lines = files + chunks
@@ -2309,13 +2309,13 @@ def main(
             if counts["agree"] + counts["disagree"] == 0:
                 raise runner.Refusal("no held-out review record was scored", "run training export with --kinds review and --holdout PCT, then pass its holdout.txt")
             return 0
-        index = training.index_files(config.state_dir / "index.duckdb", checkout.fs.size)
+        file_index = training.index_files(index.index_dir(repo, env=env), checkout.fs.size)
         from clutch.box import Box
 
         box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages() if "triage" in args.kinds else ()
         files, counts = asyncio.run(
             training.render(
-                store, checkout.git, repo, redactor, config.training_data, checkout.fs.read_bytes, args.kinds, args.holdout, args.trajectory, args.since, index=index, box_messages=box_messages
+                store, checkout.git, repo, redactor, config.training_data, checkout.fs.read_bytes, args.kinds, args.holdout, args.trajectory, args.since, index=file_index, box_messages=box_messages
             )
         )
         for name, data in files.items():
@@ -2329,7 +2329,7 @@ def main(
         return 0
 
     def handle_context():
-        return _run_context_suggest(config, repo, args.stem, fs=checkout.fs, require=args.require)
+        return _run_context_suggest(config, repo, args.stem, env=env, fs=checkout.fs, require=args.require)
 
     handlers = {
         "context": handle_context,

@@ -308,7 +308,7 @@ class _MergeCreator:
         return []
 
     def create(self, connection, kind):
-        return []
+        return index.default_creator.create(connection, kind)
 
 
 MERGE_CREATOR = _MergeCreator()
@@ -317,7 +317,7 @@ MERGE_CREATOR = _MergeCreator()
 async def refresh_index(ctx) -> None:
     try:
         try:
-            ctx.fs.size(ctx.config.state_dir / "index.duckdb")
+            ctx.fs.size(index.parquet_path(index.index_dir(ctx.repo, env=ctx.env), "files"))
         except FileNotFoundError:
             return
         findings = await index.build(

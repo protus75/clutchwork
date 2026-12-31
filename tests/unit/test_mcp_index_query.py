@@ -4,8 +4,8 @@
 # purpose: Unit tests for the clutch_index_query MCP tool: its input schema and validation, read-only lock-free routing to index.query with filtered secrets, how hits are serialized, and refusal codes with their paved-road remedies.
 # relates: [clutch/index.py, clutch/mcp.py]
 # owner: engine
-# verified: 7926699a
-# hash: 3ea94d22b5a5a5b8b57871d4a73a18eda0ef4cf6a8d4aa4252e9eab120fd9fca
+# verified: 22c08c90
+# hash: 33f08a64b576a143a2bda8c04e18b89b1a14ccc5eb08ec9f76ed48a4d1fcb877
 import fcntl
 import json
 from types import SimpleNamespace
@@ -83,7 +83,7 @@ def test_query_routes_and_serializes_without_locks(tmp_path, monkeypatch):
     }
     assert not result.get("isError") and result["structuredContent"] == expected
     assert json.loads(result["content"][0]["text"]) == expected
-    assert calls == [(str(tmp_path / "index.duckdb"), True), "closed"]
+    assert calls == [(str(index.sidecar_path(index.index_dir(tmp_path, env=server.env))), True), "closed"]
     args, kwargs = seen[0]
     # Wrong: pass the wrong repo, executor, creator, limit, or unfiltered provider secrets.
     assert args == (checkout.config, tmp_path, "needle")

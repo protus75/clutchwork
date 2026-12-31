@@ -5,8 +5,8 @@
 # purpose: Embedding validation, recovery and creator ordering
 # relates: [clutch/seams.py, tests/unit/test_index_build.py]
 # owner: engine
-# verified: 4b218af1
-# hash: 8f44b52961a88c3b3052d2c871e6021f6adbcb17054ef98f7622491e4f0058b3
+# verified: 22c08c90
+# hash: 8850459ee20768e65a343bd1fa693df87db815f0f0353d44d954f668c357ea0b
 
 import pytest
 
@@ -19,7 +19,7 @@ async def test_embeddings_and_cleanup(rig):
     rig.config.index.embed = ["fake"]
     assert await run(rig) == []
     assert len(rows(rig, "embeddings")) == len(rows(rig, "chunks")) == 5
-    assert rig.creator.calls == [("load", "vss"), ("load", "fts"), ("create", "vss")]
+    assert rig.creator.calls == [("load", "vss"), ("load", "fts"), ("create", "fts"), ("create", "vss")]
     assert len(rig.fs.removed) == 5
     for argv, call in rig.exec.calls:
         assert argv == ["fake"] and call["cwd"] == rig.root and call["timeout"] == 60 and call["env"] == {"X": "y"}

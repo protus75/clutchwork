@@ -4,22 +4,23 @@
 # purpose: End-to-end test of clutch context suggest: refuses with no index, builds the index, suggests files that changed together while another lock is held without changing the database, and checks that the docs list the verb
 # relates: [clutch/__main__.py]
 # owner: engine
-# verified: ae1a5a3b
-# hash: 63477a9b6550a99a9ebdba85854a713e1ff1a2a4dbf44a70d3db6f74d60ee911
+# verified: 22c08c90
+# hash: b6a8485b04d92fd20d4b65ea7c1eef4b6011f2db597a6dc665d2ad594e468a64
 from pathlib import Path
 
 import pytest
-
-pytestmark = pytest.mark.disk_io_skip
 
 
 def test_documentation():
     root = Path(__file__).resolve().parents[2]
     assert (root / "clutch/docs/host-running.md").read_text().count("| `context suggest` |") == 1
     assert (root / "docs/how-clutch-works.md").read_text().count("| `context suggest <stem>` |") == 1
+    section = (root / "docs/how-clutch-works.md").read_text().split("## 14. Project index", 1)[1].split("\n## ", 1)[0]
+    assert "~/.local/share/clutch/indexes/<project_id>/" in section and "sidecar.duckdb" in section and "<state_dir>/index.duckdb" not in section
     assert "clutch context suggest" in (root / "README.md").read_text()
 
 
+@pytest.mark.disk_io_skip
 def test_context_suggest_end_to_end(tmp_path, monkeypatch, capsys):
     import asyncio
 
@@ -29,6 +30,7 @@ def test_context_suggest_end_to_end(tmp_path, monkeypatch, capsys):
     from tests.cli_helpers import CONFIG, ENV, Clock
     from tests.integration.test_git_tree_id import setup_repo
 
+    env = {**ENV, "XDG_DATA_HOME": str(tmp_path)}
     repo, git = setup_repo(tmp_path)
     (repo / "config.yaml").write_text(CONFIG)
     (repo / "tickets/demo").mkdir(parents=True)
@@ -52,16 +54,16 @@ def test_context_suggest_end_to_end(tmp_path, monkeypatch, capsys):
             return []
 
     monkeypatch.setattr(index, "default_creator", Creator())
-    assert main(["context", "suggest", "demo"], cwd=repo, env=ENV, clock=Clock()) == 2
+    assert main(["context", "suggest", "demo"], cwd=repo, env=env, clock=Clock()) == 2
     assert "no_index" in capsys.readouterr().err
-    assert main(["index", "build"], cwd=repo, env=ENV, clock=Clock()) == 0
+    assert main(["index", "build"], cwd=repo, env=env, clock=Clock()) == 0
     capsys.readouterr()
-    db = repo / ".clutch/state/index.duckdb"
+    db = index.index_dir(repo, env=env) / "files.parquet"
     before = db.read_bytes()
     lock = Lockfile(repo / ".clutch/state", verb="serve", instance_id="holder", clock=Clock())
     lock.acquire()
     try:
-        assert main(["context", "suggest", "demo"], cwd=repo, env=ENV, clock=Clock()) == 0
+        assert main(["context", "suggest", "demo"], cwd=repo, env=env, clock=Clock()) == 0
     finally:
         lock.release()
     assert capsys.readouterr().out == "context suggest: suggested\n- related.py  # changed with fence.py in 2 past tickets\n"

@@ -5,8 +5,8 @@
 # purpose: Verify neighbor ranking and query failure behavior.
 # relates: [clutch/box.py, clutch/index.py, tests/unit/test_index_build.py, tests/unit/test_index_sources.py]
 # owner: engine
-# verified: 8a803ea2
-# hash: b50b32d88e3b8586552d6b14ed0a929d1f9adeaba76546f991f022ef1558fe6f
+# verified: 22c08c90
+# hash: 91c9125e677039ea0dc39d84dda564a39c03ca18f8ac4373e8a0703ff4c511e9
 
 import json
 
@@ -18,7 +18,6 @@ from clutch.index import neighbors
 from tests.unit.test_index_build import Creator, Exec, rig, rows, run  # noqa: F401
 from tests.unit.test_index_sources import put, record
 
-BOX = "box-000582-ab12cd34"
 DECISION = "tickets/decisions/declined-box-000002-306cb481.md"
 ROADMAP = "docs/roadmap.md#row 94"
 
@@ -32,7 +31,7 @@ class TextExec(Exec):
 
 
 async def query(rig, text="query", **kwargs):
-    return await neighbors(rig.config, rig.root, text, fs=rig.fs, exec_=rig.exec, env={"X": "y"}, creator=rig.creator, **kwargs)
+    return await neighbors(rig.config, rig.root, text, directory=rig.root, fs=rig.fs, exec_=rig.exec, env={"X": "y"}, creator=rig.creator, **kwargs)
 
 
 async def setup_index(rig):
@@ -47,12 +46,7 @@ async def setup_index(rig):
     box = Box(rig.config.state_dir / "box", rig.fs)
     actual, _ = box.enqueue(message_class="suggestion", origin="test", summary="Duplicate of row 94")
     assert await run(rig) == []
-    conn = duckdb.connect(str(rig.root / "index.duckdb"))
-    for table in ("files", "chunks", "embeddings"):
-        conn.execute(f"UPDATE {table} SET path = ? WHERE path = ?", [f"box:{BOX}", f"box:{actual}"])
-        if table != "files":
-            conn.execute(f"UPDATE {table} SET selector = ? WHERE selector = ?", [f"box:{BOX}#summary", f"box:{actual}#summary"])
-    conn.close()
+    rig.box_id = actual
     rig.exec.calls.clear()
     rig.creator.calls.clear()
 
@@ -60,7 +54,7 @@ async def setup_index(rig):
 @pytest.mark.asyncio
 async def test_ranking_filters_ties_and_read_only(rig):
     await setup_index(rig)
-    before = (rig.root / "index.duckdb").read_bytes()
+    before = (rig.root / "sidecar.duckdb").read_bytes()
     tables = {t: rows(rig, t) for t in ("files", "chunks", "embeddings", "touches", "calls")}
     statements = []
 
@@ -78,30 +72,30 @@ async def test_ranking_filters_ties_and_read_only(rig):
     result = await query(rig, connect=Connection)
     assert (result.outcome, result.mode, result.findings) == ("found", "embedding", ())
     assert [(h.kind, h.ref, h.selector) for h in result.hits] == [
-        ("box", BOX, f"box:{BOX}#summary"),
+        ("box", rig.box_id, f"box:{rig.box_id}#summary"),
         ("roadmap", "row 94", ROADMAP),
         ("decision", DECISION, DECISION + "#declined-box-000002-306cb481"),
     ]
     assert [h.score for h in result.hits] == pytest.approx([1, 0.8, 0])
-    assert (rig.root / "index.duckdb").read_bytes() == before
+    assert (rig.root / "sidecar.duckdb").read_bytes() == before
     assert {t: rows(rig, t) for t in tables} == tables
     assert not any(s.upper().startswith(("INSERT", "DELETE", "CREATE", "DROP", "PRAGMA")) for s in statements)
     assert all(action != "create" for action, _ in rig.creator.calls)
-    assert [h.ref for h in (await query(rig, limit=2)).hits] == [BOX, "row 94"]
+    assert [h.ref for h in (await query(rig, limit=2)).hits] == [rig.box_id, "row 94"]
     assert [h.ref for h in (await query(rig, kinds=("roadmap",))).hits] == ["row 94"]
-    assert [h.ref for h in (await query(rig, kinds=("decision", "roadmap", "box"))).hits] == [BOX, "row 94", DECISION]
-    assert [h.ref for h in (await query(rig, exclude=(BOX,), limit=2)).hits] == ["row 94", DECISION]
+    assert [h.ref for h in (await query(rig, kinds=("decision", "roadmap", "box"))).hits] == [rig.box_id, "row 94", DECISION]
+    assert [h.ref for h in (await query(rig, exclude=(rig.box_id,), limit=2)).hits] == ["row 94", DECISION]
     assert (await query(rig, exclude=("unknown",))).hits == result.hits
     rig.exec = Exec([(0, "[0,0,1]", "")])
     tied = await query(rig)
     assert tied.outcome == "found" and len(tied.hits) == 3
     assert [h.score for h in tied.hits] == [0, 0, 0]
-    assert [h.selector for h in tied.hits] == sorted([f"box:{BOX}#summary", ROADMAP, DECISION + "#declined-box-000002-306cb481"])
+    assert [h.selector for h in tied.hits] == sorted([f"box:{rig.box_id}#summary", ROADMAP, DECISION + "#declined-box-000002-306cb481"])
     rig.exec = Exec([(0, "[0,0,0]", "")])
     zero = await query(rig)
     assert (zero.outcome, zero.mode, zero.hits) == ("no_match", "embedding", ())
     rig.exec = Exec()
-    assert (await query(rig, kinds=("box",), exclude=(BOX,))).outcome == "no_match"
+    assert (await query(rig, kinds=("box",), exclude=(rig.box_id,))).outcome == "no_match"
 
 
 @pytest.mark.asyncio
@@ -125,7 +119,9 @@ async def test_missing_and_unreadable(rig):
     result = await query(rig)
     assert (result.outcome, result.mode, result.hits, result.findings) == ("no_index", "", (), ())
     assert not rig.exec.calls
-    path = rig.root / "index.duckdb"
+    path = rig.root / "sidecar.duckdb"
+    (rig.root / "chunks.parquet").touch()
+    (rig.root / "files.parquet").touch()
     path.write_text("invalid database")
     for connect in (lambda *a, **k: (_ for _ in ()).throw(ValueError("bad open")), duckdb.connect):
         result = await query(rig, connect=connect)
@@ -165,7 +161,7 @@ async def test_fallbacks_and_exec_seam(rig):
     assert (result.outcome, result.mode, result.hits, result.findings) == ("fulltext_unavailable", "", (), ("fts unavailable: index missing",))
     assert not rig.exec.calls
     rig.config.index.embed = ["fake"]
-    conn = duckdb.connect(str(rig.root / "index.duckdb"))
+    conn = duckdb.connect(str(rig.root / "sidecar.duckdb"))
     conn.execute("DROP TABLE embeddings")
     conn.close()
     rig.creator = Creator()

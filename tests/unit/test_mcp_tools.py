@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: 2b6ddfa9
-# hash: dcf3620d3de06b98f8f9c631d62f6767c87eaeb9116eb24f47313795f8f182af
+# verified: 22c08c90
+# hash: 684e3994606740de35a84f79d3fb2ce4dd34e24ba3eb1f79db42a282355a313c
 from types import SimpleNamespace
 
 import pytest
@@ -246,7 +246,8 @@ def test_context_suggest_shared(tmp_path):
     ticket.write_text("## Goal / Why\n`sample query`\n## Scope fence\n- source.py\n")
     state = tmp_path / "state"
     state.mkdir()
-    (state / "index.duckdb").write_bytes(b"placeholder")
+    for table in ("files", "chunks", "touches"):
+        (state / f"{table}.parquet").touch()
     from clutch.seams import LocalFileSystem
 
     calls = []
@@ -269,19 +270,19 @@ def test_context_suggest_shared(tmp_path):
         def close(self):
             calls.append("closed")
 
-    def connect(path, *, read_only):
-        calls.append((path, read_only))
+    def connect(path):
+        calls.append(path)
         return Connection()
 
     files, chunks = context.suggest_for_stem(state, tmp_path, "demo", fs=LocalFileSystem(), connect=connect)
     assert files == [("other.py", "changed with source.py in 1 past tickets")]
     assert chunks == [("other.py#part", "matches query, sample")]
-    assert calls == [(str(state / "index.duckdb"), True), "closed"]
+    assert calls == [":memory:", "closed"]
     for stem, code in [("decisions", "invalid_stem"), ("missing", "missing_ticket")]:
         with pytest.raises(runner.Refusal) as exc:
             context.suggest_for_stem(state, tmp_path, stem, fs=LocalFileSystem(), connect=connect)
         assert exc.value.code == code
-    (state / "index.duckdb").unlink()
+    (state / "touches.parquet").unlink()
     with pytest.raises(runner.Refusal) as exc:
         context.suggest_for_stem(state, tmp_path, "demo", fs=LocalFileSystem(), connect=connect)
     assert exc.value.code == "no_index"

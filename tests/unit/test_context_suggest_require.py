@@ -4,8 +4,8 @@
 # purpose: require selectors for context suggestions
 # relates: [clutch/__main__.py, clutch/context.py]
 # owner: engine
-# verified: 188365c9
-# hash: 8ff786dcb1935b01e17d058909aec0dc29ec79148123af4c54898606fa553e9a
+# verified: 22c08c90
+# hash: 7b720cc6784ee768616a85930e4c23acb600b66f0a9f62d938efb86c1f69bca9
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,6 +22,9 @@ class FS:
 
 
 class Connection:
+    def execute(self, sql):
+        pass
+
     def close(self):
         pass
 
