@@ -64,19 +64,34 @@ async function orderTicket(ctx, snapshot, field) {
 	});
 }
 
-// The Claude Code /open URI is undocumented and may change.
-function openClaude(root, args) {
-	runData(root, args, {}, (err, stdout, stderr) => {
-		if (err) vscode.window.showErrorMessage((stderr || err.message).trim());
-		else vscode.env.openExternal(vscode.Uri.parse(`${vscode.env.uriScheme}://anthropic.claude-code/open?prompt=${encodeURIComponent(stdout)}`));
-	});
+function mcpCommand() {
+	const root = clutchRoot() || vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+	const configured = root ? command(root) : vscode.workspace.getConfiguration('clutch').get('command');
+	const [binary, ...prefix] = configured?.length ? configured : ['clutch'];
+	if (root && binary === '.venv/bin/clutch' && !fs.existsSync(path.join(root, binary))) {
+		return { binary: 'clutch', args: [...prefix, 'mcp', 'serve'], cwd: root };
+	}
+	return { binary, args: [...prefix, 'mcp', 'serve'], cwd: root };
 }
 
-function askClaude(ctx, args) {
-	const root = clutchRoot();
-	const stem = ctx?.clutchStem;
-	if (!root || !stem) return;
-	openClaude(root, [...args, stem]);
+function registerMcpProvider(context) {
+	if (!vscode.lm?.registerMcpServerDefinitionProvider) return;
+	const didChange = new vscode.EventEmitter();
+	context.subscriptions.push(
+		didChange,
+		vscode.workspace.onDidChangeConfiguration(e => {
+			if (e.affectsConfiguration('clutch.command')) didChange.fire();
+		}),
+		vscode.lm.registerMcpServerDefinitionProvider('clutchwork.mcp', {
+			onDidChangeMcpServerDefinitions: didChange.event,
+			provideMcpServerDefinitions: () => {
+				const { binary, args, cwd } = mcpCommand();
+				const def = new vscode.McpStdioServerDefinition('clutchwork', binary, args);
+				if (cwd) def.cwd = vscode.Uri.file(cwd);
+				return [def];
+			},
+		}),
+	);
 }
 
 // One snapshot run feeds every view and the Activity Bar badge.
@@ -334,6 +349,7 @@ class StatsTree {
 }
 
 function activate(context) {
+	registerMcpProvider(context);
 	const snapshot = new Snapshot();
 	const details = new DetailsView(context.extensionUri, snapshot);
 	const tickets = new TicketsView(context.extensionUri, snapshot, details);
@@ -356,11 +372,6 @@ function activate(context) {
 		vscode.commands.registerCommand('clutch.box.link', ctx => openTicket(ctx.clutchLink)),
 		vscode.commands.registerCommand('clutch.box.triage', ctx => devCommand(...snapshot.snap.commands.triage, ...ctx.clutchIds)),
 		vscode.commands.registerCommand('clutch.box.dismiss', ctx => devCommand(...snapshot.snap.commands.dismiss, ...ctx.clutchIds)),
-		vscode.commands.registerCommand('clutch.box.discuss', ctx => {
-			const root = clutchRoot();
-			if (!root) return;
-			openClaude(root, [...snapshot.snap.commands.askBox, ...ctx.clutchIds]);
-		}),
 		vscode.commands.registerCommand('clutch.bulkTriage', () => devCommand(...snapshot.snap.commands.triage)),
 		vscode.commands.registerCommand('clutch.refresh', () => { snapshot.refresh(); stats.refresh(); }),
 		vscode.commands.registerCommand('clutch.openTicket', openTicket),
@@ -391,43 +402,6 @@ function activate(context) {
 		vscode.commands.registerCommand('clutch.ticket.run', ctx => devCommand(...snapshot.snap.commands.run, ctx.clutchStem)),
 		vscode.commands.registerCommand('clutch.ticket.confirm', ctx => devCommand(...snapshot.snap.verdictCommands.confirm, ctx.clutchStem)),
 		vscode.commands.registerCommand('clutch.ticket.reject', ctx => devCommand(...snapshot.snap.verdictCommands.reject, ctx.clutchStem)),
-		vscode.commands.registerCommand('clutch.ticket.askDiagnose', ctx => askClaude(ctx, snapshot.snap.commands.askDiagnose)),
-		vscode.commands.registerCommand('clutch.ticket.askReview', ctx => askClaude(ctx, snapshot.snap.commands.askReview)),
-		vscode.commands.registerCommand('clutch.ticket.askDrafts', () => {
-			const root = clutchRoot();
-			if (!root) return;
-			openClaude(root, snapshot.snap.commands.askDrafts);
-		}),
-		vscode.commands.registerCommand('clutch.askDrainLoop', () => {
-			const root = clutchRoot();
-			if (root) openClaude(root, snapshot.snap.commands.askDrainLoop);
-		}),
-		vscode.commands.registerCommand('clutch.askPrompt', async () => {
-			const root = clutchRoot();
-			if (!root || !snapshot.snap) return;
-			const choice = await vscode.window.showQuickPick(snapshot.snap.promptPick);
-			if (!choice) return;
-			if (!choice.argv) { vscode.window.showErrorMessage(choice.detail); return; }
-			let args = [];
-			if (choice.takes === 'stem') {
-				const stem = await vscode.window.showQuickPick(snapshot.snap.promptArgs.stem);
-				if (!stem) return;
-				args = [stem];
-			} else if (choice.takes === 'box') {
-				const ids = await vscode.window.showQuickPick(snapshot.snap.promptArgs.box, { canPickMany: true });
-				if (!ids || !ids.length) return;
-				args = ids;
-			}
-			openClaude(root, [...choice.argv, ...args]);
-		}),
-		vscode.commands.registerCommand('clutch.engine', async () => {
-			const choice = await vscode.window.showQuickPick(snapshot.snap?.engineVerbs ?? []);
-			if (choice) devCommand(...choice.argv);
-		}),
-		vscode.commands.registerCommand('clutch.updateProvider', async () => {
-			const choice = await vscode.window.showQuickPick(snapshot.snap?.providerInstalls ?? []);
-			if (choice) devCommand(...choice.argv);
-		}),
 		vscode.commands.registerCommand('clutch.playDrain', () => devCommand(...snapshot.snap.drainCommand)),
 		vscode.commands.registerCommand('clutch.playServe', () => devCommand(...snapshot.snap.commands.serve)),
 		vscode.commands.registerCommand('clutch.stopRunning', () => devCommand(...snapshot.snap.commands.stop)),

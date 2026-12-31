@@ -20,13 +20,20 @@
 	],
 	"license": "SEE LICENSE IN LICENSE",
 	"engines": {
-		"vscode": "^1.90.0"
+		"vscode": "^1.105.0"
 	},
 	"main": "./extension.js",
 	"activationEvents": [
-		"workspaceContains:tickets/*/ticket.md"
+		"workspaceContains:workspace.yaml",
+		"onView:clutch.tickets"
 	],
 	"contributes": {
+		"mcpServerDefinitionProviders": [
+			{
+				"id": "clutchwork.mcp",
+				"label": "ClutchWork"
+			}
+		],
 		"viewsContainers": {
 			"activitybar": [
 				{
@@ -123,16 +130,6 @@
 		},
 		"commands": [
 			{
-				"command": "clutch.askPrompt",
-				"title": "Ask Claude: prompt…",
-				"category": "clutch"
-			},
-			{
-				"command": "clutch.askDrainLoop",
-				"title": "Ask Claude: drain loop",
-				"category": "clutch"
-			},
-			{
 				"command": "clutch.refresh",
 				"title": "Refresh",
 				"icon": "$(refresh)"
@@ -186,18 +183,6 @@
 				"enablement": "clutchReject == 'on'"
 			},
 			{
-				"command": "clutch.ticket.askDiagnose",
-				"title": "Ask Claude: diagnose",
-				"category": "clutch",
-				"enablement": "clutchAskDiagnose == 'on'"
-			},
-			{
-				"command": "clutch.ticket.askReview",
-				"title": "Ask Claude: review",
-				"category": "clutch",
-				"enablement": "clutchAskReview == 'on'"
-			},
-			{
 				"command": "clutch.openSettings",
 				"title": "clutch Settings",
 				"icon": "$(gear)"
@@ -243,23 +228,9 @@
 				"enablement": "clutchDismiss == 'on'"
 			},
 			{
-				"command": "clutch.box.discuss",
-				"title": "Ask Claude: discuss",
-				"category": "clutch"
-			},
-			{
 				"command": "clutch.bulkTriage",
 				"title": "Bulk Triage",
 				"category": "clutch"
-			},
-			{
-				"command": "clutch.engine",
-				"title": "Engine\u2026",
-				"icon": "$(server-process)"
-			},
-			{
-				"command": "clutch.updateProvider",
-				"title": "Update Provider CLI..."
 			},
 			{
 				"command": "clutch.playDrain",
@@ -280,12 +251,6 @@
 				"command": "clutch.openConfig",
 				"title": "Open config.yaml",
 				"icon": "$(file-code)"
-			},
-			{
-				"command": "clutch.ticket.askDrafts",
-				"title": "Ask Claude: assess drafts",
-				"category": "clutch",
-				"enablement": "clutchAskDrafts == 'on'"
 			},
 			{
 				"command": "clutch.help",
@@ -342,16 +307,6 @@
 					"group": "3_verdict@2"
 				},
 				{
-					"command": "clutch.ticket.askDiagnose",
-					"when": "webviewId == 'clutch.tickets' && (clutchAskDiagnose == 'on' || clutchAskDiagnose == 'locked' && config.clutch.unavailableMenuItems != 'hide')",
-					"group": "4_claude@1"
-				},
-				{
-					"command": "clutch.ticket.askReview",
-					"when": "webviewId == 'clutch.tickets' && (clutchAskReview == 'on' || clutchAskReview == 'locked' && config.clutch.unavailableMenuItems != 'hide')",
-					"group": "4_claude@2"
-				},
-				{
 					"command": "clutch.ticket.priority",
 					"when": "webviewId == 'clutch.tickets' && (clutchPriority == 'on' || clutchPriority == 'locked' && config.clutch.unavailableMenuItems != 'hide')",
 					"group": "2_engine"
@@ -380,23 +335,9 @@
 					"command": "clutch.box.dismiss",
 					"when": "webviewId == 'clutch.box' && (clutchDismiss == 'on' || clutchDismiss == 'locked' && config.clutch.unavailableMenuItems != 'hide')",
 					"group": "box@13"
-				},
-				{
-					"command": "clutch.box.discuss",
-					"when": "webviewId == 'clutch.box' && clutchIds",
-					"group": "box@14"
-				},
-				{
-					"command": "clutch.ticket.askDrafts",
-					"when": "webviewId == 'clutch.tickets' && (clutchAskDrafts == 'on' || clutchAskDrafts == 'locked' && config.clutch.unavailableMenuItems != 'hide')",
-					"group": "4_claude@3"
 				}
 			],
 			"commandPalette": [
-				{
-					"command": "clutch.askPrompt",
-					"when": "false"
-				},
 				{
 					"command": "clutch.steps.copySession",
 					"when": "false"
@@ -407,10 +348,6 @@
 				},
 				{
 					"command": "clutch.ticket.copyStem",
-					"when": "false"
-				},
-				{
-					"command": "clutch.askDrainLoop",
 					"when": "false"
 				},
 				{
@@ -435,14 +372,6 @@
 				},
 				{
 					"command": "clutch.ticket.reject",
-					"when": "false"
-				},
-				{
-					"command": "clutch.ticket.askDiagnose",
-					"when": "false"
-				},
-				{
-					"command": "clutch.ticket.askReview",
 					"when": "false"
 				},
 				{
@@ -474,19 +403,7 @@
 					"when": "false"
 				},
 				{
-					"command": "clutch.box.discuss",
-					"when": "false"
-				},
-				{
 					"command": "clutch.bulkTriage",
-					"when": "false"
-				},
-				{
-					"command": "clutch.engine",
-					"when": "false"
-				},
-				{
-					"command": "clutch.updateProvider",
 					"when": "false"
 				},
 				{
@@ -504,23 +421,9 @@
 				{
 					"command": "clutch.openConfig",
 					"when": "false"
-				},
-				{
-					"command": "clutch.ticket.askDrafts",
-					"when": "false"
 				}
 			],
 			"view/title": [
-				{
-					"command": "clutch.askPrompt",
-					"when": "view == clutch.tickets",
-					"group": "clutch@7"
-				},
-				{
-					"command": "clutch.askDrainLoop",
-					"when": "view == clutch.tickets",
-					"group": "clutch@7"
-				},
 				{
 					"command": "clutch.refresh",
 					"when": "view == clutch.stats",
@@ -545,16 +448,6 @@
 					"command": "clutch.bulkTriage",
 					"when": "view == clutch.tickets",
 					"group": "clutch@4"
-				},
-				{
-					"command": "clutch.updateProvider",
-					"when": "view == clutch.tickets",
-					"group": "clutch@8"
-				},
-				{
-					"command": "clutch.engine",
-					"when": "view == clutch.tickets",
-					"group": "navigation"
 				},
 				{
 					"command": "clutch.playDrain",

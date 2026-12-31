@@ -38,25 +38,17 @@ _add(
 )
 
 _commands = {
-    "clutch.askPrompt": "Open a prompt chosen from every engine and host prompt.",
-    "clutch.askDrainLoop": "Open a prompt about supervising the drain loop.",
     "clutch.help": "Browse clutch help topics.",
     "clutch.refresh": "Refresh the displayed state.",
     "clutch.steps.copySession": "Copy the model session id of the selected step.",
     "clutch.ticket.copySession": "Copy the model session id of the running ticket.",
     "clutch.ticket.copyStem": "Copy the selected ticket's stem.",
     "clutch.ticket.open": "Open the selected ticket.",
-    "clutch.ticket.askDiagnose": "Open a prompt to diagnose the selected ticket.",
-    "clutch.ticket.askReview": "Open a prompt to review the selected ticket.",
     "clutch.openSettings": "Open clutch settings.",
     "clutch.lifecycle": "Open the ticket lifecycle diagram.",
     "clutch.box.open": "Open the selected message file.",
     "clutch.box.link": "Open the selected message's linked record.",
-    "clutch.box.discuss": "Open a prompt to discuss selected messages.",
-    "clutch.engine": "Choose an engine action.",
-    "clutch.updateProvider": "Choose a provider CLI to update.",
     "clutch.openConfig": "Open the host configuration.",
-    "clutch.ticket.askDrafts": "Open a prompt to assess drafts.",
 }
 _add("command", _commands, "VS Code extension", "host-contract.md")
 COMMANDS = {name: f"command.{name}" for name in _commands}

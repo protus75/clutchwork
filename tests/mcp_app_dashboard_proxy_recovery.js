@@ -24,7 +24,7 @@ function rig({bootFailure = false} = {}) {
  const context = {document, window, console, URL, __CLUTCH_DASHBOARD_NO_AUTOBOOT__: true,
   setInterval: (fn, ms) => { intervals.set(++intervalId, {fn, ms}); return intervalId; }, clearInterval: id => intervals.delete(id)};
  vm.createContext(context); vm.runInContext(source, context);
- const calls = [], failures = new Map(); let repo = '/repo', configValue = 7, stateFailures = bootFailure ? 1 : 0;
+ const calls = [], failures = new Map(); let repo = '/repo', stateFailures = bootFailure ? 1 : 0;
  const order = ['help', 'box', 'tickets', 'details', 'settings', 'steps', 'stats'];
  const state = {order, open: {details: false, box: false}, saved: ['details', 'box'], heights: {details: 143}, refreshSeconds: 23, statsWindow: '30d', playAction: 'serve', recentRepos: ['/saved/repo'], historyLimits: {merged: 31}};
  const row = {stem: 'recovered-ticket', section: 'queued', graph: {segments: [], circle: 0, width: 1}, status: 'ready', tooltip: '', priority: 'P1', menu: {}, help: {}, detail: [], next: []};
@@ -33,7 +33,7 @@ function rig({bootFailure = false} = {}) {
   calls.push(call); const {name, arguments: args} = call;
   if (name === 'clutch_app_ui_state' && args.action === 'get' && stateFailures) { stateFailures--; throw proxy(); }
   const failure = failures.get(name); if (failure) { failures.delete(name); if (failure === 'domain') return {isError: true, structuredContent: {code: 'bad_repo', message: 'Repository refused'}}; throw proxy(); }
-  return {structuredContent: name === 'clutch_app_ui_state' ? state : name === 'clutch_app_snapshot' ? snapshot() : name === 'clutch_engine_control' ? {engine: true} : name === 'clutch_app_config' ? {scheduler: {parallel: {max_runs: configValue}}} : {}};
+  return {structuredContent: name === 'clutch_app_ui_state' ? state : name === 'clutch_app_snapshot' ? snapshot() : name === 'clutch_engine_control' ? {engine: true} : {}};
  }};
  if (bootFailure) failures.set('clutch_app_snapshot', 'proxy');
  const node = predicate => all(root, predicate)[0];
@@ -46,22 +46,14 @@ function rig({bootFailure = false} = {}) {
  const banner = () => ({hidden: notice().hidden, role: notice().role, text: notice().textContent.includes('⚠ 14') && notice().textContent.includes('HTTP 503')});
  return {root, app, calls, failures, intervals, listeners, order, section, input, count, poll, manual, notice, banner,
   boot: () => context.ClutchDashboardApp.createDashboardApp({app, root}),
-  failState: () => { stateFailures++; }, setRepo: value => { repo = value; }, setConfig: value => { configValue = value; },
+  failState: () => { stateFailures++; }, setRepo: value => { repo = value; },
   focus: async () => { for (const fn of listeners.focus || []) await fn(); await tick(); },
-  save: async () => { node(n => n.text === 'Save config.yaml').click(); await tick(); },
   switchRepo: async value => { repo = value; const picker = node(n => n.className === 'repo-select'); picker.value = value; picker.dispatch('change'); await tick(); }
  };
 }
 (async () => {
  const r = rig(); await r.boot();
- // A missing request, repeated per-poll fetch, or skipped explicit refresh gives a different count.
- assert.equal(r.count('clutch_app_config', 'get'), 1, 'boot loads config');
- for (const trigger of [r.poll, r.focus]) { const before = r.count('clutch_app_config', 'get'); await trigger(); assert.equal(r.count('clutch_app_config', 'get') - before, 0, 'passive ticks reuse config'); }
- for (const trigger of [r.manual, () => r.switchRepo('/other'), r.save]) {
-  const before = r.count('clutch_app_config', 'get'); if (trigger === r.save) r.setConfig(19);
-  await trigger(); assert.equal(r.count('clutch_app_config', 'get') - before, 1, 'explicit actions reload config');
- }
- assert.equal(r.input('Parallel max runs').value, 19, 'save refresh populates new config');
+ assert.equal(r.count('clutch_app_config', 'get'), 0, 'dashboard no longer fetches inline config.yaml');
  for (const trigger of [r.poll, r.manual]) {
   r.failures.set('clutch_app_snapshot', 'proxy'); await trigger();
   // Hidden notices, dropped transport codes, and missing alert semantics each differ.
@@ -73,15 +65,6 @@ function rig({bootFailure = false} = {}) {
  await r.manual();
  r.failures.set('clutch_app_snapshot', 'domain'); await r.poll(); await r.poll();
  assert.equal(r.notice().hidden, true, 'passive domain failure clears on recovery');
- // Failed new-root config must not mark that root as loaded.
- r.setRepo('/config-retry'); r.setConfig(43); r.failures.set('clutch_app_config', 'proxy');
- await r.poll(); assert.deepEqual(r.banner(), {hidden: false, role: 'alert', text: true}, 'config transport failure displays alert');
- const beforeRetry = r.count('clutch_app_config', 'get'); await r.poll();
- assert.equal(r.count('clutch_app_config', 'get') - beforeRetry, 1, 'failed config is retried');
- assert.equal(r.input('Parallel max runs').value, 43, 'retried config populates settings');
- assert.equal(r.notice().hidden, true, 'config recovery clears banner');
- const afterRetry = r.count('clutch_app_config', 'get'); await r.poll();
- assert.equal(r.count('clutch_app_config', 'get'), afterRetry, 'successful config retry is cached');
  const b = rig({bootFailure: true}); await b.boot();
  // Throwing startup, no timer/focus registration, or premature default writes must fail.
  assert.equal(b.intervals.size, 1, 'failed boot schedules recovery');

@@ -12,7 +12,8 @@ from clutch.tickets import split_frontmatter, stem_findings, ticket_path
 
 VIBE_INSTRUCTIONS: str = """Never edit application code directly on main unless the user explicitly asks to edit main or do it inline this turn.
 For planned changes, refine Markdown plans in <project>/docs/ or <workspace>/docs/ with the user until settled, then call clutch_roadmap_fold.
-For urgent bugs, small tweaks and ad-hoc tasks, call clutch_impromptu_add. Split recurring bugs into separate instance and cause rows.
+For urgent bugs, small tweaks, rule changes and ad-hoc tasks, call clutch_impromptu_add. Split recurring bugs into separate instance and cause rows.
+When there are open questions, walk through them one question at a time and wait until all are answered before acting: use plain English only, give just the overview, why it is needed, and choices in Number-then-Letter format (1. with a., b., c.), and mark the AI's recommended choice (Recommended).
 Use clutch_prompt for detailed procedures (vibe, fold, diagnose, roadmap) and clutch_open_dashboard to inspect queue state."""
 
 REPO_FREE = ("vibe", "fold")

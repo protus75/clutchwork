@@ -65,11 +65,10 @@ async function selectRepo(repo) {
  }};
  await context.ClutchDashboardApp.createDashboardApp({app:hydratedApp,root:new Node()});
  globalCall(last('clutch_app_ui_state','get'),'Auto global UI state get');
- pinned(last('clutch_app_config','get'),'/repo/fungo','config get follows rendered repo');
  const ticket=()=>all(dashboard,n=>n.dataset.stem==='alpha')[0];
  ticket().click();
- for(const [label,name] of [['Confirm','clutch_app_ticket_confirm'],['Reject','clutch_app_ticket_reject'],['Set priority','clutch_ticket_order'],['Set runs before','clutch_ticket_order'],['Bulk Triage','clutch_box_triage'],['Stop','clutch_engine_control'],['Drain','clutch_engine_start'],['Run Retro','clutch_engine_retro'],['Save config.yaml','clutch_app_config'],['Review Drafts','clutch_prompt']]) {
-   await click(label,name,'/repo/fungo',label==='Stop'?'stop':label==='Save config.yaml'?'set':undefined);
+ for(const [label,name] of [['Confirm','clutch_app_ticket_confirm'],['Reject','clutch_app_ticket_reject'],['Set priority','clutch_ticket_order'],['Set runs before','clutch_ticket_order'],['Bulk Triage','clutch_box_triage'],['Stop','clutch_engine_control'],['Drain','clutch_engine_start'],['Run Retro','clutch_engine_retro']]) {
+   await click(label,name,'/repo/fungo',label==='Stop'?'stop':undefined);
  }
  ticket().dispatch('contextmenu');
  await click('Lint','clutch_ticket_lint','/repo/fungo');
@@ -81,13 +80,12 @@ async function selectRepo(repo) {
  globalCall(last('clutch_app_ui_state','set'),'Auto global UI state set');
  // Active host changed, but no new snapshot has been fetched: actions still target what is displayed.
  activeRepo='/repo/new-active';
- await click('Review Drafts','clutch_prompt','/repo/fungo');
+ await click('Bulk Triage','clutch_box_triage','/repo/fungo');
  await selectRepo('/repo/other');
  pinned(last('clutch_app_snapshot'),'/repo/other','explicit snapshot');
  pinned(last('clutch_engine_control','ping'),'/repo/other','explicit ping');
  ticket().click();
  await click('Confirm','clutch_app_ticket_confirm','/repo/other');
- await click('Review Drafts','clutch_prompt','/repo/other');
  section('stats').dispatch('toggle'); await tick();
  pinned(last('clutch_app_ui_state','set'),'/repo/other','explicit UI state');
  await selectRepo('');
@@ -95,6 +93,5 @@ async function selectRepo(repo) {
  globalCall(last('clutch_engine_control','ping'),'return to Auto ping');
  ticket().click();
  await click('Confirm','clutch_app_ticket_confirm','/repo/new-active');
- pinned(last('clutch_app_config','get'),'/repo/new-active','new Auto config root');
  pinned(last('clutch_app_stats'),'/repo/new-active','new Auto stats root');
 })().catch(error=>{console.error(error);process.exitCode=1});

@@ -39,54 +39,12 @@ const app = {
 (async () => {
   await context.ClutchDashboardApp.createDashboardApp({app, root: dashboard});
   const panel = nodes(dashboard,'docs-panel')[0];
-  const pick = cls => nodes(panel,cls)[0];
-  // Catch a sidebar section, missing rows or fold offered for a stale, unedited copy.
+  // Read-only documents overview: no action forms or fold buttons, only status rows and clickable doc links.
   assert.deepStrictEqual([panel.tag,panel.open,panel.hidden,panel.dataset.section,
     nodes(panel,'doc-derived-row').map(n=>n.textContent)],['details',true,false,undefined,
-    ['same.mdcurrent','old.mdstale','edited.mddivergedFold','page.htmldrifted']]);
-  const click = async label => {
-    function find(node) {
-      if (node.tag==='button' && node.text===label && !node.disabled) return node;
-      for (const child of node.children) {
-        const hit=find(child);
-        if(hit) return hit;
-      }
-    }
-    find(panel).click();
-    await new Promise(resolve=>setImmediate(resolve));
-  };
-  await click('Refresh Status');
-  // Catch selectors populated from the wrong dimension.
-  for (const [name,values] of [['lens',docs.reviewLenses],['format',docs.renderFormats],['theme',docs.renderThemes]]) {
-    assert.deepStrictEqual(pick('doc-'+name+'-select').children.map(o=>o.value),values);
-  }
-  pick('doc-lens-select').value='scope';
-  await click('Review');
-  const format=pick('doc-format-select'), theme=pick('doc-theme-select');
-  theme.value='light';
-  await click('Render');
-  format.value='markdown';
-  format.dispatch('change');
-  // Catch a theme picker left enabled for unthemed output.
-  assert(theme.disabled);
-  await click('Render');
-  await click('Derive Stale');
-  for (const decision of ['Accept','Reject']) {
-    await click('Fold');
-    await click(decision);
-  }
-  const repo=snap.root, proposal='/review/proposal.json';
-  const fold=['clutch_doc_fold',{repo,action:'fold',path:item.derived[2].fullPath}];
-  // Catch dropped selections, wrong path roots and sending the derived file as a proposal.
-  assert.deepStrictEqual(calls,[
-    ['clutch_doc_status',{repo,paths:[item.manifestPath]}],
-    ['clutch_doc_review',{repo,path:item.canonicalPath,lens:'scope'}],
-    ['clutch_doc_render',{repo,input:item.canonicalPath,format:'html',theme:'light'}],
-    ['clutch_doc_render',{repo,input:item.canonicalPath,format:'markdown'}],
-    ['clutch_doc_derive',{repo,docset:item.manifestPath,stale:true}],
-    fold,['clutch_doc_fold',{repo,action:'accept',path:proposal}],
-    fold,['clutch_doc_fold',{repo,action:'reject',path:proposal}]
-  ]);
+    ['same.mdcurrent','old.mdstale','edited.mddiverged','page.htmldrifted']]);
+  assert.deepStrictEqual(nodes(panel,'docset-controls'),[]);
+  assert.deepStrictEqual(calls,[]);
   // Catch a stale panel after losing docsets on refresh.
   for (const value of [{items:[]},undefined]) {
     snap.docsets=value;
