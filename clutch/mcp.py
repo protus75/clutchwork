@@ -23,6 +23,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from clutch import ask, box, context, events, index, observe, roadmap, runner, seams, serve, stats, tickets
 from clutch.box import UnknownBoxId
 from clutch.config import ConfigError, load_config, load_config_text
+from clutch.docs_agent import derive, docset, facets, fold, review
+from clutch.docs_agent.render import RenderError, render_document
 from clutch.evidence import views
 from clutch.evidence.store import SKIP, CaptureNotFound, CaptureUnreadable, EvidenceStore, size_warning
 from clutch.git import Git, GitError
@@ -32,6 +34,7 @@ from clutch.providers import ProviderSetupError, child_env
 from clutch.seams import ExecutableNotFound, LocalFileSystem, SubprocessExec
 from clutch.service import ServiceClient, ServiceError, default_socket_path
 from clutch.statedb import default_db_path
+from clutch.workspace import WorkspaceError, default_workspace_dir, load_workspace
 
 DASHBOARD_URI = "ui://clutch/dashboard.html"
 MCP_APP_MIME = "text/html;profile=mcp-app"
@@ -160,6 +163,46 @@ class Repo(BaseModel):
     repo: str | None = None
 
 
+class DocStatus(Repo):
+    paths: list[str] | None = None
+    workspace: str | None = None
+    project: str | None = None
+
+
+class DocReview(Repo):
+    lens: str
+    path: str
+    params: dict[str, str] | None = None
+    panel: int | None = None
+
+
+class DocDerive(Repo):
+    docset: str
+    type: str | None = None
+    audience: str | None = None
+    tone: str = "default"
+    out: str | None = None
+    examples: list[str] = Field(default_factory=list)
+    stale: bool = False
+    discard_edits: bool = False
+
+
+class DocFold(Repo):
+    action: Literal["fold", "apply", "accept", "reject"]
+    path: str
+    base: str | None = None
+    docset: str | None = None
+    patch: str | None = None
+
+
+class DocRender(Repo):
+    input: str
+    format: str = "html"
+    theme: str | None = None
+    out: str | None = None
+    workspace: str | None = None
+
+
 class Dashboard(Repo):
     project: str | None = None
     tab: Literal["tickets", "steps", "box", "stats", "help"] = "tickets"
@@ -278,6 +321,11 @@ HOST_PROMPT_DESCRIPTION = "Render a host-defined prompt from prompts_dir."
 
 
 TOOLS: dict[str, ToolSpec] = {
+    "clutch_doc_status": ToolSpec(DocStatus, ("model", "app")),
+    "clutch_doc_review": ToolSpec(DocReview, ("model", "app")),
+    "clutch_doc_derive": ToolSpec(DocDerive, ("model", "app")),
+    "clutch_doc_fold": ToolSpec(DocFold, ("model", "app")),
+    "clutch_doc_render": ToolSpec(DocRender, ("model", "app")),
     "clutch_service_control": ToolSpec(ServiceControl, ("model", "app")),
     "clutch_service_status": ToolSpec(ServiceStatus, ("model", "app")),
     "clutch_project_register": ToolSpec(ProjectRegister, ("model", "app")),
@@ -428,7 +476,9 @@ class ClutchMCPServer:
         creator=index.default_creator,
         spawn=seams.spawn_detached,
         service_client=None,
+        doc_driver_runner=None,
     ):
+        self.doc_driver_runner = doc_driver_runner
         self.ui_html_path = ui_html_path if ui_html_path is not None else DEFAULT_DASHBOARD_HTML
         self.creator = creator
         self.spawn = spawn
@@ -516,7 +566,107 @@ class ClutchMCPServer:
         except ValueError as exc:
             raise runner.Refusal(str(exc), "choose a registered project slug from clutch_project_list", code="unknown_project") from None
 
+    def _doc_cwd(self, repo: str | None) -> Path:
+        if repo is None:
+            return self.default_repo() or self.cwd
+        if not repo.strip() or not Path(repo).is_dir():
+            raise runner.Refusal("Invalid document directory", "Supply an existing directory", code="invalid_repo")
+        return Path(repo).resolve()
+
+    async def _run_doc_driver(self, checkout, fn):
+        if self.doc_driver_runner is not None:
+            return await self.doc_driver_runner(checkout, fn)
+        from clutch.__main__ import _preflighted_llm, build_control
+        from clutch.driver import Driver
+
+        session = build_control(checkout).providers
+        try:
+            llm = await _preflighted_llm(checkout, session)
+            driver = Driver.from_config(checkout.config, journal=checkout.journal, llm=llm, env=self.env, clock=self.clock, sleep=checkout.sleep, fs=checkout.fs)
+            return await fn(driver)
+        finally:
+            await session.close()
+
+    def _document(self, args):
+        if isinstance(args, (DocStatus, DocRender)):
+            cwd = self._doc_cwd(args.repo)
+            directory = args.workspace or default_workspace_dir(self.env)
+            ws = cwd / directory if directory else None
+            if isinstance(args, DocStatus):
+                return docset.status_report(cwd=cwd, paths=[cwd / p for p in args.paths] if args.paths else None, workspace_dir=ws, project=args.project)
+            documents = load_workspace(ws).documents if ws and (args.workspace or (ws / "workspace.yaml").exists()) else None
+            return asyncio.run(
+                render_document(
+                    cwd / args.input,
+                    fmt=args.format,
+                    theme=args.theme,
+                    output_path=cwd / args.out if args.out else None,
+                    documents=documents,
+                    workspace_dir=ws,
+                    exec_=self.exec_factory(),
+                    cwd=cwd,
+                    env={key: self.env[key] for key in ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT") if key in self.env},
+                )
+            )
+        if isinstance(args, DocFold):
+            if args.patch is not None and args.action != "accept":
+                raise runner.Refusal("Unexpected patch", "Supply patch only with accept", code="invalid_arguments")
+            if args.action in ("accept", "reject"):
+                cwd = self._doc_cwd(args.repo)
+                if args.action == "reject":
+                    return fold.reject_proposal(cwd / args.path)
+                return fold.accept_proposal(cwd / args.path, patch_path=cwd / args.patch if args.patch else None)
+        if isinstance(args, DocDerive):
+            if (args.stale and any(x is not None for x in (args.type, args.audience, args.out))) or (not args.stale and not (args.type and args.audience)):
+                raise runner.Refusal("Invalid derive selection", "Supply type and audience, or use stale without type, audience or out", code="invalid_arguments")
+
+        checkout, _ = self.checkout(args.repo)
+        repo = checkout.repo
+
+        def run(fn):
+            return asyncio.run(self._run_doc_driver(checkout, fn))
+
+        if isinstance(args, DocReview):
+            target = repo / args.path
+            text = target.read_bytes().decode()
+            report = run(lambda driver: review.run_doc_review(driver, args.lens, target.name, text, params=args.params, panel_count=args.panel))
+            return {"report": report, "markdown": review.render_report_markdown(report)}
+        if isinstance(args, DocDerive):
+            try:
+                commit = asyncio.run(checkout.git.rev_parse(repo, "HEAD"))
+            except GitError:
+                commit = None
+            options = dict(discard_edits=args.discard_edits, commit=commit, clock=self.clock)
+            if args.stale:
+                return run(lambda driver: derive.derive_stale_documents(driver, repo / args.docset, **options))
+            return run(
+                lambda driver: derive.derive_document(
+                    driver, repo / args.docset, args.type, args.audience, tone_tag=args.tone, out_path=args.out, example_paths=[repo / p for p in args.examples], **options
+                )
+            )
+
+        from clutch.llm import CONDUCT_FILE_BASENAMES
+
+        base_text = None
+        if args.base:
+            base = repo / args.base
+            if any(p.name.lower() in CONDUCT_FILE_BASENAMES or "reviews" in p.as_posix().lower().split("/") for p in (base, base.resolve())):
+                raise fold.DocFoldError("Choose a derived snapshot outside reviews/ and omit conduct files")
+            base_text = base.read_bytes().decode()
+        manifest = repo / args.docset if args.docset else None
+        if args.action == "apply":
+            proposal = run(lambda driver: fold.apply_review_report(driver, repo / args.path, manifest_path=manifest, clock=self.clock))
+        else:
+            proposal = run(lambda driver: fold.fold_derived(driver, repo / args.path, manifest_path=manifest, base_text=base_text, clock=self.clock))
+        return {**proposal.model_dump(), "proposal_path": str(Path(proposal.docset_dir) / proposal.proposal_path)}
+
     def call_tool(self, name, args):
+        if name.startswith("clutch_doc_"):
+            try:
+                value = _json(self._document(args))
+            except (docset.DocsetError, review.DocReviewError, derive.DocDeriveError, fold.DocFoldError, RenderError, facets.FacetError, WorkspaceError, OSError, UnicodeError) as exc:
+                raise runner.Refusal(str(exc), "Check the document paths, workspace and facet choices, then retry", code=name.removeprefix("clutch_") + "_error") from None
+            return value, json.dumps(value)
         if name == "clutch_service_control":
             client = self._service_client()
             if args.action == "ping":
@@ -601,7 +751,12 @@ class ClutchMCPServer:
                 value = {"repo": None, "tab": args.tab, "ready": False, "version": version("clutchwork"), "message": "Supply a ClutchWork checkout path to load the dashboard."}
                 return value, value["message"]
             if ws is not None and (ws["projects"] or args.project is not None):
-                value = observe.workspace_only_snapshot(ws, now=self.clock())
+                directory = default_workspace_dir(self.env)
+                try:
+                    docs = observe.docsets_snapshot(self.cwd, workspace_dir=directory, project=args.project) if directory else None
+                except (WorkspaceError, docset.DocsetError, facets.FacetError) as exc:
+                    raise runner.Refusal(str(exc), "Check workspace.yaml and the selected project", code="doc_status_error") from None
+                value = observe.workspace_only_snapshot(ws, now=self.clock(), docsets=docs)
                 return value, "ok" if name == "clutch_app_snapshot" else json.dumps(value)
         if name == "clutch_prompt" and args.kind in ask.REPO_FREE and args.repo is None and self.default_repo() is None:
             if args.stems:

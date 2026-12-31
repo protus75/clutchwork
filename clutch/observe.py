@@ -765,6 +765,64 @@ def _format_verdict_decision(verb, stem, decision, reason) -> str:
     return f"{target}: {decision} -- {reason}"
 
 
+def docsets_snapshot(root: Path, *, workspace_dir: Path | None = None, project: str | None = None, specs_dir: Path | None = None) -> dict:
+    from clutch.docs_agent.docset import DocsetError, discover_docsets, docset_status
+    from clutch.docs_agent.facets import list_facets
+
+    root = root.resolve()
+    items = []
+    for scope, path in discover_docsets(cwd=root, workspace_dir=workspace_dir, project=project):
+        directory = path.parent
+        item = dict(scope=scope, docsetDir=str(directory), manifestPath=str(path))
+        items.append(item)
+        try:
+            report = docset_status(path, scope=scope)
+        except DocsetError as exc:
+            item["error"] = str(exc)
+            continue
+        canonical = directory / report["canonical"]["path"]
+        derived = [
+            dict(
+                path=d["path"],
+                fullPath=str(directory / d["path"]),
+                state=d["state"],
+                staleSections=d["stale_sections"],
+                canFold=d["state"] in ("diverged", "stale+diverged"),
+                facets=d["facets"],
+                fidelity=d["fidelity"],
+            )
+            for d in report["derived"]
+        ]
+        artifacts = [dict(path=a["path"], fullPath=str(directory / a["path"]), kind=a["kind"], state=a["state"]) for a in report["render_artifacts"]]
+        counts = dict(
+            derived=len(derived),
+            stale=sum(d["state"] in ("stale", "stale+diverged") for d in derived),
+            diverged=sum(d["canFold"] for d in derived),
+            missing=sum(d["state"] == "missing" for d in derived),
+            drifted=sum(a["state"] == "drifted" for a in artifacts),
+        )
+        item.update(
+            canonicalPath=str(canonical),
+            canonicalRel=str(canonical.relative_to(root) if canonical.is_relative_to(root) else canonical),
+            sectionCount=report["canonical"]["section_count"],
+            hasStale=bool(counts["stale"]),
+            derived=derived,
+            renderArtifacts=artifacts,
+            counts=counts,
+        )
+    facets = list_facets(specs_dir=specs_dir)["facets"] if items else dict(review=[], format=[], theme=[])
+    totals = {key: sum(i["counts"][key] for i in items if "counts" in i) for key in ("stale", "diverged", "drifted")}
+    return dict(
+        items=items,
+        counts=dict(docsets=len(items), **totals),
+        reviewLenses=sorted(facets["review"]),
+        renderFormats=list(facets["format"]),
+        renderThemes=list(facets["theme"]),
+        themeFormats=["html", "pdf"],
+        help={"docsets": "doc.docsets"},
+    )
+
+
 def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | None = None, steps_limit: int | None = None) -> dict:
     state = ctx.state
     help, help_pick_items = help_payload()
@@ -1034,6 +1092,7 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
     badge = {"value": total, "tooltip": tooltip} if total else None
     return {
         **extension_fields(ctx.root),
+        "docsets": docsets_snapshot(ctx.root),
         **prompt_pick(load_config(ctx.config, cwd=ctx.root), ctx.root, [row["stem"] for row in rows], [row["id"] for row in box_rows]),
         "help": help,
         "helpPick": help_pick_items,
@@ -1216,7 +1275,7 @@ async def fetch_workspace_snapshot(client, *, project=None, ensure_started=False
     return workspace_snapshot(projects, impromptu, roadmap, tickets, revisions=revisions, attempts=attempts, handoffs=handoffs, project=project)
 
 
-def workspace_only_snapshot(workspace: dict, *, now: datetime | None = None, help_data: tuple[dict, list] | None = None) -> dict:
+def workspace_only_snapshot(workspace: dict, *, now: datetime | None = None, help_data: tuple[dict, list] | None = None, docsets: dict | None = None) -> dict:
     help, pick = help_data or help_payload()
     counts = dict(blocked=0, queued=0, running=0, merged=0)
     box = dict(pending=0, author=0, tombstone=0, declined=0)
@@ -1243,5 +1302,6 @@ def workspace_only_snapshot(workspace: dict, *, now: datetime | None = None, hel
         blockedCount=0,
         at=(now or datetime.now().astimezone()).isoformat(),
         workspace=workspace,
+        **({"docsets": docsets} if docsets is not None else {}),
         **({"commitLock": ""} if "lock.commit" in help else {}),
     )

@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 7a8964d2
-hash: f30d0e58145a184cdbe714bd6efde0ed2db7ff430e0b661214b956934381a85c
+verified: f0701a6d
+hash: 2d62160e86185d880968972f4c0c8f29757eca342caa00165efe46f36e91230b
 -->
 # Running ClutchWork on a host
 
@@ -28,7 +28,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `project add` | Yes | Register a project and auto-detect its check profile. Use --workspace DIR or CLUTCH_WORKSPACE to save workspace.yaml. Override the slug and branch with --slug and --branch. Defaults are the directory name and main. |
 | `project list` | Yes | List registered projects. Use --active-only to select active projects. |
 | `mcp hook-repo` | Yes | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |
-| `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It sends the ClutchWork workflow in `InitializeResult.instructions` and serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
+| `mcp serve` | Yes | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, `clutch_doc_*` document tools for the dashboard Documents panel, and MCP Prompts. It sends the ClutchWork workflow in `InitializeResult.instructions` and serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
 | `view snapshot` | Yes | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a count or `all` (configured defaults are 20). |
 | `view status` | Yes | Show the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows. |
 | `view stats` | Yes | Show the read-only health and efficiency projection, including serve utilization, concurrency, check overlap figures and merge durations split into clean merges and merges that re-ran post-rebase gates; `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. It also breaks ticket outcomes, timing and AI share down by inserted-line size, and incomplete implements by diagnosis verdict and fast-quit versus timeout/cap cause. |

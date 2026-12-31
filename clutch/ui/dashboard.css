@@ -77,8 +77,8 @@ button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
 
 .history-footer { display: flex; align-items: center; gap: 6px; padding: 4px; color: var(--vscode-descriptionForeground); }
 
-.workspace-panel { margin: 8px 0; border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 5px; }
-.workspace-panel > summary { cursor: pointer; padding: 8px; font-weight: bold; }
+.docs-panel, .workspace-panel { margin: 8px 0; border: 1px solid var(--vscode-editorHoverWidget-border); border-radius: 5px; }
+.docs-panel > summary, .workspace-panel > summary { cursor: pointer; padding: 8px; font-weight: bold; }
 .workspace-panel .section-count { font-size: .9em; font-weight: normal; margin-left: 6px; }
 .workspace-controls { padding: 0 8px 6px; }
 .project-select { width: 100%; }
@@ -89,3 +89,7 @@ button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
 .artifact-badge { font-size: .85em; padding: 1px 5px; background: var(--vscode-list-inactiveSelectionBackground); border-radius: 4px; }
 .workspace-detail { white-space: pre-wrap; overflow-wrap: anywhere; padding: 6px; }
 .workspace-detail strong { display: block; margin-top: 6px; }
+.docset-card { padding: 8px; border-top: 1px solid var(--vscode-editorHoverWidget-border); overflow-wrap: anywhere; }
+.docset-controls, .doc-derived-row, .doc-proposal-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.docset-controls select { max-width: 100%; }
+.doc-state-badge { padding: 2px 6px; background: var(--vscode-list-inactiveSelectionBackground); border-radius: 4px; font-size: .9em; }

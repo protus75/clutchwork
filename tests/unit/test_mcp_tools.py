@@ -4,8 +4,8 @@
 # purpose: Unit tests of the MCP server's tool and prompt catalog, tool routing to shared clutch functions (snapshot, status, stats, roadmap, wait_event, evidence, context_suggest, prompt), repo routing, error mapping, and shared prompt resolution.
 # relates: [clutch/__main__.py, clutch/ask.py, clutch/box.py, clutch/context.py, clutch/journal.py, clutch/mcp.py, clutch/observe.py, clutch/runner.py]
 # owner: engine
-# verified: cb7fd595
-# hash: f8d292058a5bb09df4f76566d4c72a7fc580126eb5068515b6e178f193fb0fd6
+# verified: f0701a6d
+# hash: 5357ed39c08482ecc12cc15507c3d9c95d304625f6658ffa83f162d3f0455cd8
 from types import SimpleNamespace
 
 import pytest
@@ -45,6 +45,11 @@ def test_schemas_and_prompts(tmp_path, monkeypatch):
         "clutch_engine_start",
         "clutch_engine_control",
         "clutch_engine_retro",
+        "clutch_doc_status",
+        "clutch_doc_review",
+        "clutch_doc_derive",
+        "clutch_doc_fold",
+        "clutch_doc_render",
         "clutch_service_control",
         "clutch_service_status",
         "clutch_project_register",

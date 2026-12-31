@@ -27,6 +27,7 @@ export async function createDashboardApp(options = {}) {
   }
   function loading(repo) {
     workspacePanel.hidden = true;
+    docsPanel.hidden = true;
     snap = undefined; focus = undefined; ticketsView.setPinned(undefined);
     for (const node of [ticketsHeader, ticketsList, detail, actions, steps, boxHeader, boxList, boxActions, stats, help]) node.replaceChildren();
     notice.className = "notice notice-loading"; notice.hidden = false; notice.setAttribute("role", "status"); notice.textContent = `Loading ${repo || "active project"}...`;
@@ -137,7 +138,101 @@ export async function createDashboardApp(options = {}) {
   const workspacePanel = el("details", undefined, "workspace-panel");
   workspacePanel.open = true;
   workspacePanel.hidden = true;
-  root.replaceChildren(toolbar, repoSwitcher, notice, promptBar, workspacePanel, ...Object.values(sections));
+  const docsPanel = el("details", undefined, "docs-panel");
+  docsPanel.open = true;
+  docsPanel.hidden = true;
+  const proposals = new Map();
+  root.replaceChildren(toolbar, repoSwitcher, notice, promptBar, workspacePanel, docsPanel, ...Object.values(sections));
+
+  function renderDocs() {
+    const docs = snap?.docsets;
+    docsPanel.hidden = !docs?.items?.length;
+    if (docsPanel.hidden) return;
+    const counts = docs.counts;
+    const summary = el("summary", `Documents (${counts.docsets}) · ${counts.stale} stale · ${counts.diverged} diverged · ${counts.drifted} drifted`);
+    summary.title = snap.help?.[docs.help?.docsets]?.text || "";
+    docsPanel.replaceChildren(summary);
+    function choices(name, tags) {
+      const picker = el("select", undefined, `doc-${name}-select`);
+      picker.setAttribute("aria-label", name);
+      for (const tag of tags) {
+        const option = el("option", tag);
+        option.value = tag;
+        picker.append(option);
+      }
+      picker.value = tags[0];
+      return picker;
+    }
+    function report(text) {
+      notice.hidden = false;
+      notice.textContent = text;
+    }
+    for (const item of docs.items) {
+      const card = el("div", undefined, "docset-card");
+      docsPanel.append(card);
+      const status = button("Refresh Status", async () => {
+        await callTool("clutch_doc_status", {paths: [item.manifestPath]});
+        await refresh({force: true});
+        report("Document status refreshed");
+      });
+      if (item.error) {
+        card.append(el("div", item.error), status);
+        continue;
+      }
+      const label = item.scope ? `${item.scope}: ${item.canonicalRel}` : item.canonicalRel;
+      card.append(button(label, () => openFile(item.canonicalPath)),
+        el("div", `${item.sectionCount} sections · ${item.counts.derived} derived · ${item.counts.missing} missing`));
+      const controls = el("div", undefined, "docset-controls");
+      const lens = choices("lens", docs.reviewLenses);
+      const format = choices("format", docs.renderFormats);
+      const theme = choices("theme", docs.renderThemes);
+      const updateTheme = () => { theme.disabled = !docs.themeFormats.includes(format.value); };
+      format.addEventListener("change", updateTheme);
+      updateTheme();
+      const derive = button("Derive Stale", async () => {
+        await callTool("clutch_doc_derive", {docset: item.manifestPath, stale: true});
+        await refresh({force: true});
+      });
+      derive.disabled = !item.hasStale;
+      controls.append(status, lens, button("Review", async () => {
+        const {report: result} = await callTool("clutch_doc_review", {lens: lens.value, path: item.canonicalPath});
+        report(`${result.verdict} — ${result.summary}`);
+      }), derive, format, theme, button("Render", async () => {
+        const result = await callTool("clutch_doc_render", {input: item.canonicalPath, format: format.value, ...(theme.disabled ? {} : {theme: theme.value})});
+        report(result.output || result.content);
+      }));
+      card.append(controls);
+      function stateRow(entry) {
+        const row = el("div", undefined, "doc-derived-row");
+        row.append(el("span", entry.path), el("span", entry.state, "doc-state-badge"));
+        card.append(row);
+        return row;
+      }
+      for (const derived of item.derived) {
+        const row = stateRow(derived);
+        const path = proposals.get(derived.fullPath);
+        if (path) {
+          const actions = el("div", undefined, "doc-proposal-actions");
+          actions.append(button("View proposal", () => openFile(path)));
+          for (const [label, action] of [["Accept", "accept"], ["Reject", "reject"]]) {
+            actions.append(button(label, async () => {
+              await callTool("clutch_doc_fold", {action, path});
+              proposals.delete(derived.fullPath);
+              await refresh({force: true});
+            }));
+          }
+          row.append(actions);
+        } else if (derived.canFold) {
+          row.append(button("Fold", async () => {
+            const result = await callTool("clutch_doc_fold", {action: "fold", path: derived.fullPath});
+            if (result.proposal_path) proposals.set(derived.fullPath, result.proposal_path);
+            renderDocs();
+          }));
+        }
+      }
+      for (const artifact of item.renderArtifacts) stateRow(artifact);
+    }
+  }
 
   const workspaceRows = new Map();
   function renderWorkspace() {
@@ -322,6 +417,7 @@ export async function createDashboardApp(options = {}) {
       repoSwitcher.hidden = !!snap.root && !repoOpen;
       if (!boxInitialized) { sections.box.open = snap.boxCounts.pending > 0; boxInitialized = true; }
       renderWorkspace();
+      renderDocs();
       ticketsView.render(snap); boxView.render(snap); if (changedRoot) focus = undefined; renderDetail(); renderActions();
       steps.replaceChildren(...snap.steps.map(stepRow));
       for (const key of Object.keys(historyFooters)) renderHistory(key);

@@ -4,8 +4,8 @@
 # purpose: Unit tests for the MCP dashboard: the ui://clutch/dashboard.html resource protocol (list, read, wrong URI, missing or empty bundle) and the clutch_open_dashboard, clutch_app_snapshot and clutch_app_stats tools
 # relates: [clutch/mcp.py]
 # owner: clutch/mcp.py
-# verified: 30698958
-# hash: 1e6b752e47e6328a52373003d996f8a22b144f4131f3e717bea587a089605927
+# verified: f0701a6d
+# hash: c41fc0e9b6e0678765bbb4f0d1d2cddebe3cfdad8a5884ccba79f4ac5229e7ce
 import io
 import json
 from datetime import UTC, datetime
@@ -62,7 +62,7 @@ def test_dashboard_tools(tmp_path, monkeypatch):
     server = mcp.ClutchMCPServer(last_repo_path=tmp_path / "last-repo", ui_state_path=tmp_path / "ui-state.json", default_cwd=tmp_path, clock=lambda: datetime(2026, 1, 2, tzinfo=UTC))
     catalog = {t["name"]: t for t in server.dispatch("tools/list", {})["tools"]}
     # Wrong: expose app data to the model or omit host entrypoints.
-    assert len(catalog) == 38
+    assert len(catalog) == 43
     assert catalog["clutch_open_dashboard"]["_meta"] == {
         "ui": {"resourceUri": "ui://clutch/dashboard.html", "visibility": ["model", "app"]},
         "com.google.antigravity/ui": {"entrypoints": [{"type": "aux_pane", "title": "ClutchWork"}, {"type": "global", "title": "ClutchWork"}]},

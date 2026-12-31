@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 08c7ea4c
-hash: b8f7abe1b411383873a4b74383a8e155cb4181cb55a7ee70476c0c108be93810
+verified: f0701a6d
+hash: ae6cee1382b8c33418e9d0d928ff6b9431cce2c383901d3f54671ceb369d2ff9
 -->
 # How ClutchWork works
 
@@ -62,7 +62,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `project add` | no | Register a project and auto-detect its check profile. Use --workspace DIR or CLUTCH_WORKSPACE to save workspace.yaml. Override the slug and branch with --slug and --branch. Defaults are the directory name and main. |
 | `project list` | no | List registered projects. Use --active-only to select active projects. |
 | `mcp hook-repo` | no | Read Antigravity hook input and remember the active Clutch project; no config or lock required. |
-| `mcp serve` | no | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
+| `mcp serve` | no | Run the stdio MCP server with read tools including project index search, ticket, Suggestion Box, detached engine-control tools, app-only UI verdict tools, `clutch_doc_*` document tools for the dashboard Documents panel, and MCP Prompts. It serves the MCP App resource ui://clutch/dashboard.html and tools clutch_open_dashboard, clutch_app_snapshot, and clutch_app_stats. Supported mutations submit to the running engine's inbox when its lock is held. `--check` verifies the dashboard and tools without serving. |
 | `view snapshot` | no | Print the JSON snapshot; `--merged-limit`, `--resolved-box-limit` and `--steps-limit` accept a nonnegative count or `all`, defaulting to configured limits. |
 | `view status` | no | Print the journal projection and evidence warning; `--resolved-box-limit` accepts a count or `all`, and `--short` omits resolved rows (section 10.3). |
 | `view stats [--window W] [--split ISO] [--json] [--tree]` | no | Prints a read-only health and efficiency projection over a time or ticket window (default `7d`); `--split` compares premise failures, rework and duplicate-owner findings before and after a timezone-aware timestamp. It includes serve utilization, concurrency, check overlap figures and merge durations split into clean merges and merges that re-ran post-rebase gates. It is not an authority. It also breaks ticket outcomes, timing and AI share down by inserted-line size, and incomplete implements by diagnosis verdict and fast-quit versus timeout/cap cause. |
@@ -979,6 +979,18 @@ Findings `git_failed`, `embed_failed`, `call_unreadable`, `box_unreadable`, `vss
 `clutch context suggest <stem>` reads a draft and the index without a lock, returning up to five co-changed files and five matching sections. It prints `context suggest: suggested` and lines `- <selector>  # <reason>`, or `context suggest: none` when empty (both exit 0 by default; `--require` makes an empty result exit 1). Invalid input or config is `refused`; a missing index is `no_index` (run `clutch index build`); an unreadable index is `index_unreadable` (retry after the running refresh finishes, or run `clutch index build` if a table is missing). These refusals exit 2 on stderr. Remove the reason tail before pasting a selector into Context.
 
 ## 15. Documents
+
+The MCP App dashboard shows a collapsible Documents panel when it finds docsets.
+Refresh Status (`clutch_doc_status`) checks derived files and render artifacts for drift.
+Choose a lens for Review (`clutch_doc_review`) or use Derive Stale (`clutch_doc_derive`)
+to rebuild outdated copies. The derive tool also accepts a type and audience for one copy.
+On a diverged copy, Fold (`clutch_doc_fold`) proposes a patch. The tool also takes
+`apply` to propose changes from a review report. Inspect the patch before choosing
+Accept to update the canonical document or Reject to discard the proposal.
+Review, derive and proposal generation require a configured checkout.
+Status, proposal decisions and Render (`clutch_doc_render`) run without a model.
+Render returns Markdown inline or writes HTML or PDF with the selected theme.
+PDF requires a renderer configured in the workspace.
 
 `clutch doc facets` lists the closed trigger vocabulary and groups facets by dimension.
 `create` (alias `draft`) and `derive` use type, audience and tone. `review` uses the review

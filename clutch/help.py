@@ -171,6 +171,8 @@ _add("step", {"doc_derive": "Derives a target document from a canonical docset s
 _add("step", {"doc_fold": "Proposes a canonical patch from a diverged derived document or review report."}, "15. Documents")
 _add("step", {"doc_review": "Runs a document review lens stage."}, "15. Documents")
 
+_add("doc", {"docsets": "Shows document sets, derived drift states, and actions for status, review, derive, fold, and render."}, "15. Documents")
+
 _add(
     "box",
     {
