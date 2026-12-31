@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 36f81378
-hash: 0af1a77805b10b7e13464d1c68e64e42cde945a3e04281897b25f655d342e9bd
+verified: 98f82808
+hash: 77128adf977fa1f85f9627de12d2aa70af6b601cc54a33261c5493c9048653dc
 -->
 # Running ClutchWork on a host
 
@@ -45,6 +45,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `config update` | Yes | List the model names each declared provider serves and say which configured names are current, replaced, or not served; reports names as unverified when the listing is empty with a problem; writes nothing. |
 | `doc facets` | Yes | List document triggers and facets without configuration or a lock. Filter with `--dimension` or `--trigger` and use `--json` for structured output. |
 | `doc render` | Yes | Render Markdown as HTML (default), PDF with `documents.render.pdf`, or unchanged Markdown. Select `--format`, `--theme` for HTML or PDF, `--out`, `--workspace` or `--json`. |
+| `doc derive` | Yes | Derive Markdown from a docset with configured providers and no writer lock. Choose `--type` and `--audience`, optionally `--tone examples --examples PATH ...`, `--out PATH` or `--json`. Review local edits before using `--discard-edits`. The command records the fidelity verdict and report in `docset.yaml`. |
 | `doc status` | Yes | Check derived documents and render artifacts without configuration or a lock. Pass paths or search a workspace with `--workspace` and optional `--project`. Use `--json` for section details. |
 | `help` | Yes | Print a command's help and examples; `clutch --help <command>` does the same. |
 | `host docs` | Yes | Print the installed host guide paths and their purposes. |

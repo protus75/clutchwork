@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 1b281053
-hash: 6bc9fcfb551383a46f5434df80b46c844c63bc11195470ce434244052344bb55
+verified: 98f82808
+hash: 16d427dedc4f345597e69092565e10e6d4101e59fa7e21479099319884d3b2c7
 -->
 # How ClutchWork works
 
@@ -87,6 +87,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `config init [--write]` | no | Prints a suggested `config.yaml` built from the provider CLIs found (project or system) and the model names they serve, validated with the real loader; `--write` publishes it when no `config.yaml` exists. Undetermined models are written as `OPERATOR-SETS-THIS`. |
 | `doc facets [--dimension DIM] [--trigger TRIG] [--json]` | no | List shipped triggers and facet summaries without configuration. Exits 0 on success or 2 for invalid filters or specs. |
 | `doc render INPUT [--format FMT] [--theme NAME] [--out PATH] [--workspace DIR] [--json]` | no | Render HTML, pass through Markdown or run the workspace PDF command. Exits 0 on success or 2 on refusal. |
+| `doc derive DOCSET --type TYPE --audience AUDIENCE [--tone TONE] [--out PATH] [--examples PATH ...] [--discard-edits] [--json]` | no | Use configured providers to derive and audit Markdown. Exits 0 for an audited draft, 2 on refusal or model failure. |
 | `doc status [PATH ...] [--workspace DIR] [--project SLUG] [--json]` | no | Check document and artifact drift without configuration. Exits 0 even with drift or no sets, 2 on invalid inputs or unreadable documents. |
 | `help [command ...]` | no | Prints command help and examples from each command parser in `clutch/__main__.py`; `--help` or `-h` before a command does the same. Exits 0, or 2 for an unknown command. |
 | `host docs` | no | Prints the installed host guide paths and their purposes. |
@@ -869,7 +870,7 @@ A record consists of `calls/<escaped key>/start.json` and `end.json`, with the k
 - `id`, `group`, `run_seq`, `surface`, `attempt` and `call` come from the key; `stem` is null for a ticketless call.
 - `engine`: `version` is the installed `clutchwork` package version, and `spec_version` is the prompt spec's frontmatter version.
   `spec` records the path relative to `clutch/specs/` returned by `clutch/specs/__init__.py::spec_relpath`.
-  The default is `<surface>.md`. `SURFACE_SPEC_PATHS` overrides it for `doc_review`, which records `doc/lens.md`.
+  The default is `<surface>.md`. `SURFACE_SPEC_PATHS` maps `doc_review` to `doc/lens.md` and `doc_derive` to `doc/derive.md`.
 - `route`: `tier`, `effort`, provider-name `candidates` in route order, the `chosen` provider, `reason` (`first`, `spill` or `failover`), and `config_sha`, the SHA-256 of the config snapshot's `repr`.
 - `provider`: `name`, adapter class `adapter`, `kind`, `package`, and `cli_version` read by preflight in this process, or null. `billing` is `local` for a `base_url` provider, `metered` for one with `auth`, otherwise `subscription`.
 - `model.requested`: the requested model.
@@ -1034,6 +1035,27 @@ themes. For `--format pdf`, set `documents.render.pdf` to a trusted command argu
 list. The renderer substitutes `{input}` with a temporary HTML path and `{output}`
 with the PDF destination (by default beside the source with suffix `.pdf`). With
 neither placeholder it appends both paths in that order.
+
+Run `clutch doc derive docs/design --type overview --audience user` with a docset
+directory or its `docset.yaml`. The isolated `doc_derive` call reads the canonical
+Markdown and optional style samples (`--tone examples --examples PATH ...`).
+The driver requests corrections for unknown source slugs or missing headings.
+Specs must keep every canonical heading in order.
+
+A separate isolated `doc_review` call uses the compression lens’s fidelity role.
+For a spec or the same audience (`form_only`), the auditor checks omissions, changes,
+inventions, resolved ambiguities, verbatim violations and broken references.
+A changed protected block requires a `VERBATIM VIOLATION` finding and a verdict of
+`LOSSY` or `LOSSY-MINOR`. For other targets (`audience_change`), only `INVENTED`,
+`ALTERED` and `RESOLVED AMBIGUITY` count. The new audience may need less detail.
+
+The command writes `TYPE.md` for form changes or `TYPE.AUDIENCE.md` for audience
+changes. Use `--out` for another relative path. Local edits block replacement unless
+you specify `--discard-edits`. The manifest records the source commit when available,
+used section hashes, output hash, verdict and dated report under `reviews/`.
+Even a lossy draft is saved after a valid audit. A spec requires `LOSSLESS`, no
+mechanical violations and a human-reviewed diff for promotion. The readiness flag
+in `--json` covers only the automated checks.
 
 `clutch doc status` searches `docs/` recursively for `docset.yaml`. With `--workspace DIR`
 or `CLUTCH_WORKSPACE`, it searches the workspace and all active projects under their

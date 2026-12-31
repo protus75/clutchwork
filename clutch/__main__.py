@@ -327,12 +327,31 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="verb", required=True, metavar="<command>")
     doc = sub.add_parser(
         "doc",
-        help="inspect and render documents",
-        description="Inspect document instructions and sets or render Markdown. Subcommands: facets, render, status.",
-        epilog="Examples:\nclutch doc facets\nclutch doc render docs/plan.md\nclutch doc status",
+        help="inspect, derive and render documents",
+        description="Inspect document instructions and sets, derive documents or render Markdown. Subcommands: facets, derive, render, status.",
+        epilog="Examples:\nclutch doc facets\nclutch doc derive docs/design --type spec --audience developer\nclutch doc render docs/plan.md\nclutch doc status",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     doc_sub = doc.add_subparsers(dest="doc_verb", required=True)
+    derive = _command(
+        doc_sub,
+        "derive",
+        summary="Derive Markdown and audit fidelity",
+        does="Adapt a canonical document to a target type, audience and tone and audit the result.",
+        reads="Host configuration, docset.yaml, canonical Markdown, target status and optional tone examples.",
+        writes="Derived Markdown, a dated fidelity report, docset.yaml and model call records.",
+        lock="None.",
+        exits="0 for an audited draft, 2 for invalid inputs, local edits or model failure.",
+        examples=["clutch doc derive docs/design --type spec --audience developer", "clutch doc derive docs/design/docset.yaml --type overview --audience user --json"],
+    )
+    derive.add_argument("docset", type=Path, help="Document directory or docset.yaml")
+    derive.add_argument("--type", required=True, help="Target document type")
+    derive.add_argument("--audience", required=True, help="Target audience")
+    derive.add_argument("--tone", default="default", help="Tone facet (default or examples)")
+    derive.add_argument("--out", help="Output path relative to the document set")
+    derive.add_argument("--examples", nargs="*", type=Path, default=(), help="Tone sample files")
+    derive.add_argument("--discard-edits", action="store_true", help="Overwrite local changes in the derived document")
+    derive.add_argument("--json", action="store_true", help="Print the full derivation result")
     facets = _command(
         doc_sub,
         "facets",
@@ -1492,7 +1511,7 @@ def main(
     if invocation and invocation[0] in ("--help", "-h"):
         invocation = ["help", *invocation[1:]]
     args = parser.parse_args(invocation)
-    if args.verb == "doc":
+    if args.verb == "doc" and args.doc_verb != "derive":
         if args.doc_verb == "render":
             from clutch.docs_agent.render import RenderError, render_document
             from clutch.workspace import load_workspace
@@ -2362,7 +2381,43 @@ def main(
     def handle_context():
         return _run_context_suggest(config, repo, args.stem, env=env, fs=checkout.fs, require=args.require)
 
+    def handle_derive():
+        from clutch.docs_agent.derive import DocDeriveError, derive_document
+        from clutch.driver import Driver
+
+        async def run():
+            session = build_control(checkout).providers
+            try:
+                llm = await _preflighted_llm(checkout, session)
+                driver = Driver.from_config(config, journal=checkout.journal, llm=llm, env=env, clock=clock, sleep=checkout.sleep, fs=checkout.fs)
+                try:
+                    commit = await checkout.git.rev_parse(checkout.repo, "HEAD")
+                except GitError:
+                    commit = None
+                return await derive_document(
+                    driver,
+                    repo / args.docset,
+                    args.type,
+                    args.audience,
+                    tone_tag=args.tone,
+                    out_path=args.out,
+                    example_paths=[repo / path for path in args.examples],
+                    discard_edits=args.discard_edits,
+                    commit=commit,
+                    clock=clock,
+                )
+            finally:
+                await session.close()
+
+        try:
+            result = asyncio.run(run())
+        except DocDeriveError as exc:
+            return _fail("doc derive", str(exc))
+        print(result.model_dump_json() if args.json else f"doc derive: {result.derived_path} ({result.fidelity_verdict})")
+        return 0
+
     handlers = {
+        "doc": handle_derive,
         "context": handle_context,
         "index": handle_index,
         "meta": handle_meta,

@@ -28,9 +28,11 @@ QUOTED_DELIM = "[clutch-data:"
 SPEC_SECTIONS = ("Role", "Task", "Inputs", "Output format", "On-failure")
 SPEC_MAX_LINES = 200
 # The LLM stage names plus `diagnose` and `requisition_review`; config load extends with host surfaces.
-ENGINE_LLM_SURFACES: frozenset[str] = frozenset({"doc_review", "meta", "author", "implement", "review", "rework", "triage", "retro", "diagnose", "requisition_review", "resolve", "review_visual"})
+ENGINE_LLM_SURFACES: frozenset[str] = frozenset(
+    {"doc_derive", "doc_review", "meta", "author", "implement", "review", "rework", "triage", "retro", "diagnose", "requisition_review", "resolve", "review_visual"}
+)
 
-SURFACE_SPEC_PATHS: dict[str, str] = {"doc_review": "doc/lens.md"}
+SURFACE_SPEC_PATHS: dict[str, str] = {"doc_review": "doc/lens.md", "doc_derive": "doc/derive.md"}
 
 
 def spec_relpath(surface: str) -> str:
