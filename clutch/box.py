@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal, get_args
 
@@ -114,6 +115,8 @@ class Message(StrictModel):
     conflict_action: ConflictAction | None = None
     proposed_paths: list[RepoPath] = []
     recurrences: Annotated[int, Field(ge=0)] = 0
+    duplicate_count: Annotated[int, Field(ge=0)] = 0
+    duplicate_sources: list[NonBlank] = Field(default_factory=list)
     reports: Annotated[int, Field(ge=0)] = 0
     reopen: bool = False
     report: ReportDescriptor | None = None
@@ -362,6 +365,16 @@ class Box:
         if self._recover is not None:
             self._recover()
 
+    def record_duplicate(self, id: str, *, source: str) -> Message:
+        if not isinstance(source, str) or not source.strip():
+            raise BoxError("Supply a nonblank duplicate source")
+        message = self.get(id)
+        if message.status != "pending":
+            raise BoxError(f"{id} is resolved, select a pending message")
+        updated = message.model_copy(update={"duplicate_count": message.duplicate_count + 1, "duplicate_sources": [*message.duplicate_sources, source.strip()]})
+        self._write(updated)
+        return updated
+
     def record_rereport(self, id: str, *, occurrence_id: str | None = None) -> None:
         message = self.get(id)
         if self._rereport is None and (message.resolution is None or message.resolution.kind != "tombstone"):
@@ -476,3 +489,236 @@ def suggest(state_dir, fs, journal, summary, *, origin="session", occurrence_id=
     if not summary.strip():
         raise Refusal("blank summary", "pass the idea as one quoted argument", code="blank_summary")
     return Box(state_dir / BOX_DIR, fs, rereport=RereportJournal(journal)).enqueue(message_class="suggestion", origin=origin, summary=summary, occurrence_id=occurrence_id)
+
+
+DEFAULT_EMBED_THRESHOLD = 0.85
+DEFAULT_FTS_THRESHOLD = 0.5
+DedupKind = Literal["suggestion_box", "impromptu", "roadmap"]
+DedupMode = Literal["", "embedding", "fulltext"]
+
+
+@dataclass(frozen=True)
+class DedupCandidate:
+    kind: DedupKind
+    ref: str
+    text: str
+    state: str = "pending"
+
+
+@dataclass(frozen=True)
+class DedupHit:
+    kind: DedupKind
+    ref: str
+    text: str
+    score: float
+    state: str = "pending"
+
+
+@dataclass(frozen=True)
+class DedupResult:
+    outcome: Literal["found", "no_match", "unconfigured"]
+    mode: DedupMode = ""
+    hits: tuple[DedupHit, ...] = ()
+    findings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SuggestOutcome:
+    action: Literal["filed", "existing", "deduplicated", "candidates"]
+    id: str | None = None
+    created: bool = False
+    duplicate_count: int = 0
+    duplicate_sources: tuple[str, ...] = ()
+    mode: DedupMode = ""
+    hits: tuple[DedupHit, ...] = ()
+    findings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SweepGroup:
+    canonical_id: str
+    duplicate_ids: tuple[str, ...]
+    scores: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class SweepResult:
+    mode: DedupMode
+    groups: tuple[SweepGroup, ...]
+    applied: int = 0
+    findings: tuple[str, ...] = ()
+
+
+async def _prepare_scores(texts, config, root, fs, exec_, env, threshold, fts_fallback):
+    from clutch import index
+
+    if threshold is not None and not 0 <= threshold <= 1:
+        raise ValueError("Supply a threshold between 0 and 1")
+    findings = ()
+    if config is not None and config.index.embed:
+        vectors = []
+        for text in texts:
+            vector, reason = await index.embed_text(config, root, text, fs=fs, exec_=exec_, env=env, length=len(vectors[0]) if vectors else None)
+            if vector is None:
+                findings = (f"embed_failed: {reason}",)
+                break
+            vectors.append(vector)
+        else:
+            return "embedding", DEFAULT_EMBED_THRESHOLD if threshold is None else threshold, vectors, findings
+    return "fulltext" if fts_fallback else "", DEFAULT_FTS_THRESHOLD if threshold is None else threshold, None, findings
+
+
+def _scores(texts, vectors, query, targets):
+    from clutch import index
+
+    if vectors is not None:
+        return [index.cosine_similarity(vectors[query], vectors[i]) for i in targets]
+    return index.bm25_scores(texts[query], [texts[i] for i in targets])
+
+
+async def find_duplicates(
+    summary: str,
+    candidates: Sequence[DedupCandidate],
+    *,
+    config=None,
+    root: Path | None = None,
+    fs: FileSystem | None = None,
+    exec_=None,
+    env=None,
+    threshold: float | None = None,
+    limit: int = 5,
+    fts_fallback: bool = True,
+    exclude: Sequence[str] = (),
+) -> DedupResult:
+    if type(limit) is not int or not 1 <= limit <= 50:
+        raise ValueError("Supply an integer limit from 1 to 50")
+    rows = [c for c in candidates if c.ref not in exclude and c.text.strip()]
+    texts = [summary, *(c.text for c in rows)]
+    mode, cutoff, vectors, findings = await _prepare_scores(texts, config, root, fs, exec_, env, threshold, fts_fallback)
+    if not mode:
+        return DedupResult("no_match" if findings else "unconfigured", findings=findings)
+    scores = _scores(texts, vectors, 0, range(1, len(texts)))
+    hits = [DedupHit(c.kind, c.ref, c.text, score, c.state) for c, score in zip(rows, scores, strict=True) if score >= cutoff]
+    hits.sort(key=lambda hit: (-hit.score, hit.kind, hit.ref))
+    return DedupResult("found" if hits else "no_match", mode, tuple(hits[:limit]), findings)
+
+
+async def find_statedb_duplicates(
+    db,
+    summary: str,
+    *,
+    project_id: str | None = None,
+    config=None,
+    root: Path | None = None,
+    fs: FileSystem | None = None,
+    exec_=None,
+    env=None,
+    threshold: float | None = None,
+    limit: int = 5,
+    include_merged: bool = False,
+    exclude: Sequence[str] = (),
+) -> DedupResult:
+    rows = db.dedup_candidates(project_id=project_id, include_merged=include_merged)
+    candidates = [DedupCandidate(r["kind"], r["ref"], r["text"], r["state"]) for r in rows]
+    return await find_duplicates(summary, candidates, config=config, root=root, fs=fs, exec_=exec_, env=env, threshold=threshold, limit=limit, exclude=exclude)
+
+
+async def suggest_with_dedup(
+    state_dir,
+    fs,
+    journal,
+    summary: str,
+    *,
+    origin: str = "session",
+    occurrence_id: str | None = None,
+    config=None,
+    root: Path | None = None,
+    exec_=None,
+    env=None,
+    threshold: float | None = None,
+    limit: int = 5,
+    duplicate_of: str | None = None,
+    force: bool = False,
+) -> SuggestOutcome:
+    from clutch.runner import Refusal
+
+    if not summary.strip():
+        raise Refusal("blank summary", "pass the idea as one quoted argument", code="blank_summary")
+    if duplicate_of is not None and force:
+        raise Refusal("conflicting options", "choose either --duplicate-of or --force", code="conflicting_options")
+    box = Box(state_dir / BOX_DIR, fs)
+    if duplicate_of is not None:
+        updated = box.record_duplicate(duplicate_of, source=occurrence_id or origin)
+        return SuggestOutcome("deduplicated", updated.id, duplicate_count=updated.duplicate_count, duplicate_sources=tuple(updated.duplicate_sources))
+    findings = ()
+    if not force and config is not None and config.index.embed:
+        candidates = [DedupCandidate("suggestion_box", m.id, m.summary) for m in box.pending()]
+        result = await find_duplicates(summary, candidates, config=config, root=root, fs=fs, exec_=exec_, env=env, threshold=threshold, limit=limit, fts_fallback=False)
+        findings = result.findings
+        if result.outcome == "found":
+            return SuggestOutcome("candidates", mode=result.mode, hits=result.hits, findings=findings)
+    id_, created = suggest(state_dir, fs, journal, summary, origin=origin, occurrence_id=occurrence_id)
+    return SuggestOutcome("filed" if created else "existing", id_, created, findings=findings)
+
+
+async def _sweep(items, config, root, fs, exec_, env, threshold, fts_fallback, resolve):
+    texts = [text for _, text in items]
+    mode, cutoff, vectors, findings = await _prepare_scores(texts, config, root, fs, exec_, env, threshold, fts_fallback)
+    if not mode:
+        return SweepResult(mode, (), findings=findings)
+    canonical = {}
+    for i, (id_, _) in enumerate(items):
+        scores = _scores(texts, vectors, i, canonical)
+        # Insertion order breaks equal scores in favor of the earliest survivor.
+        best = max(zip(canonical, scores, strict=True), key=lambda pair: pair[1], default=None)
+        if best and best[1] >= cutoff:
+            canonical[best[0]].append((id_, best[1]))
+        else:
+            canonical[i] = []
+
+    groups = []
+    applied = 0
+    for i, matches in canonical.items():
+        if not matches:
+            continue
+        target = items[i][0]
+        ids, scores = zip(*matches, strict=True)
+        groups.append(SweepGroup(target, ids, scores))
+        if resolve:
+            for dup in ids:
+                resolve(target, dup, f"Grouped as duplicate of {target}", f"duplicate-{target}")
+                applied += 1
+    return SweepResult(mode, tuple(groups), applied, findings)
+
+
+async def sweep_duplicates(
+    box: Box, *, config=None, root: Path | None = None, fs: FileSystem | None = None, exec_=None, env=None, threshold: float | None = None, apply: bool = False, fts_fallback: bool = True
+) -> SweepResult:
+    def resolve(target, dup, rationale, link):
+        box.record_duplicate(target, source=f"sweep:{dup}")
+        box.record_verdict(dup, Verdict(verdict="declined", produced_by_spec_version="sweep", rationale=rationale, reason_code="already-covered"))
+        box.resolve(dup, Resolution(kind="declined", link=link))
+
+    items = [(m.id, m.summary) for m in box.pending()]
+    return await _sweep(items, config, root, fs or box.fs, exec_, env, threshold, fts_fallback, resolve if apply else None)
+
+
+async def sweep_statedb_duplicates(
+    db,
+    *,
+    project_id: str | None = None,
+    config=None,
+    root: Path | None = None,
+    fs: FileSystem | None = None,
+    exec_=None,
+    env=None,
+    threshold: float | None = None,
+    apply: bool = False,
+    fts_fallback: bool = True,
+) -> SweepResult:
+    def resolve(target, dup, rationale, link):
+        db.record_suggestion_box_duplicate(box_id=target, source=f"sweep:{dup}")
+        db.resolve_suggestion_box_item(box_id=dup, state="declined", link=link, rationale=rationale, reason_code="already-covered")
+
+    items = [(r["box_id"], r["summary"]) for r in db.list_suggestion_box(project_id=project_id, state="pending")]
+    return await _sweep(items, config, root, fs, exec_, env, threshold, fts_fallback, resolve if apply else None)

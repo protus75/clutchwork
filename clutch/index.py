@@ -5,6 +5,8 @@ import hashlib
 import json
 import math
 import re
+from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -167,6 +169,45 @@ def _write_entry(conn, path, files_row, chunks, has_embeddings):
         conn.execute("INSERT INTO files VALUES (?, ?, ?, ?, ?, ?, ?)", files_row)
         for chunk in chunks:
             conn.execute("INSERT INTO chunks VALUES (?, ?, ?, ?)", chunk)
+
+
+async def embed_text(config, root, text, *, fs, exec_, env, length=None) -> tuple[list[float] | None, str | None]:
+    if not config.index.embed:
+        return None, "embed_unconfigured"
+    return await _embed_vector(config, root, fs, exec_, env, text, length)
+
+
+def cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
+    if not a or len(a) != len(b):
+        return 0.0
+    norm_a, norm_b = math.hypot(*a), math.hypot(*b)
+    if not norm_a or not norm_b or not math.isfinite(norm_a) or not math.isfinite(norm_b):
+        return 0.0
+    if a == b:
+        return 1.0
+    score = math.fsum((x / norm_a) * (y / norm_b) for x, y in zip(a, b, strict=True))
+    return max(-1.0, min(1.0, score))
+
+
+def bm25_scores(query: str, documents: Sequence[str], *, k1: float = 1.5, b: float = 0.75) -> list[float]:
+    def tokens(text):
+        return re.findall(r"[a-z0-9]+", text.lower())
+
+    terms = tokens(query)
+    docs = [tokens(text) for text in documents]
+    n = len(docs)
+    if not n or not terms or not (avgdl := sum(map(len, docs)) / n):
+        return [0.0] * n
+    df = Counter(t for doc in docs for t in set(doc))
+    idf = {t: math.log((n - df[t] + 0.5) / (df[t] + 0.5) + 1.0) for t in dict.fromkeys(terms)}
+
+    def raw(doc):
+        counts = Counter(doc)
+        penalty = k1 * (1.0 - b + b * len(doc) / avgdl)
+        return sum(weight * (tf * (k1 + 1.0)) / (tf + penalty) for t, weight in idf.items() if (tf := counts[t]) > 0)
+
+    self_score = raw(terms)
+    return [min(1.0, raw(doc) / self_score) for doc in docs]
 
 
 async def _embed_vector(config, root, fs, exec_, env, text, length):

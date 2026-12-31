@@ -773,14 +773,17 @@ def _parser() -> argparse.ArgumentParser:
         box_sub,
         "suggest",
         summary="queue an idea for triage",
-        does="File an idea as a suggestion in the Suggestion Box; repeats fold into the existing message and blank summaries are refused.",
+        does="With index.embed, show near-duplicates before filing. Confirm with --duplicate-of or file with --force. Exact repeats still fold together.",
         reads="Config and the box.",
         writes="A message under <state_dir>/box/; a journal reopen signal for a tombstoned message.",
         lock="None; files while a writer holds the lock.",
-        exits="0 when filed or already in the box; 2 on refusal.",
-        examples=['clutch box suggest "<an idea>"'],
+        exits="0 when filed, already present, counted or candidates shown. 2 on refusal.",
+        examples=['clutch box suggest "Cache results" --threshold 0.9', 'clutch box suggest "Cache results" --duplicate-of box-000001-abcd1234', 'clutch box suggest "Cache results" --force'],
     )
     suggest.add_argument("summary")
+    suggest.add_argument("--duplicate-of", metavar="box_id", help="Count this source against a pending message.")
+    suggest.add_argument("--force", action="store_true", help="Skip the near-duplicate check.")
+    suggest.add_argument("--threshold", type=float, help="Minimum cosine similarity from 0 to 1 (default 0.85).")
     triage_parser = _command(
         box_sub,
         "triage",
@@ -1962,10 +1965,38 @@ def main(
         return 0
 
     def handle_suggest():
-        from clutch.box import suggest
+        from clutch.box import BoxError, suggest_with_dedup
 
-        id, created = suggest(config.state_dir, checkout.fs, checkout.journal, args.summary, occurrence_id=uuid4().hex)
-        print(f"suggest: filed {id}" if created else f"suggest: already in the box as {id}")
+        if args.threshold is not None and not 0 <= args.threshold <= 1:
+            raise runner.Refusal("invalid --threshold", "choose a value from 0 to 1")
+        try:
+            outcome = asyncio.run(
+                suggest_with_dedup(
+                    config.state_dir,
+                    checkout.fs,
+                    checkout.journal,
+                    args.summary,
+                    occurrence_id=uuid4().hex,
+                    config=config,
+                    root=repo,
+                    exec_=exec_,
+                    env=child_env(env, config, serving=None),
+                    threshold=args.threshold,
+                    duplicate_of=args.duplicate_of,
+                    force=args.force,
+                )
+            )
+        except BoxError as exc:
+            raise runner.Refusal(str(exc), "select a pending id from clutch view status") from exc
+        if outcome.action == "candidates":
+            print(f"suggest: near-duplicates found ({outcome.mode})")
+            for hit in outcome.hits:
+                print(f"- {hit.ref} (score {hit.score:.3f}): {hit.text.splitlines()[0]}")
+            print("re-run with --duplicate-of <box_id> to count as a duplicate, or --force to file anyway")
+        elif outcome.action == "deduplicated":
+            print(f"suggest: counted as duplicate of {outcome.id} (count {outcome.duplicate_count})")
+        else:
+            print(f"suggest: filed {outcome.id}" if outcome.created else f"suggest: already in the box as {outcome.id}")
         return 0
 
     def handle_lint():

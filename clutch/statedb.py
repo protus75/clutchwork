@@ -590,6 +590,38 @@ class StateDB:
         rows = self._rows("SELECT * FROM suggestion_box WHERE project_id=coalesce(?,project_id) AND state=coalesce(?,state) ORDER BY created_at,box_id", [project_id, state])
         return [dict(row, payload=json.loads(row["payload_json"])) for row in rows]
 
+    def record_suggestion_box_duplicate(self, *, box_id: str, source: str, request_id: str | None = None) -> dict:
+        with self._mutation("box.dedup", request_id) as (now, response):
+            if now:
+                if not isinstance(source, str) or not source.strip():
+                    raise ValueError("Supply a nonblank duplicate source")
+                item = self.get_suggestion_box_item(box_id=box_id)
+                if item is None:
+                    raise UnknownBoxItemError(box_id)
+                if item["state"] != "pending":
+                    raise ValueError("Select a pending item to count duplicates")
+                payload = item["payload"]
+                payload["duplicate_count"] = payload.get("duplicate_count", 0) + 1
+                payload.setdefault("duplicate_sources", []).append(source.strip())
+                self._conn.execute("UPDATE suggestion_box SET payload_json=?,updated_at=? WHERE box_id=?", [_json(payload), now, box_id])
+                response.update(self.get_suggestion_box_item(box_id=box_id))
+            return response
+
+    def dedup_candidates(self, *, project_id: str | None = None, include_merged: bool = False) -> list[dict]:
+        candidates = [
+            dict(kind="suggestion_box", ref=row["box_id"], project_id=row["project_id"], text=row["summary"], state=row["state"])
+            for row in self.list_suggestion_box(project_id=project_id, state=None if include_merged else "pending")
+        ]
+        for kind, rows in (("impromptu", self.list_impromptu_rows()), ("roadmap", self.list_roadmap_rows())):
+            for row in rows:
+                if project_id is not None and row["project_id"] != project_id:
+                    continue
+                if not include_merged and row["state"] in ("merged", "already_satisfied"):
+                    continue
+                ref = f"{row['project_slug']}:{row['stem']}"
+                candidates.append(dict(kind=kind, ref=ref, project_id=row["project_id"], text=f"{row['stem']}: {row['content']}", state=row["state"]))
+        return sorted(candidates, key=lambda row: (row["kind"], row["ref"]))
+
     def resolve_suggestion_box_item(self, *, box_id, state, link, rationale, reason_code: DeclineReasonCode | None = None, request_id=None) -> dict:
         with self._mutation("box.resolve", request_id) as (now, response):
             if now:

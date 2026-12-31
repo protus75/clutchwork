@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: e95c344b
-hash: bdeb774cca5fb9b33a8528be4c2c9d94ca3deb3d5fa649cfff00095820c60823
+verified: 36f81378
+hash: f2008e27e3ce5dcaa8eacfed717c52a02c50c3c129327f0b96736b9f3756bba9
 -->
 # How ClutchWork works
 
@@ -99,7 +99,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `engine serve [--detach]` | yes | Runs the continuous daemon until `engine kill`, `engine stop`, or a signal (section 7.2). `--detach` appends to `<state_dir>/serve.out` and checks startup briefly. |
 | `engine retro` | try | Runs a retro report only when invoked, now or queued on the running engine (section 9.5); refuses while a non-engine holder has the lock. |
 | `engine calibrate` | no | Runs only when invoked. Reads the last `calibration.every` completed Implement calls from the journal, measuring minutes from each `effect_intent` to `effect_completion` and taking provider and model from completion `cost`. Reads expected minutes from each `tickets/<stem>/ticket.md`; calls without a readable estimate are left out. Journals one `estimate_calibration` signal and prints rows with the run count, median estimate, and median and 90th-percentile actual minutes per provider and model. |
-| `box suggest <summary>` | no | Files an idea straight into the Suggestion Box. |
+| `box suggest <summary>` | no | File an idea. With `index.embed`, review near-duplicates at or above `--threshold`, count one with `--duplicate-of` or skip comparison with `--force`. |
 | `box issue --class <class> <title> --body FILE` | no | Prints a link with title and body only, a version footer, and the Repository URL from package metadata; scrubs configured secrets when config loads. Refuses an unknown or missing class, unreadable or empty body, or a link over 3,000 bytes. Takes no lock, writes nothing, opens no browser, and submits nothing. |
 | `roadmap status` | no | Prints per-release merged, authored, ready, and blocked row counts, followed by `next:` and `waits:` lines for held rows, including declined messages, rejected stems, drafts, and spent re-files. Read-only. |
 | `roadmap merged [stem ...] [--release R [--priority P ...]] [--since TAG --at-least N [--source S] [--unattended] [--parallel]]` | no | Checks named roadmap rows and release rows for settlement, and counts distinct first-parent ticket merges since a tag with optional source and unattended filters. With `--parallel`, it counts only merges whose run overlapped another run and fails when any such ticket spent its conflict-rerun limit. Reports a draft without journal state as a draft. Prints unmet conditions or success; exits 0 when all hold, 1 otherwise, and 2 on refusal. Writes nothing. |
@@ -734,7 +734,13 @@ times; each call is captured in the evidence store. `Driver.run_panel` runs memb
 
 Problems found while working are filed, not fixed in the current diff. Classes: `suggestion`,
 `failure_report`, `override_report`, `retro_finding`, `bug_report`, `roadmap_row`. A `roadmap_row` carries a roadmap row and its owning plan path. Each message is a file in
-`state_dir/box/`. A repeat of the same signature is folded into the existing message. Sessions file `suggestion` messages with `box suggest` directly into the box.
+`state_dir/box/`. A repeat of the same signature is folded into the existing message. Without `index.embed`, `box suggest` files directly. With it, the command compares the summary with pending messages and shows up to five candidates at or above the cosine similarity threshold (`--threshold`, default 0.85). If embedding fails, filing proceeds as usual.
+
+Repeat the command with `--duplicate-of <box_id>` to increment the pending message's `duplicate_count` and append the occurrence ID to `duplicate_sources`. Use `--force` to file without comparison. Exact signature folding still applies when filing.
+
+For machine side-findings, `find_statedb_duplicates` searches pending `suggestion_box` messages and unfinished `impromptu_rows` and `roadmap_rows` in StateDB. It falls back to BM25 full-text scoring (default threshold 0.5) when embeddings are unavailable.
+
+To review a backlog once, call `clutch.box.sweep_duplicates` for files or `clutch.box.sweep_statedb_duplicates` for StateDB. Both preview groups by default, matching each pending item to the highest-scoring earlier survivor and breaking ties by age. With `apply=True` they count each duplicate on that survivor, link its source as `sweep:<id>` and decline it as `already-covered`.
 
 ### 9.2 Triage
 
@@ -747,7 +753,7 @@ Problems found while working are filed, not fixed in the current diff. Classes: 
 
 Triage records a `reason_code` alongside the rationale in `tombstone` and `declined` decision files. Requisition review requires the same field for `rma` rejections. The closed vocabulary in `clutch/box.py` consists of `already-covered`, `not-worth-churn`, `too-speculative`, `stale`, and `out-of-scope`. In `state.duckdb`, box resolutions store the code in the message payload and requisition reviews store it in the ticket revision.
 
-The Triage prompt embeds a `neighbors` block of nearest indexed box messages, roadmap rows and decision records; `unavailable: ...` or `none` indicates no usable neighbor evidence, never a failure. A `majority-verdict` panel on the triage route runs N member calls per message and settles from the majority verdict, breaking ties in the order `declined`, `tombstone`, `author` so a tie never authors; a non-`ok` member leaves the message pending, while infrastructure failures are dropped as in diagnosis.
+Triage receives `duplicate_count` and `duplicate_sources` as message data. The Triage prompt embeds a `neighbors` block of nearest indexed box messages, roadmap rows and decision records; `unavailable: ...` or `none` indicates no usable neighbor evidence, never a failure. A `majority-verdict` panel on the triage route runs N member calls per message and settles from the majority verdict, breaking ties in the order `declined`, `tombstone`, `author` so a tie never authors; a non-`ok` member leaves the message pending, while infrastructure failures are dropped as in diagnosis.
 
 `box dismiss <id> ...` records operator decisions without a model call; unknown IDs refuse before any message is settled.
 

@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: 150a517e
-hash: 2668ffdc3755ff2fc00ef8884d21beb2b76ec653cc087fe68624a5d3f5926cfa
+verified: 36f81378
+hash: 0af1a77805b10b7e13464d1c68e64e42cde945a3e04281897b25f655d342e9bd
 -->
 # Running ClutchWork on a host
 
@@ -54,7 +54,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `engine kill` | Yes | Ask the running engine to stop at a safe point. |
 | `engine stop` | Yes | Finish active work and exit. |
 | `ticket review` | Yes | Review the named ticket on `main`, leaving pending edits untouched. |
-| `box suggest` | Yes | File an idea into the Suggestion Box. |
+| `box suggest` | Yes | File an idea. With `index.embed`, review near-duplicates at or above `--threshold`, count one with `--duplicate-of` or skip comparison with `--force`. |
 | `box issue` | Yes | Print a prefilled GitHub new-issue link for a critical clutch bug or a process gap; submits nothing. |
 | `context suggest` | Yes | Suggest files and sections for a ticket from the index; `--require` exits 1 when none are suggested. |
 | `index build` | No | Build or refresh the project index under the writer lock. |

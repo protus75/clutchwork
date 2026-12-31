@@ -298,6 +298,8 @@ async def _settle_pass(checkout, driver, box, spec, history, pass_no, ids):
                     "class": message.message_class,
                     "summary": message.summary,
                     "origin": message.origin,
+                    "duplicate_count": getattr(message, "duplicate_count", 0),
+                    "duplicate_sources": list(getattr(message, "duplicate_sources", ())),
                     "stage": message.stage,
                     "outcome": message.outcome,
                     "retro_report_key": message.retro_report_key,

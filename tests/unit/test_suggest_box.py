@@ -4,8 +4,8 @@
 # purpose: test suggest box
 # relates: [clutch/__main__.py, clutch/box.py, tests/fakes.py]
 # owner: engine
-# verified: 9a610809
-# hash: 028fc1da080b8506ef498aff04860a1f48cfa2461f7ad29d1690f22440003acf
+# verified: 36f81378
+# hash: 8a6d53672ad07227472c418be91b9458bb206cbb623b8047c6d2fb0e867762b6
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -52,8 +52,8 @@ def test_suggest_output(monkeypatch, capsys):
     box = Mock()
     box.enqueue.side_effect = [("box-000007-abcdef12", True), ("box-000007-abcdef12", False)]
     monkeypatch.setattr(box_module, "Box", Mock(return_value=box))
-    monkeypatch.setattr(cli, "load_config", lambda *a, **kw: SimpleNamespace(state_dir=Path("/state")))
-    monkeypatch.setattr(cli, "child_env", lambda *a: {})
+    monkeypatch.setattr(cli, "load_config", lambda *a, **kw: SimpleNamespace(state_dir=Path("/state"), index=SimpleNamespace(embed=None)))
+    monkeypatch.setattr(cli, "child_env", lambda *a, **kw: {})
     monkeypatch.setattr(cli, "LocalFileSystem", FakeFileSystem)
     assert cli.main(["box", "suggest", "a distinct idea"], cwd=Path("/host"), env={}) == 0
     assert cli.main(["box", "suggest", "a distinct idea"], cwd=Path("/host"), env={}) == 0
