@@ -4,8 +4,8 @@
 # purpose: Checks the Implement spec task omits Check-owned full runs and keeps Verification and base-commit handoff rules
 # relates: [clutch/specs/__init__.py]
 # owner: clutch/specs/__init__.py
-# verified: 9be395f4
-# hash: 01f448f922fe3644d2447cbc999b7e0867e772cf95e1d62311f5cae789bd5187
+# verified: bff1b886
+# hash: 26082f6fb63f7142b6eaee64162f48c1d72925212dd6d7b2cbffd72e89b79151
 from pathlib import Path
 
 import pytest
@@ -28,7 +28,7 @@ def test_implement_task_omits_check_runs(obsolete):
 @pytest.mark.parametrize(
     "required",
     [
-        "Run lint and format only on the files the diff changes, and leave the full suites, coverage gates and base comparisons to Check, whose failures come back as retry findings.",
+        "Run lint and format only on the files the diff changes, and leave the full integration suites, coverage gates and base comparisons to Check, whose failures come back as retry findings.",
         "Run every `## Verification` command yourself as a whole command",
         "When a `## Verification` command still fails after your work, rerun the ticket's `## Verification` command exactly as written once in a base-commit git worktree",
         "Never label a failure base-red without running it on the base commit.",

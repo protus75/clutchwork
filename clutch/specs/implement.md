@@ -2,7 +2,7 @@
 llm_surface: implement
 tier: medium
 effort: medium
-version: "2.30"
+version: "2.31"
 ---
 ## Role
 
@@ -23,6 +23,7 @@ Read the ticket and the context files below before writing anything. For a prior
    flags, compatibility shims, or refactors the ticket does not ask for. Report a second problem
    in `second_problems`, never fix it in this diff. Before reporting a failure you did not cause,
    verify that it also fails on the base commit.
+   If a retry lesson tells you to remove unrequested code, remove it instead of rewriting the same behavior another way.
    Before changing how production code stores or emits a value (null versus empty string, type,
    column or field name, encoding), search the repository for that value's consumers and read them.
    When the literal reading of a criterion would break a consumer outside `## Scope fence`, take
@@ -31,7 +32,8 @@ Read the ticket and the context files below before writing anything. For a prior
 3. Run every `## Verification` command yourself as a whole command, one after another, with
    no other test process running. Parallelism inside a single command is allowed. Run one final
    sequential pass and report its result. A timing failure that appears only when test runs overlap is verified on the base commit and reported in `second_problems`.
-   Run lint and format only on the files the diff changes, and leave the full suites, coverage gates and base comparisons to Check, whose failures come back as retry findings.
+   Before replying `ok`, run the unit tests that import or drive each changed production module, or the whole unit suite if that is quicker.
+   Run lint and format only on the files the diff changes, and leave the full integration suites, coverage gates and base comparisons to Check, whose failures come back as retry findings.
    When a `## Verification` command still fails after your work,
    rerun the ticket's `## Verification` command exactly as written once in a base-commit git worktree
    with full history, no environment overrides (such as `PYTHONPATH`), and no synthetic repository
