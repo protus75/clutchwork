@@ -4,8 +4,8 @@
 # purpose: Pins the exact extension snapshot fields from observe.extension_fields and checks that every extension command argv parses with the clutch CLI parser
 # relates: [clutch/__main__.py, clutch/observe.py]
 # owner: engine
-# verified: 69d790e1
-# hash: ace3d6296f20bafc7a5e3c4c575a846960e4d14544b926a5c8073b3ff0d76f01
+# verified: 7610a88a
+# hash: 4dbd0339dc6076cea378fd6432eff7c8ade0b1d6291bd18cede3da47ac8e6520
 from clutch.observe import extension_fields
 
 
@@ -22,11 +22,6 @@ def test_extension_fields(tmp_path):
             "stop": ["engine", "stop"],
             "order": ["ticket", "order"],
             "stats": ["view", "stats", "--tree"],
-            "askDiagnose": ["prompt", "diagnose"],
-            "askReview": ["prompt", "review"],
-            "askDrafts": ["prompt", "drafts"],
-            "askDrainLoop": ["prompt", "drain-loop"],
-            "askBox": ["prompt", "box"],
         },
         "orderFlags": {"priority": "--priority", "runsBefore": "--runs-before"},
         "providerInstalls": [

@@ -630,7 +630,7 @@ class MenuEntry:
     command: str = field(kw_only=True)
 
 
-# Every emitted key lives here. Ask rules are extension-only; every other rule is a verb admission.
+# Every emitted key lives here. Copy actions are extension-only; every other rule is a verb admission.
 MENU = {
     "clutchReview": MenuEntry("ticket", review_admission, ("stem", "facts", "file_exists", "ticket"), command="clutch.ticket.review"),
     "clutchLint": MenuEntry("ticket", lint_admission, ("stem", "facts", "file_exists"), command="clutch.ticket.lint"),
@@ -639,9 +639,6 @@ MENU = {
     "clutchReject": MenuEntry("ticket", reject_admission, ("facts", "stem", "draft", "interrupted"), command="clutch.ticket.reject"),
     "clutchCopySession": MenuEntry("ticket", lambda session: Admission("admit" if session else "noop"), ("session",), extension_only=True, command="clutch.ticket.copySession"),
     "clutchCopyStem": MenuEntry("ticket", lambda section: Admission("admit"), ("section",), extension_only=True, command="clutch.ticket.copyStem"),
-    "clutchAskDiagnose": MenuEntry("ticket", lambda section: Admission("admit" if section != "merged" else "noop"), ("section",), extension_only=True, command="clutch.ticket.askDiagnose"),
-    "clutchAskDrafts": MenuEntry("ticket", lambda row_draft: Admission("admit" if row_draft else "noop"), ("row_draft",), extension_only=True, command="clutch.ticket.askDrafts"),
-    "clutchAskReview": MenuEntry("ticket", lambda section: Admission("admit" if section in ("queued", "blocked") else "noop"), ("section",), extension_only=True, command="clutch.ticket.askReview"),
     "clutchPriority": MenuEntry("ticket", order_admission, ("stem", "facts", "file_exists", "lock_holder", "ticket"), command="clutch.ticket.priority"),
     "clutchRunsBefore": MenuEntry("ticket", order_admission, ("stem", "facts", "file_exists", "lock_holder", "ticket"), command="clutch.ticket.runsBefore"),
     "clutchTriage": MenuEntry("box", triage_admission, ("id", "messages"), needs_lock=True, command="clutch.box.triage"),
@@ -687,7 +684,6 @@ def ticket_menu_inputs(ctx, facts, stems, holder, interrupted):
             stem=stem,
             facts=facts,
             draft=False,
-            row_draft=False,
             interrupted=interrupted,
             section="",
             session=False,
@@ -717,11 +713,6 @@ def extension_fields(root: Path) -> dict:
             "stop": ["engine", "stop"],
             "order": ["ticket", "order"],
             "stats": ["view", "stats", "--tree"],
-            "askDiagnose": ["prompt", "diagnose"],
-            "askReview": ["prompt", "review"],
-            "askDrafts": ["prompt", "drafts"],
-            "askDrainLoop": ["prompt", "drain-loop"],
-            "askBox": ["prompt", "box"],
         },
         "orderFlags": {"priority": "--priority", "runsBefore": "--runs-before"},
         "providerInstalls": [
@@ -961,7 +952,6 @@ def snapshot(ctx, *, merged_limit: int | None = None, resolved_box_limit: int | 
         for values in inputs.values():
             values["session"] = "sessionId" in r
             values["section"] = r["section"]
-            values["row_draft"] = r["draft"]
             values["draft"] = bool(tickets.get(r["stem"])) and tickets[r["stem"]].frontmatter.state == "draft"
         r["menu"] = row_menu("ticket", inputs, alive)
         r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]

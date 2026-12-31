@@ -5,8 +5,8 @@
 # purpose: Checks that each row's snapshot menu action states match what the real ticket and box verbs admit, across ticket states and with or without the drain lock held, and pins verb refusal and lint summary output.
 # relates: [clutch/__main__.py, clutch/box.py, clutch/config.py, clutch/git.py, clutch/journal.py, clutch/lockfile.py, clutch/observe.py, clutch/reconcile.py]
 # owner: clutch/observe.py
-# verified: bc1825a8
-# hash: 11d14710402a81db60656082c8bd2474d54895bcf9d7b2236eac3ae3ac180e24
+# verified: 7610a88a
+# hash: b46222b5b2ed1d6b3fd00addf2d26869ef104544f3e541eaf829c313753ca19f
 
 import asyncio
 from types import SimpleNamespace as NS
@@ -183,7 +183,7 @@ def test_menu_matches_verbs(world, capsys, case, run, review, order, lint):
         snap = observe.snapshot(w.ctx)
         row = next(r for r in snap["rows"] if r["stem"] == "item")
         assert set(row["menu"]) == {k for k, spec in observe.MENU.items() if spec.kind == "ticket"}
-        assert {key for key, spec in observe.MENU.items() if spec.extension_only} == {"clutchAskDiagnose", "clutchAskReview", "clutchAskDrafts", "clutchCopyStem", "clutchCopySession"}
+        assert {key for key, spec in observe.MENU.items() if spec.extension_only} == {"clutchCopyStem", "clutchCopySession"}
         inputs = verb_inputs(w, "item", row, live)
         for key, spec in observe.MENU.items():
             if not spec.extension_only:

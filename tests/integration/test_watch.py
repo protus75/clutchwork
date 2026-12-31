@@ -4,8 +4,8 @@
 # purpose: Tests the observe snapshot and watch projections: queue order, lock holder, recent steps, menu availability, badges, box rows, holds and the read-only view verbs
 # relates: [clutch/__main__.py, clutch/box.py, clutch/git.py, clutch/help.py, clutch/lockfile.py, clutch/observe.py, clutch/rework.py, clutch/seams.py]
 # owner: clutch/observe.py
-# verified: bc1825a8
-# hash: 21854ad8fc4b32752d1978bbdf005cb08d449ebf742d2b0c7555aabf726057a3
+# verified: 7610a88a
+# hash: 717f82a85a5cb2b9ecac75e5928cfc5088a17d8dab7d720bd39c23ee23faacd0
 import fcntl
 import json
 import os
@@ -814,29 +814,3 @@ def test_snapshot_review_locks_for_changed_evidence(tmp_path):
         assert row["menu"]["clutchReview"] == "on"
     finally:
         lock.release()
-
-
-def test_draft_assessment_menu_tracks_snapshot_draft(tmp_path):
-    from clutch import observe
-    from clutch.git import Git
-    from clutch.seams import SubprocessExec
-    from tests.cli_helpers import ENV, git_out
-    from tests.drain_helpers import confirmed, make_root
-
-    root = make_root(tmp_path)
-    for stem, state in (("committed-draft", "draft"), ("confirmed-ticket", "confirmed"), ("untracked-draft", "draft")):
-        path = root / "tickets" / stem / "ticket.md"
-        path.parent.mkdir(parents=True)
-        path.write_text(confirmed().replace("state: confirmed", f"state: {state}"))
-        if stem != "untracked-draft":
-            git_out(root, "add", str(path.relative_to(root)))
-    git_out(root, "commit", "-m", "tickets")
-    state = root / ".clutch/state"
-    git = Git(SubprocessExec(), env=ENV, timeout=30)
-    ctx = observe.Context(root, state, root / "config.yaml", SubprocessExec(), git, ENV)
-    rows = {row["stem"]: row for row in observe.snapshot(ctx)["rows"]}
-    assert {stem: rows[stem]["menu"]["clutchAskDrafts"] for stem in ("committed-draft", "untracked-draft", "confirmed-ticket")} == {
-        "committed-draft": "on",
-        "untracked-draft": "off",
-        "confirmed-ticket": "off",
-    }  # Raw frontmatter and always-on menus differ.
