@@ -4,8 +4,8 @@
 # purpose: Tests triage export records: labels from Box resolutions, ordering, skipping invalid or missing calls, since filter, scrubbing, and holdout.
 # relates: [clutch/config.py, clutch/redact.py, clutch/training.py]
 # owner: engine
-# verified: cb71e4f8
-# hash: 88e8a6cdec656d5f693cacbaaab44d43c1cf44505594f81e415405c025088d5e
+# verified: e40cd099
+# hash: b916b757259f941f13e30a7f84990af3f98651550ecf0e29d3309175f125bc04
 import asyncio
 import json
 from pathlib import Path
@@ -66,8 +66,8 @@ def test_labels_and_records():
     reply = '{"verdict":"author"}'
     for seq in (4, 2, 1, 3):
         store.add(seq, reply, prompt=f"prompt {seq}")
-    messages = [NS(seq=1, status="resolved", resolution=NS(kind="declined")), NS(seq=2, status="resolved", resolution=NS(kind="ticket")), NS(seq=3, status="pending", resolution=None)]
-    files, counts = export(store, kinds=("triage",), box_messages=messages)
+    messages = [NS(seq=1, status="resolved", resolution=NS(kind="declined")), NS(seq=2, status="resolved", resolution=NS(kind="ticket", link="fix-a")), NS(seq=3, status="pending", resolution=None)]
+    files, counts = export(store, kinds=("triage",), box_messages=messages, ticket_states={"fix-a": "merged"})
     rows = [json.loads(line) for line in files["triage.jsonl"].splitlines()]
     assert [(r["kind"], r["stem"], r["group"], r["run_seq"], r["label"]) for r in rows] == [
         ("triage", "triage", "triage", 1, "negative"),
@@ -78,7 +78,7 @@ def test_labels_and_records():
     assert rows[0]["messages"] == [{"role": "user", "content": "prompt 1"}, {"role": "assistant", "content": reply}]
     assert counts["triage"] == 4
     assert "triage: 4" in training.report(counts)[1]
-    assert export(store, kinds=("triage",), box_messages=messages)[0] == files
+    assert export(store, kinds=("triage",), box_messages=messages, ticket_states={"fix-a": "merged"})[0] == files
 
 
 def test_invalid_missing_since_scrub_and_holdout():

@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 3a651bf0
-hash: 0093d681fb3d6698254999112989f64f1323d560182c4fe3b3b14c85eeb4ce6a
+verified: e40cd099
+hash: 8f7f82f8b260b214d4bf77594ac0a65c6b410b8e9049d44ad76478888c757c0a
 -->
 # How ClutchWork works
 
@@ -75,7 +75,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `evidence prune --to-gb N` | yes | Take the writer lock and delete oldest eligible blobs to the target; print sizes before and after. |
 | `evidence coverage` | no | Print known-event percentages and unknown native types by provider and CLI version, and unknown-major-version skip counts. |
 | `evidence captures` | no | List ticket captures or print one by attempt and name. |
-| `training export --out DIR [--kinds implement, preference, review, diagnosis, ticket, conflict, triage ...] [--since DATE] [--holdout PCT] [--no-trajectory] [--require-records]` | no | With `--require-records`, exit 2 after export if any requested kind has no records. Triage labels reflect operator overrides of the verdict. Ticket records include an `authored_by` filter; human tickets without a linked author call are omitted. Exports labelled training records from evidence and merged commits; implement records include a tool-call trajectory unless `--no-trajectory` is set, and `file_purposes` for changed paths found in the index. |
+| `training export --out DIR [--kinds implement, preference, review, diagnosis, ticket, conflict, triage ...] [--since DATE] [--holdout PCT] [--no-trajectory] [--require-records]` | no | With `--require-records`, exit 2 after export if any requested kind has no records. Triage labels reflect operator overrides. For an `author` verdict resolved as `ticket`, export follows the resolution link in the project's `state.duckdb` records. A merged ticket gets `merged`, a rejected ticket gets `negative`, and all other states get `neutral`. If the state is unavailable, the label is `neutral` unless first-parent Git history shows the ticket merged. Ticket records include an `authored_by` filter; human tickets without a linked author call are omitted. Exports labelled training records from evidence and merged commits; implement records include a tool-call trajectory unless `--no-trajectory` is set, and `file_purposes` for changed paths found in the index. |
 | `training eval --route TIER/review --holdout FILE` | no | Replay held-out review records through the selected route and print agreement to stdout only; exit 2 if no held-out review record was scored; no journal, evidence records or engine log. |
 | `coverage map` | no | Runs `review.coverage_map.argv` and writes `<state_dir>/coverage-map.json`; exits 0 on success or 2 on refusal. |
 | `coverage gate [--gate PATH] [--report PATH] -- <argv>` | no | Runs the unit-test command, then checks its fresh coverage report against `test-gate.toml` (default report `coverage.json`; paths relative to the invocation directory). Returns the command’s nonzero exit code, or 0 on coverage pass, 1 on threshold failures, or 2 for a refusal. |

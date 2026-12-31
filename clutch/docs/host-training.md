@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to training data: turning capture on, fixed exclusions, `training export` kinds and flags, how `training eval` scores agreement, provider terms and privacy
 relates: [clutch/config.py, clutch/docs/host-contract.md, clutch/docs/host-running.md, clutch/training.py]
 owner: engine
-verified: 9aa0931a
-hash: fc208d2e064b11ade19e34fa43c2a07ae7104595b1c39f07fb17bd6df43b21c7
+verified: e40cd099
+hash: 191249b075ed85649a13247315bce909f8b6c0c5bb7165a179727202c4eaf2b6
 -->
 # Training data export and evaluation
 
@@ -23,7 +23,7 @@ The fixed always-excluded globs are `.env*`, `*.pem`, `*.key`, and `id_*`; `excl
 
 ## Export
 
-Run `clutch training export --out DIR`. The kinds are `implement`, `preference`, `review`, `diagnosis`, `ticket`, `conflict`, and `triage`. Use `--require-records` to exit 2 after writing the report and files if any requested kind has no records. Use `--since` to filter by date, `--holdout PCT` to split by ticket and write the held-out stems, and `--no-trajectory` to omit implement trajectories. Run `clutch index build` first to add `file_purposes` to implement records for indexed changed files; a missing or stale index may omit the field. Triage labels reflect operator overrides of the verdict. Ticket records carry `authored_by` (`human` or `author`) so you can filter them. See the [host run guide](host-running.md) for the verb row.
+Run `clutch training export --out DIR`. The kinds are `implement`, `preference`, `review`, `diagnosis`, `ticket`, `conflict`, and `triage`. Use `--require-records` to exit 2 after writing the report and files if any requested kind has no records. Use `--since` to filter by date, `--holdout PCT` to split by ticket and write the held-out stems, and `--no-trajectory` to omit implement trajectories. Run `clutch index build` first to add `file_purposes` to implement records for indexed changed files; a missing or stale index may omit the field. Triage labels reflect operator overrides. For an `author` verdict resolved as `ticket`, export follows the resolution link in the project's `state.duckdb` records. A merged ticket gets `merged`, a rejected ticket gets `negative`, and all other states get `neutral`. If the state is unavailable, the label is `neutral` unless first-parent Git history shows the ticket merged. Ticket records carry `authored_by` (`human` or `author`) so you can filter them. See the [host run guide](host-running.md) for the verb row.
 
 ## Evaluate a review route
 

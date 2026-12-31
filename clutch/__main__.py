@@ -1196,7 +1196,7 @@ def _parser() -> argparse.ArgumentParser:
         "export",
         summary="export training records",
         does="Export labelled training records, including implement trajectories unless --no-trajectory is given and file_purposes when indexed paths match.",
-        reads="Config, evidence, first-parent git commits, the optional index and box messages for triage.",
+        reads="Config, evidence, first-parent git commits, the optional index and, for triage labels, box messages and linked ticket states in state.duckdb.",
         writes="Requested JSONL files and optional holdout list under --out, replaced whole.",
         lock="None.",
         exits="0 on success; 2 when disabled, refused, or --require-records finds a requested kind empty.",
@@ -2470,10 +2470,23 @@ def main(
         file_index = training.index_files(index.index_dir(repo, env=env), checkout.fs.size)
         from clutch.box import Box
 
+        ticket_states = training.ticket_states(default_db_path(env), checkout.fs.size, repo) if "triage" in args.kinds else {}
         box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages() if "triage" in args.kinds else ()
         files, counts = asyncio.run(
             training.render(
-                store, checkout.git, repo, redactor, config.training_data, checkout.fs.read_bytes, args.kinds, args.holdout, args.trajectory, args.since, index=file_index, box_messages=box_messages
+                store,
+                checkout.git,
+                repo,
+                redactor,
+                config.training_data,
+                checkout.fs.read_bytes,
+                args.kinds,
+                args.holdout,
+                args.trajectory,
+                args.since,
+                index=file_index,
+                box_messages=box_messages,
+                ticket_states=ticket_states,
             )
         )
         for name, data in files.items():

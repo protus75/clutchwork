@@ -5,7 +5,7 @@ import hashlib
 import json
 import re
 import shlex
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 import duckdb
 from pydantic import TypeAdapter, ValidationError
@@ -53,6 +53,25 @@ def index_files(index_dir, size, connect=duckdb.connect):
         for path, ticket in touches:
             tickets.setdefault(path, set()).add(ticket)
         return {path: (purpose or "", frozenset(tickets.get(path, ()))) for path, purpose in files}
+    except duckdb.Error:
+        return {}
+    finally:
+        conn.close()
+
+
+def ticket_states(database, size, repo, connect=duckdb.connect):
+    """Read the exported project's ticket states without creating or updating the database."""
+    try:
+        size(database)
+        conn = connect(str(database), read_only=True)
+    except OSError, duckdb.Error:
+        return {}
+    try:
+        rows = conn.execute(
+            "SELECT t.stem, t.state FROM tickets t JOIN projects p ON t.project_id = p.id WHERE p.root_path = ? AND t.stem IS NOT NULL AND t.state IS NOT NULL",
+            [str(Path(repo).resolve())],
+        ).fetchall()
+        return dict(rows)
     except duckdb.Error:
         return {}
     finally:
@@ -167,7 +186,21 @@ def _identity(start, keys, stem, label, kind):
 
 
 async def render(
-    store, git, repo, redactor, config, read_bytes, kinds=("implement", "preference", "review", "diagnosis"), holdout=0, trajectory=True, since=None, *, only=None, index=None, box_messages=()
+    store,
+    git,
+    repo,
+    redactor,
+    config,
+    read_bytes,
+    kinds=("implement", "preference", "review", "diagnosis"),
+    holdout=0,
+    trajectory=True,
+    since=None,
+    *,
+    only=None,
+    index=None,
+    box_messages=(),
+    ticket_states=None,
 ):
     counts = dict(implement=0, preference=0, review=0, diagnosis=0, ticket=0, conflict=0, triage=0, dropped=0, skipped=0, heldout=0)
     records = {kind: [] for kind in kinds}
@@ -323,6 +356,7 @@ async def render(
             }
             records["ticket"].append((record, []))
     if "triage" in records and "triage" not in held_set:
+        states = ticket_states or {}
         messages = {message.seq: message for message in box_messages}
         for run, _, _, key, start in _calls(store, keys, "triage"):
             if key.split("/")[1] != "triage" or (since and start.clock.wall_start[:10] < since):
@@ -337,7 +371,17 @@ async def render(
                 label = "neutral"
                 if message is not None and message.status == "resolved":
                     expected = "ticket" if verdict == "author" else verdict
-                    label = "merged" if message.resolution.kind == expected else "negative"
+                    if message.resolution.kind != expected:
+                        label = "negative"
+                    elif verdict != "author":
+                        label = "merged"
+                    else:
+                        stem = message.resolution.link
+                        state = states.get(stem)
+                        if state == "merged" or (state is None and stem in merged):
+                            label = "merged"
+                        elif state == "rejected":
+                            label = "negative"
                 record = {
                     **_identity(start, [key], "triage", label, "triage"),
                     "messages": [{"role": "user", "content": prompt}, {"role": "assistant", "content": reply}],
