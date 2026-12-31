@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.10.0 - 2026-12-31
+- observe-prune-removed-ask-menu: Commit `45b1df091` removed the duplicate prompt-launcher commands (`clutch.ticket.askDiagnose`, `clutch.ticket.askDrafts`, `clutch.ticket.askReview`, `clutch.askDrainLoop`, and `clutch.box.discuss`) from `vscode-clutchwork/package.json`, `vscode-clutchwork/extension.js`, and `clutch/help.py::COMMANDS`, but left their corresponding entries in `clutch/observe.py::MENU` (`clutchAskDiagnose`, `clutchAskDrafts`, `clutchAskReview`) and `clutch/observe.py::extension_fields` (`askDiagnose`, `askReview`, `askDrafts`, `askDrainLoop`, `askBox`).
+
 ## 0.9.0 - 2026-12-31
 - wire-unified-serve-entrypoint: Wire `UnifiedServe` (`clutch/unified_serve.py`) and `clutch/pipeline.py` into the production `clutch service`, `clutch engine serve`, and `clutch_engine_start` MCP entrypoints so registered workspace projects and DuckDB `impromptu` / `roadmap` queues are dispatched and executed end-to-end by the global daemon, without breaking legacy file-backed `clutch engine serve` checkouts or existing service/HTTP-viewer tests.
 - implement-run-module-unit-tests: Implement keeps replying `ok` after editing a production module in a way that breaks unit tests outside the ticket's fence that exercise that module, leaving Check to catch the regression only in the next stage (retro/73 finding `box-001237-517af078`).
