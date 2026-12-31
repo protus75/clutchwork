@@ -1,0 +1,155 @@
+$ uv run pytest -q -p clutch.testguard tests/unit/test_menu_admission.py tests/unit/test_verdict_menu_parity.py --tb=short -q
+bringing up nodes...
+bringing up nodes...
+
+...............FFFFFFFFFFFF                                              [100%]
+=================================== FAILURES ===================================
+_______________ test_snapshot_matches_verdict[queued-expected1] ________________
+[gw17] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+__________ test_snapshot_matches_verdict[interrupted-queue-expected6] __________
+[gw2] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+________ test_snapshot_reads_one_porcelain_and_shared_graphs[20-False] _________
+[gw14] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_menu_admission.py:220: in test_snapshot_reads_one_porcelain_and_shared_graphs
+    snap = observe.snapshot(ctx)
+           ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+______________ test_snapshot_matches_verdict[awaiting-expected3] _______________
+[gw19] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+_________ test_snapshot_reads_one_porcelain_and_shared_graphs[1-True] __________
+[gw15] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_menu_admission.py:220: in test_snapshot_reads_one_porcelain_and_shared_graphs
+    snap = observe.snapshot(ctx)
+           ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+________________ test_snapshot_matches_verdict[draft-expected0] ________________
+[gw16] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+_______________________ test_reject_commits_and_journals _______________________
+[gw6] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:162: in test_reject_commits_and_journals
+    assert world.row("queued")["menu"]["clutchReject"] == "on"
+           ^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+_______________ test_snapshot_matches_verdict[parked-expected2] ________________
+[gw18] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+_______________ test_snapshot_matches_verdict[running-expected8] _______________
+[gw4] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+_________ test_snapshot_reads_one_porcelain_and_shared_graphs[1-False] _________
+[gw13] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_menu_admission.py:220: in test_snapshot_reads_one_porcelain_and_shared_graphs
+    snap = observe.snapshot(ctx)
+           ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+________________ test_snapshot_matches_verdict[retry-expected4] ________________
+[gw0] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+_____________ test_snapshot_matches_verdict[interrupted-expected5] _____________
+[gw1] linux -- Python 3.14.6 /home/djp/source/clutch/.venv/bin/python3
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:136: in test_snapshot_matches_verdict
+    menu = w.row(stem)["menu"]
+           ^^^^^^^^^^^
+/home/djp/source/clutch/tests/unit/test_verdict_menu_parity.py:104: in row
+    return next((r for r in observe.snapshot(ctx)["rows"] if r["stem"] == stem), None)
+                            ^^^^^^^^^^^^^^^^^^^^^
+/home/djp/source/clutch/clutch/observe.py:967: in snapshot
+    r["next"] = [COMMANDS[MENU[key].command] for key, value in r["menu"].items() if value == "on"]
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   KeyError: 'clutch.ticket.askDiagnose'
+=========================== short test summary info ============================
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[queued-expected1]
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[interrupted-queue-expected6]
+FAILED tests/unit/test_menu_admission.py::test_snapshot_reads_one_porcelain_and_shared_graphs[20-False]
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[awaiting-expected3]
+FAILED tests/unit/test_menu_admission.py::test_snapshot_reads_one_porcelain_and_shared_graphs[1-True]
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[draft-expected0]
+FAILED tests/unit/test_verdict_menu_parity.py::test_reject_commits_and_journals
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[parked-expected2]
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[running-expected8]
+FAILED tests/unit/test_menu_admission.py::test_snapshot_reads_one_porcelain_and_shared_graphs[1-False]
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[retry-expected4]
+FAILED tests/unit/test_verdict_menu_parity.py::test_snapshot_matches_verdict[interrupted-expected5]
+dev: `uv run pytest -q -p clutch.testguard tests/unit/test_menu_admission.py tests/unit/test_verdict_menu_parity.py --tb=short -q` failed
