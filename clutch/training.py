@@ -22,6 +22,8 @@ from clutch.tickets import Source, read_tolerant, stem_findings, ticket_path
 
 NOTICE = "Notice: model outputs come from third-party providers whose terms may restrict training other models on them. Check each provider's terms before training on this export."
 _SECRET = re.compile(r"AKIA[A-Z0-9]{16}|-----BEGIN [^\n]*PRIVATE KEY-----|Bearer\s+[A-Za-z0-9._~+/=-]{20,}")
+EVAL_SURFACES = ("review", "triage")
+_TRIAGE_VERDICTS = ("author", "tombstone", "declined")
 _NEGATIVE = {"logic", "acceptance", "scope", "leak"}
 
 
@@ -364,7 +366,7 @@ async def render(
             try:
                 reply = _reply_text(store, key, start)
                 verdict = json.loads(reply)["verdict"]
-                if verdict not in ("author", "tombstone", "declined"):
+                if verdict not in _TRIAGE_VERDICTS:
                     raise ValueError("invalid verdict")
                 prompt = store.get_blob(start.prompt.blob).decode()
                 message = messages.get(run)
@@ -436,19 +438,36 @@ async def render(
     return files, counts
 
 
-async def evaluate(records, llm, tier):
+def _eval_verdict(text):
+    try:
+        reply = json.loads(unwrap_fence(text))
+    except ValueError:
+        return None
+    return reply.get("verdict") if isinstance(reply, dict) else None
+
+
+async def evaluate(records, llm, tier, surface="review"):
+    if surface not in EVAL_SURFACES:
+        raise ValueError(f"unsupported eval surface: {surface}")
+    verdicts = _TRIAGE_VERDICTS if surface == "triage" else ("approve", "snag", "rma")
     counts = dict(total=0, agree=0, disagree=0, unparsed=0)
     for record in records:
-        result = await llm.call(LLMRequest(surface="review", rendered=record["messages"][0]["content"], tier=tier, effort="medium", subject=f"eval-{counts['total'] + 1}", worktree=None))
+        if surface == "triage":
+            if record.get("label") not in ("merged", "negative"):
+                continue
+            target = _eval_verdict(record["messages"][1]["content"])
+            if target not in verdicts:
+                continue
+            should_match = record["label"] == "merged"
+        else:
+            target = "snag"
+            should_match = record["label"] == "negative"
+        result = await llm.call(LLMRequest(surface=surface, rendered=record["messages"][0]["content"], tier=tier, effort="medium", subject=f"eval-{counts['total'] + 1}", worktree=None))
         counts["total"] += 1
-        try:
-            reply = json.loads(unwrap_fence(result.text))
-        except ValueError:
-            reply = None
-        verdict = reply.get("verdict") if isinstance(reply, dict) else None
-        if verdict not in ("approve", "snag", "rma"):
+        verdict = _eval_verdict(result.text)
+        if verdict not in verdicts:
             counts["unparsed"] += 1
-        elif (verdict == "snag") == (record["label"] == "negative"):
+        elif (verdict == target) == should_match:
             counts["agree"] += 1
         else:
             counts["disagree"] += 1

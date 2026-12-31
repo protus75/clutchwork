@@ -4,8 +4,8 @@
 # purpose: test main training group
 # relates: [clutch/__main__.py]
 # owner: clutch/__main__.py
-# verified: ee052b47
-# hash: 472a97df33fe16d2e62dc7122bb58bef84ee07712fcf0ec8f9fadb6a8cc24d24
+# verified: 967b18a2
+# hash: 4442aebda2bf634ec819463d84c89a976ad6ab69801e69113d73e3c93039a857
 from pathlib import Path
 
 import pytest
@@ -47,7 +47,7 @@ def test_eval_parser():
     assert (args.training_verb, args.route, args.holdout) == ("eval", "medium/review", Path("h.txt"))
 
 
-@pytest.mark.parametrize("route", ["medium/triage", "review", "bogus/review"])
+@pytest.mark.parametrize("route", ["medium/bogus", "review", "bogus/review"])
 def test_eval_bad_route(route):
     # Rules out accepting unsupported surfaces, missing tiers or unknown tiers.
     with pytest.raises(SystemExit):

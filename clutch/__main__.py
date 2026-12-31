@@ -1236,11 +1236,13 @@ def _parser() -> argparse.ArgumentParser:
     backup_run.add_argument("--evidence", action="store_true", help="Include raw blobs and call records")
     backup_run.add_argument("--dry-run", action="store_true", help="Preview records without writing backup state or uploading")
     backup_run.add_argument("--data-dir", type=Path, metavar="PATH", help="Override the per-user data directory")
+    from clutch.training import EVAL_SURFACES
+
     training = sub.add_parser(
         "training",
-        help="export training data and evaluate review routes",
-        description="Export training data and evaluate review routes from local evidence. Subcommands: export, eval.",
-        epilog="Examples:\nclutch training export --out training-data\nclutch training eval --route medium/review --holdout training-data/holdout.txt",
+        help="export training data and evaluate review and triage routes",
+        description="Export training data and evaluate review and triage routes from local evidence. Subcommands: export, eval.",
+        epilog="Examples:\nclutch training export --out training-data --kinds review triage --holdout 100\nclutch training eval --route medium/review --holdout training-data/holdout.txt\nclutch training eval --route high/triage --holdout training-data/holdout.txt",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     training_sub = training.add_subparsers(dest="training_verb", required=True)
@@ -1274,15 +1276,15 @@ def _parser() -> argparse.ArgumentParser:
     evaluation = _command(
         training_sub,
         "eval",
-        summary="score a review route against held-out records",
-        does="Replay held-out review prompts and print agreement with recorded negative or neutral labels.",
-        reads="Config, holdout stems, evidence and first-parent git commits; calls the selected model route.",
+        summary="score a review or triage route against held-out records",
+        does="Replay held-out review or triage prompts and print verdict agreement. Triage skips neutral labels.",
+        reads="Config, holdout stems, evidence and first-parent git commits. Triage also reads Box messages and state.duckdb. Calls the selected model route.",
         writes="Report to stdout only; no journal, evidence records or engine log.",
         lock="None.",
-        exits="0 on success; 2 when disabled, the route is invalid, the holdout is unreadable, provider setup fails or no held-out review record was scored.",
-        examples=["clutch training eval --route medium/review --holdout training-data/holdout.txt"],
+        exits="0 on success; 2 when disabled, the route is invalid, the holdout is unreadable, provider setup fails or no held-out review or triage record was scored.",
+        examples=[f"clutch training eval --route medium/{surface} --holdout training-data/holdout.txt" for surface in EVAL_SURFACES],
     )
-    evaluation.add_argument("--route", choices=[f"{tier}/review" for tier in TIERS], required=True)
+    evaluation.add_argument("--route", choices=[f"{tier}/{surface}" for tier in TIERS for surface in EVAL_SURFACES], required=True)
     evaluation.add_argument("--holdout", type=Path, required=True)
     coverage = sub.add_parser(
         "coverage",
@@ -2562,8 +2564,14 @@ def main(
             except (OSError, UnicodeError) as exc:
                 raise runner.Refusal(f"cannot read holdout {args.holdout}: {exc}", "pass a readable UTF-8 holdout file from training export") from None
 
+            tier, surface = args.route.split("/")
+            ticket_states = training.ticket_states(default_db_path(env), checkout.fs.size, repo) if surface == "triage" else {}
+            box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages() if surface == "triage" else ()
+
             async def evaluation():
-                files, _ = await training.render(store, checkout.git, repo, redactor, config.training_data, checkout.fs.read_bytes, kinds=("review",), only=only)
+                files, _ = await training.render(
+                    store, checkout.git, repo, redactor, config.training_data, checkout.fs.read_bytes, kinds=(surface,), only=only, box_messages=box_messages, ticket_states=ticket_states
+                )
                 session = build_control(checkout).providers
                 try:
                     # Eval must not reconstruct or fire journal-backed timers.
@@ -2571,18 +2579,16 @@ def main(
                     problems = await llm.preflight()
                     if problems:
                         raise ProviderSetupError("; ".join(problems))
-                    return await training.evaluate((json.loads(line) for line in files["review.jsonl"].splitlines()), llm, args.route.split("/")[0])
+                    return await training.evaluate((json.loads(line) for line in files[f"{surface}.jsonl"].splitlines()), llm, tier, surface=surface)
                 finally:
                     await session.close()
 
             counts = asyncio.run(evaluation())
             print(training.report_eval(counts))
             if counts["agree"] + counts["disagree"] == 0:
-                raise runner.Refusal("no held-out review record was scored", "run training export with --kinds review and --holdout PCT, then pass its holdout.txt")
+                raise runner.Refusal(f"no held-out {surface} record was scored", f"run training export with --kinds {surface} and --holdout PCT, then pass its holdout.txt")
             return 0
         file_index = training.index_files(index.index_dir(repo, env=env), checkout.fs.size)
-        from clutch.box import Box
-
         ticket_states = training.ticket_states(default_db_path(env), checkout.fs.size, repo) if "triage" in args.kinds else {}
         box_messages = Box(config.state_dir / BOX_DIR, checkout.fs).messages() if "triage" in args.kinds else ()
         files, counts = asyncio.run(

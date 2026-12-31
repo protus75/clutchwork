@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to training data: turning capture on, fixed exclusions, `training export` kinds and flags, how `training eval` scores agreement, provider terms and privacy
 relates: [clutch/config.py, clutch/docs/host-contract.md, clutch/docs/host-running.md, clutch/training.py]
 owner: engine
-verified: 690cd7b0
-hash: d3c5ad61edbadbc38055e91dbabe56e925f7071bf734db7f5c9d2db8094a178f
+verified: 24f6b5f6
+hash: 02c8e780c835898de171775b8557513c914e6d166e06258798115c88894c57ce
 -->
 # Training data export and evaluation
 
@@ -27,9 +27,12 @@ Run `clutch training export --out DIR`. The kinds are `implement`, `preference`,
 
 ## Evaluate a review route
 
-Run `clutch training eval --route medium/review --holdout FILE` with the holdout file from export. Only the review lens is supported; tiers are `low`, `medium`, `high` and `max`. Eval rebuilds review records for those stems and calls the route with each recorded prompt.
+Run `clutch training eval --route medium/review --holdout FILE` or `clutch training eval --route medium/triage --holdout FILE` with the `holdout.txt` from export. Both routes accept tiers `low`, `medium`, `high` and `max`. Eval rebuilds records for the held-out stems and sends each eligible prompt to the selected route.
 
-A recorded label is negative for logic, acceptance, scope or leak findings, and neutral otherwise. Agreement means the model replies `snag` exactly when the label is negative; `approve` and `rma` agree with neutral labels. Replies without a valid JSON verdict count as unparsed, never as agreement. The agreement fraction is agreements divided by all records (zero for no records, when the run exits 2). Eval also exits 2 when no held-out review record received a parsed verdict. The report prints total, agree, disagree and unparsed counts to stdout only; eval writes no journal, evidence records or engine log.
+- **Review** labels logic, acceptance, scope or leak findings as negative and other records as neutral. A `snag` agrees with a negative label. An `approve` or `rma` agrees with a neutral label.
+- **Triage** requires the stem `triage` in the holdout file. Eval reads Box resolutions and project ticket states as export does. It skips `neutral` records and invalid recorded verdicts. A reply of `author`, `tombstone` or `declined` agrees when it matches the recorded verdict on a `merged` label or differs on a `negative` label.
+
+Eval prints total, agree, disagree, unparsed and agreement to stdout. Agreement divides agreements by all replayed prompts, including replies without a valid JSON verdict. With no prompts, agreement is zero. Eval exits 2 if no held-out record received a valid verdict. It writes no journal, evidence records, engine log or `state.duckdb` changes.
 
 ## Google Drive backup
 

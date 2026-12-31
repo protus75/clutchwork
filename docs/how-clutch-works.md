@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 690cd7b0
-hash: a045b0786e68469952c0bcddae70d5952802531372af91a6e04499e9305cb7c0
+verified: 24f6b5f6
+hash: e8044227ed9df58593c5e2f00aaa1fb9abb05c6fa76cc9c2746c0962c6afc9e1
 -->
 # How ClutchWork works
 
@@ -80,7 +80,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `backup probe` | no | Check rclone, its config and remote folder access. |
 | `backup run` | no | Append new training records. Use `--dry-run` to preview, `--data-dir PATH` to select the store and `--evidence` to include raw blobs and calls. |
 | `training export --out DIR [--kinds implement, preference, review, diagnosis, ticket, conflict, triage ...] [--since DATE] [--holdout PCT] [--no-trajectory] [--require-records]` | no | With `--require-records`, exit 2 after export if any requested kind has no records. Triage labels reflect operator overrides. For an `author` verdict resolved as `ticket`, export follows the resolution link in the project's `state.duckdb` records. A merged ticket gets `merged`, a rejected ticket gets `negative`, and all other states get `neutral`. If the state is unavailable, the label is `neutral` unless first-parent Git history shows the ticket merged. Ticket records include an `authored_by` filter; human tickets without a linked author call are omitted. Exports labelled training records from evidence and merged commits; implement records include a tool-call trajectory unless `--no-trajectory` is set, and `file_purposes` for changed paths found in the index. |
-| `training eval --route TIER/review --holdout FILE` | no | Replay held-out review records through the selected route and print agreement to stdout only; exit 2 if no held-out review record was scored; no journal, evidence records or engine log. |
+| `training eval --route TIER/<review\|triage> --holdout FILE` | no | Replay held-out review or triage prompts and print agreement to stdout. Triage skips neutral labels. Eval exits 2 if no record was scored and writes no journal, evidence, engine log or state database. |
 | `coverage map` | no | Runs `review.coverage_map.argv` and writes `<state_dir>/coverage-map.json`; exits 0 on success or 2 on refusal. |
 | `coverage gate [--gate PATH] [--report PATH] -- <argv>` | no | Runs the unit-test command, then checks its fresh coverage report against `test-gate.toml` (default report `coverage.json`; paths relative to the invocation directory). Returns the command’s nonzero exit code, or 0 on coverage pass, 1 on threshold failures, or 2 for a refusal. |
 | `host antigravity [--plugin-dir PATH] [--workspace]` | no | Install the global Antigravity plugin or write workspace skills. `--verify` checks the installed plugin. |
