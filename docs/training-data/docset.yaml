@@ -1,0 +1,26 @@
+schema: clutch.docset/1.0
+canonical:
+  path: plan.md
+  facets:
+    type: plan
+    audience: developer
+    tone: default
+  sections:
+    training-data-capture-plan: ce1ae5a0cad72ff05201560953c322f268bdd6e08ae1d9bb33ac6f19858729fa
+    status: 49adb3b2705739654df49ac59ad4b1596ae3d921791ad02b6fd5c4366a6c67d7
+    roadmap: 79fc887ef64283c164746645e7524c34258456e5e2db14d88dca2693eb675698
+    why-clutch-data-is-unusually-good-training-data: 8145ee294f4111bb2f303ef39065f38fedd23ed06bd8d6aaea3d6042a26bee72
+    current-state: 8a295756cc236cab12eb4fad733cdee1a31260b6edf53939e659881d2368e1a9
+    departures-from-the-design-record: 3fe1d7f0a873b55b198b659fce7f8e0af30b3213a43fb906676a3a3e40bb8a8a
+    target-design: b3164f2dc4c018a07fc28059e69bd48287cc4c102a00491d53490abc82c9696d
+    1-config-experimental: f634ffb47c7dc13a1317fe70b30bf716be9d4f88fb97e9f4a027c92ac63987f8
+    2-the-attempt-manifest: 57847c3bb54154c9b39831020fe2520e22f3ad0b5797062224075509d2450f8c
+    3-export-training-records: e5b85a9f62bed172785edd57b783ae7ae6b762e5219ecc6b4a78ec15851e3f04
+    4-the-flywheel-how-a-host-uses-it: f9b8723c8eeabdeb6c5b571d7890f54603e152b6f65f1318022916286b384585
+    rights-and-privacy: 82c77b13c440663789d30388c2176d6effbf733ffdae97c972c0a23a5e72f135
+    where-each-piece-lives: 1a0ee74ac7d65015f331565c2497fa021345418668846ee564a9d27fd7467fc4
+    ticket-breakdown: 1029d1c6e2b326580afcb168a14b1260b10ae2b82baeae04f82beb1500869a14
+    risks: fcbbeffdcbc5d555295781e71889580efc0525da172d402418b8d896621e0278
+    open-decisions: 7d97130daa9d6de631985a95ef3c8f5ba0dd3b740cd5e8e1fc170484572b3997
+derived: []
+render_artifacts: []

@@ -4,8 +4,8 @@ kind: plan
 purpose: Document agent: plan
 relates: [CHANGELOG.md, clutch/docs/host-authoring.md, clutch/docs/host-running.md, clutch/specs/doc/facets/type/roadmap.md, docs/boundary-contract-plan.md, docs/document-agent/audience/ai.md, docs/document-agent/audience/developer.md, docs/document-agent/audience/non-technical.md, docs/document-agent/audience/student.md, docs/document-agent/audience/technical.md, docs/document-agent/audience/user.md, docs/document-agent/format/html.md, docs/document-agent/format/markdown.md, docs/document-agent/format/pdf.md, docs/document-agent/review/AutomatableReview.md, docs/document-agent/review/BuildItReview.md, docs/document-agent/review/CompressionReview.md, docs/document-agent/review/CutReview.md, docs/document-agent/review/KillReview.md, docs/document-agent/review/evidence/OutcomeReview.md, docs/document-agent/review/evidence/SeedPlanDiagnosis.md, docs/document-agent/theme/dark.css, docs/document-agent/theme/dark.md, docs/document-agent/theme/light.css, docs/document-agent/theme/light.md, docs/document-agent/tone/default.md, docs/document-agent/tone/examples.md, docs/document-agent/type/api.md, docs/document-agent/type/architecture.md, docs/document-agent/type/blog.md, docs/document-agent/type/overview.md, docs/document-agent/type/plan.md, docs/document-agent/type/release-notes.md, docs/document-agent/type/seed.md, docs/document-agent/type/spec.md, docs/document-agent/type/whitepaper.md, docs/evidence-trail-plan.md, docs/how-clutch-works.md, docs/roadmap.md, docs/training-data-plan.md]
 owner: engine
-verified: a62763fc
-hash: 26a15082f684ea13a75eed8ef102e972b495930d0ef2f7206bc6c5eaae8cf2ca
+verified: 62c9d789
+hash: 6d69238cb92541ce608feb8a5ecd4c7fbfc8d3d5a9a67fcac72154e38b9d41c3
 -->
 # Document agent: plan
 
@@ -109,7 +109,7 @@ The first-pass Type prompts below are design examples. Their project references 
 | [API](type/api.md) | The [boundary-contract plan](../boundary-contract-plan.md) defines the producer and consumer contract. A named phase gives the [Buildability dry run](review/BuildItReview.md) a scope for writing stubs from the reference alone. |
 | [Spec](type/spec.md) | [Compression and fidelity review](review/CompressionReview.md) preserves RFC 2119 force (`MUST`/`SHOULD`/`MAY`), headings, protected regions, and unresolved differences, and suggests missing/conflicting obligation qualifications. Section 5 defines promotion. |
 | [AI rule](type/ai-rule.md) | Always-loaded agent rule files (`CLAUDE.md`, `AGENTS.md`, nested rules), separated from Specs/Contracts (`kind: rule` vs. `kind: spec`). Audited by [RuleReview.md](review/RuleReview.md) for `< 200 lines` / `< 8 KB` budget, `0.0`--`1.0` force ranking, gate redundancy, discoverability, peer parity, and scoping. |
-| [Whitepaper](type/whitepaper.md) | The [evidence trail](../evidence-trail-plan.md) and [training-data plan](../training-data-plan.md) distinguish captured observations, derived records, outcome labels, and proposed evaluations. |
+| [Whitepaper](type/whitepaper.md) | The [evidence trail](../evidence-trail/plan.md) and [training-data plan](../training-data/plan.md) distinguish captured observations, derived records, outcome labels, and proposed evaluations. |
 | [Blog](type/blog.md) | Section 5 governs fidelity when changing audience. For a run narrative, [How Clutch works](../how-clutch-works.md) identifies the artifacts that support claims about what happened. |
 | [Release notes](type/release-notes.md) | The [changelog](../../CHANGELOG.md) identifies release entries. [How Clutch works](../how-clutch-works.md) distinguishes a local release tag from publication. |
 
@@ -144,7 +144,7 @@ docs/plans/parallel-tickets/
   reviews/2026-11-13-scope.md     # review report
 ```
 
-`docset.yaml` (schema `clutch.docset/1.0`, strict writer and tolerant reader, as in `docs/evidence-trail-plan.md` §5):
+`docset.yaml` (schema `clutch.docset/1.0`, strict writer and tolerant reader, as in `docs/evidence-trail/plan.md` §5):
 
 ```yaml
 schema: clutch.docset/1.0
@@ -182,9 +182,9 @@ Internal surfaces are engine execution planes (provider routing, scratch-directo
 
 - The call runs with its working directory set to a fresh scratch directory under `state_dir/doc-scratch/<call>/`. That directory holds only the files the role is allowed to see: the document for a panelist; the document and the panel reports for a synthesis; the original and the draft for a fidelity auditor.
 - Claude gets `--tools Read Grep Glob LS` scoped to that directory, and Codex gets `--sandbox read-only` with that directory as its working directory. The adapter's `writes` decision (`req.surface in WRITING_SURFACES`, `clutch/providers.py:321`; `WRITING_SURFACES = {"implement"}` at line 29) stays false because no `doc_*` surface is a writing surface. A new `isolated` field on `LLMRequest` (`clutch/llm.py:15`) selects the scratch directory as the working directory, a third source beside the worktree (writing calls) and the repo (`providers.py:338`).
-- No conduct file is loaded: the scratch directory has no `CLAUDE.md` or `AGENTS.md`, by design, since a panelist must see only the document. The evidence record says so (`isolated: true`, `conduct_file: null`, `repo: null`; `docs/evidence-trail-plan.md` §2), so a reader can tell these calls from every other call.
+- No conduct file is loaded: the scratch directory has no `CLAUDE.md` or `AGENTS.md`, by design, since a panelist must see only the document. The evidence record says so (`isolated: true`, `conduct_file: null`, `repo: null`; `docs/evidence-trail/plan.md` §2), so a reader can tell these calls from every other call.
 - The prompt names no other agent, no prior run, and no review history. No earlier report from the doc set's `reviews/` directory is ever placed in a panelist's scratch directory. That prevents anchoring, as the owner's prompts require.
-- The scratch directory is removed after the call, and the evidence record (`docs/evidence-trail-plan.md`) keeps what the call saw.
+- The scratch directory is removed after the call, and the evidence record (`docs/evidence-trail/plan.md`) keeps what the call saw.
 
 Reply gates (fail closed, with re-prompting as the driver does now):
 
@@ -257,7 +257,7 @@ verdicts: [SELF-CONTAINED, GAPS-FIXABLE, NOT SELF-CONTAINED]
    - an **oracle ledger**: for every acceptance criterion, how a machine decides it (`test`, `command`, `path-exists`, `lint`, `none`). `none` means a person has to decide;
    - a **human-gate ledger**: every step the agent could not hand to an agent, in closed classes: `credential` (accounts, keys, payment), `external` (third-party approval, hardware, a service that does not exist yet), `judgment` (taste, UX feel, legal, business priority), `data` (inputs the document assumes but nothing produces), `irreversible` (a production action with no rollback);
    - an **invented-decisions ledger**, with BuildIt's classes, so the two lenses can be compared directly.
-2. **Mechanical stage, with no model.** The engine writes each ticket set into a scratch `tickets/` directory and runs the real ticket checks that `clutch lint` runs (`validate_ticket`, then `lint_findings`, both in `clutch/tickets.py`) on every ticket. The checks cover the grammar, required sections, the fence covering every carried path, `Depends on` naming tickets in the set, and acyclic ordering. When the document belongs to an existing host repo, `## Context` entries are also resolved against that repo. Results per ticket, plus counts (tickets, criteria by oracle class, estimated fence overlap from `docs/parallel-tickets-plan.md` §2), go to the synthesis as facts. `--deep` also runs `requisition_review` on each ticket. It is expensive and opt-in.
+2. **Mechanical stage, with no model.** The engine writes each ticket set into a scratch `tickets/` directory and runs the real ticket checks that `clutch lint` runs (`validate_ticket`, then `lint_findings`, both in `clutch/tickets.py`) on every ticket. The checks cover the grammar, required sections, the fence covering every carried path, `Depends on` naming tickets in the set, and acyclic ordering. When the document belongs to an existing host repo, `## Context` entries are also resolved against that repo. Results per ticket, plus counts (tickets, criteria by oracle class, estimated fence overlap from `docs/parallel-tickets/plan.md` §2), go to the synthesis as facts. `--deep` also runs `requisition_review` on each ticket. It is expensive and opt-in.
 3. **1 synthesis.** It re-reads the document, then ranks:
    - human gates found by 3/3 and then 2/3 agents (verified against the text; a gate the document does settle goes to FINDABILITY);
    - criteria with oracle `none` that several agents reached for the same deliverable;
@@ -287,7 +287,7 @@ verdicts: [SELF-CONTAINED, GAPS-FIXABLE, NOT SELF-CONTAINED]
 | Catches that the other misses | interface and data-shape gaps, contradictions between passages | unverifiable criteria, human-only steps, work that cannot be split into tickets under the diff budget, unclear ordering |
 | Misses | whether the result can be checked or run unattended | design gaps the authors filled from the authoring guide's defaults |
 | Cost | 4 calls | 4 calls + one lint per ticket (+ requisition reviews with `--deep`) |
-| Can be checked against reality later | by OutcomeReview, by hand | by `docs/training-data-plan.md` data: predicted gates and ticket counts against the journal's actual parks, confirms, and attempts |
+| Can be checked against reality later | by OutcomeReview, by hand | by `docs/training-data/plan.md` data: predicted gates and ticket counts against the journal's actual parks, confirms, and attempts |
 
 Run BuildIt first. Automatable assumes the decisions are settled, so its findings on an unsettled document mostly repeat BuildIt's gaps. The full prompt is in [AutomatableReview.md](review/AutomatableReview.md).
 
@@ -370,7 +370,7 @@ Whether packaging document-agent workflows as a plugin helps:
 
 ## Ticket breakdown
 
-Each ticket puts its tests in new files (`docs/parallel-tickets-plan.md` §7).
+Each ticket puts its tests in new files (`docs/parallel-tickets/plan.md` §7).
 
 | # | Stem | Kind | P | Depends on | Content |
 |---|---|---|---|---|---|

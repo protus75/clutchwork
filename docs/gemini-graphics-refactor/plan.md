@@ -4,8 +4,8 @@ kind: plan
 purpose: Gemini provider and graphics ticket kind: refactor plan
 relates: []
 owner: engine
-verified: d7719818
-hash: a56c9f6fdc548bddc6f2810de7cba06a72274b265a82c8d1a5d24f61cfb16490
+verified: 62c9d789
+hash: 13de8b86997c561f4a6f1b5c3edbd8e13511f2ad8db8c1bce2f42f911df1a023
 -->
 # Gemini provider and graphics ticket kind: refactor plan
 
@@ -17,7 +17,7 @@ The Gemini provider, including `GeminiAdapter` in `clutch/providers.py`, has mer
 
 ## Roadmap
 
-Part A (`gemini-provider`) merged in release 0.3.0 (`docs/roadmap.md` row 32). Part B is release 0.4.0 (rows 49-55): seven tickets, depending on `closed-sets-single-owner` (row 19), which gives the kind set one home before this plan adds a member to it. What needs this plan: `evidence-normalize-gemini` (`docs/evidence-trail-plan.md` ticket 5) merged in row 33 with the A0 agent capture as its fixture. Shared files: `graphics-render-check` and the parallel plan's `conflict-discard-rerun` both bump `clutch/specs/implement.md`; this plan's ticket runs first (roadmap decision 8). Render commands run through `run_host_command`, under the parallel plan's host-command lock (decision 10). The judge's `graphics.judge_samples` majority is the `majority-verdict` combiner of `docs/stage-panels-plan.md` (decision 14); B5 moves onto it when that plan lands in 0.5.0 and until then carries its own per-row majority. Shared budget: `graphics-kind` adds 9 bytes (`|graphics`) to CORE_TEMPLATE (decision 5). New dependencies ship as optional extras (decision 18), never in core.
+Part A (`gemini-provider`) merged in release 0.3.0 (`docs/roadmap.md` row 32). Part B is release 0.4.0 (rows 49-55): seven tickets, depending on `closed-sets-single-owner` (row 19), which gives the kind set one home before this plan adds a member to it. What needs this plan: `evidence-normalize-gemini` (`docs/evidence-trail/plan.md` ticket 5) merged in row 33 with the A0 agent capture as its fixture. Shared files: `graphics-render-check` and the parallel plan's `conflict-discard-rerun` both bump `clutch/specs/implement.md`; this plan's ticket runs first (roadmap decision 8). Render commands run through `run_host_command`, under the parallel plan's host-command lock (decision 10). The judge's `graphics.judge_samples` majority is the `majority-verdict` combiner of `docs/stage-panels-plan.md` (decision 14); B5 moves onto it when that plan lands in 0.5.0 and until then carries its own per-row majority. Shared budget: `graphics-kind` adds 9 bytes (`|graphics`) to CORE_TEMPLATE (decision 5). New dependencies ship as optional extras (decision 18), never in core.
 
 **Risk the agent capture must retire first.** Part B's image mode assumes Gemini CLI can call an image model headlessly and write the result to a file. If A0 shows it cannot, image generation needs the `kind: api` provider client that `CLUTCH_PLAN.md` §18.2 defers to "the first configured `kind: api` provider". That trigger would then have fired, and an `api-provider-client` ticket (image models only, no new surfaces) joins 0.4.0 ahead of `image-candidates-select`. The plan is written for the CLI case; the api case changes only where the image call is made, not the grading.
 
@@ -80,7 +80,7 @@ These three facts fix the roles in Part B: an image model generates (Implement),
   - System settings are the top-precedence layer, so nothing in `~/.gemini/settings.json` or a workspace `.gemini/settings.json` can widen the grant or move the conduct file. The operator never edits a file in their home directory.
 - **Conduct file.** Gemini reads `AGENTS.md`, the curated subset for non-Claude CLIs. `routed_conduct_paths` (`providers.py:128-132`) already selects `AGENTS.md` for any provider not named `claude` or `qwen`, so no code change; add a test.
 - **Failure classes.** Extend `FAILURE_MARKERS` (`providers.py:37`) with Gemini's quota and rate wording (for example `RESOURCE_EXHAUSTED`, `quota exceeded`, 429). It is a shared allowlist, so the additions must not misclassify claude or codex output; the existing classifier tests cover that.
-- **Watchdog.** A third branch in `clutch/watchdog.py` for Gemini's `tool_use` and `tool_result` ids and `result` stats, so stall detection and token metering work. (`docs/evidence-trail-plan.md` later moves all three branches onto the normalizers; roadmap decision 13.)
+- **Watchdog.** A third branch in `clutch/watchdog.py` for Gemini's `tool_use` and `tool_result` ids and `result` stats, so stall detection and token metering work. (`docs/evidence-trail/plan.md` later moves all three branches onto the normalizers; roadmap decision 13.)
 - **Live view.** A `live_call` branch for the pnpm shim's `node .../@google/gemini-cli/...` process, labelled `gemini <model>`.
 - **Guide.** New `clutch/docs/host-gemini.md`: what it is, install (`pnpm add -g @google/gemini-cli@latest`), log in or export `GEMINI_API_KEY`, declare it, `clutch probe gemini`, route it, limits (free-tier rate limits, `quota_window_minutes`), and which models generate images and which judge them. The `docs` verb lists it as a fifth guide.
 
@@ -191,7 +191,7 @@ Both modes share the criteria forms, the visual review, and the sign-off rule. T
 
 #### B2. Check for `mode: command` (`graphics-render-check`)
 
-- Check runs the render command at the branch head through `stages.run_host_command`, so it is spooled like a Verification command and, once `docs/parallel-tickets-plan.md` ships, runs under the one host-command lock. It prints exactly one JSON object, `{"render_result": "ok", "artifacts": [...]}`, and exits 0. Like `regression_result`, any other stdout, extra keys, or a disagreeing exit code is refused. `{"render_result": "error"}` means a missing prerequisite and never counts as success.
+- Check runs the render command at the branch head through `stages.run_host_command`, so it is spooled like a Verification command and, once `docs/parallel-tickets/plan.md` ships, runs under the one host-command lock. It prints exactly one JSON object, `{"render_result": "ok", "artifacts": [...]}`, and exits 0. Like `regression_result`, any other stdout, extra keys, or a disagreeing exit code is refused. `{"render_result": "error"}` means a missing prerequisite and never counts as success.
 - The engine checks that the listed artifacts are exactly the declared ones, each exists, is non-empty, and has content matching its extension (PNG header, SVG/XML root, HTML).
 - The artifacts are copied into the attempt directory (`tickets/<stem>/attempts/<n>/render/`) so the visual reviewer and the operator can open them.
 - The host owns the renderer: a Playwright screenshot script, `mmdc` for Mermaid, `dot` for Graphviz. The engine runs only the command, which keeps it free of a browser dependency.
@@ -287,7 +287,7 @@ The thresholds in B4 and the rubric wording in B5 are guesses until measured. Fo
 
 ## Ticket breakdown
 
-Future tickets. None are authored yet. Each is written with `clutch new`, then `clutch lint` until clean, then `clutch review` until approved, with its tests in new files (`docs/parallel-tickets-plan.md` §7).
+Future tickets. None are authored yet. Each is written with `clutch new`, then `clutch lint` until clean, then `clutch review` until approved, with its tests in new files (`docs/parallel-tickets/plan.md` §7).
 
 | # | Stem | Kind | P | Depends on | Content |
 |---|---|---|---|---|---|

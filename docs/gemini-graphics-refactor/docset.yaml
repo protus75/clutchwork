@@ -1,0 +1,37 @@
+schema: clutch.docset/1.0
+canonical:
+  path: plan.md
+  facets:
+    type: plan
+    audience: developer
+    tone: default
+  sections:
+    gemini-provider-and-graphics-ticket-kind-refactor-plan: 6be38dec32ca0f6aa44faeec2e272a8f989dedf8f1208a2a3253ed92aa40e829
+    status: b1639221b0b1ac99f20e17a079ae29d1284f7a14a2c5c29b11a80513f6d1267b
+    roadmap: f176b71bbdfc16709687ecb6bc56752727cf2b169a9724a5de64d2b70e2a406a
+    part-a-gemini-cli-provider: 40224e85dfd829cbc47d2f0bc79e920d52bd304aa260766210f2b27c09c218eb
+    current-state: 157f76d0c60ceda988eba798fa73a20d3ca14dcaf4a6876481584a4b46c37600
+    config-no-schema-change-for-the-provider: fc244c90cb739d5b0903abb6353d3727d030e0163482d894986bf312d4d12461
+    owner-supplied-model-notes-2026-11-14-a0-confirms-them: 4d50f55469e1dc9732edcb3a3feda7dae98ada5f098656a3d029ba0dc60c4aab
+    target-design: 48e8f195b56fd0baae63e7c1a083040a6ad2316f8062bdf8f76a72f5cf76b554
+    prerequisite-agent-capture-a0: 9a59cabe497da51f1e9e8da2c005bd03338dcbee77cb2f113b88622635c7a14a
+    fence-ticket-gemini-provider: f6a59dbf955baf006f904b9574ff501825e2fb6d3a45c06e3d33470d3ab42e5f
+    part-b-graphics-ticket-kind: 457af5182e38835202982fc3dde7c7102d99e305ccfc02c352a18f3497ece81a
+    current-state-2: 444947a2a36ea5a7cf922e0f1f34ba7977960718a0a68222b4e8a22cbdc62825
+    scope-of-graphics: 711485ea11c9dd84c06fc1efe2413e185bddd017bb8441f3a5122c28148127e9
+    target-design-2: 9f52a2fe2799a58b1f11ee542b779afd06e5ec1223c925e53e6b174df75ff160
+    b1-grammar-and-authoring-graphics-kind: 8bd15a7b574b110a0ce91339394a7fc55f980d92ae971ba8749446715deb2034
+    b2-check-for-mode-command-graphics-render-check: 6b96d10e5cbb5114a1a74d1f55148a9a7743bcf824342b162466bd6555698b53
+    b3-routing-by-ticket-kind-route-kinds-filter: 81a97a48e446ed5f697c3ba3960ea5038b189d86dbe85565e62f3c22925b8f96
+    b4-layer-1-deterministic-checks-image-quality-gate: dc592733168c8fd867643a06c99aaadfce0dcef75d0afb82d98e180a77fd0b55
+    b5-layer-2-the-vision-model-judge-visual-review-surface: 6a612b0ae99d5a220d6ab523ada776a6672317136c8ca8eb4d6422051fd40cfa
+    b6-layer-3-candidates-selection-and-the-undecided-park-image-candidates-select: 37fa54a48575e2a0d0793550716d8a66260c6bf61f38921188d6b8511a4f1b2d
+    b7-calibration-before-trust-visual-review-baseline: a422f5b32364f7f06adbb04089cb3333b8f75ef528eeab7ef99ae982e1dc8fc1
+    b8-spec-updates: ac13376b63e844a7f1b7baeca969a0e72ad8e92e1e1637203b6e8d19622337b8
+    where-each-rule-lives: 1612f914df33d0ea74102c4b7a20c4fd8e32194a64de296550b640b0d7844248
+    ticket-breakdown: 7e87c320dca15321ac6600091a30855653ce811d0d8a26e88bc412badd92cff0
+    risks: ec7e722e9259c63d949e62166da11f5a3581dc6c9b739166894b27df575f7808
+    open-decisions: d46c2eb1e21b4f83a701a0610a16a37a5f12091f69119a5902396497966a3f27
+    sources: aab297bc0dac0390614e2ba6b8fda9e79c9bfff0f9bf6cc8691f88fb125a221a
+derived: []
+render_artifacts: []

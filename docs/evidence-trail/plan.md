@@ -4,14 +4,14 @@ kind: plan
 purpose: Cross-provider evidence trail: plan
 relates: [clutch/llmeffect.py]
 owner: clutch/llmeffect.py
-verified: 8e7d48f5
-hash: 96c32b116bd7fe6e8d9712105cb728e1f61bdf09b8cfeb0090c31e855e0c6b0d
+verified: 62c9d789
+hash: a1b4f87059acf61e3fba83f064cecdfe150b97f94bfb5ccbd0ffbadc1764f155
 -->
 # Cross-provider evidence trail: plan
 
 Every model call clutch makes leaves one evidence record with the same shape, whichever provider served it. The record keeps the provider's raw output byte for byte, wraps it in an envelope of facts only clutch knows (what was asked, by which route, against which tree, at what time), and adds a normalized event view that a versioned normalizer derives from the raw bytes. The schema is versioned and open for extension. Because the raw bytes are always kept, any field a later schema version needs can be recovered from records written before anyone knew to ask for it.
 
-This is the lower layer of `docs/training-data-plan.md`. That plan's attempt manifest lives in the store defined here; its export reads the records defined here.
+This is the lower layer of `docs/training-data/plan.md`. That plan's attempt manifest lives in the store defined here; its export reads the records defined here.
 
 ## Status
 
@@ -76,7 +76,7 @@ What clutch kept at that baseline:
     start.json                        # written at spawn
     end.json                          # written at exit, kill, or timeout
     normalized/<normalizer-id>.json   # derived, rebuildable, may hold several versions
-  attempts/<stem>/<run_seq>/<attempt>.json   # written by docs/training-data-plan.md §2
+  attempts/<stem>/<run_seq>/<attempt>.json   # written by docs/training-data/plan.md §2
 ```
 
 `start.json` is written before the process starts, so a call that crashes, hangs, or is killed still leaves a record. A `start.json` with no `end.json` is itself evidence (the engine died mid-call). This layout replaces `spools/providers/`: there is one capture path, not two, and every reader (harvest's event tail at `clutch/runner.py:463-465`, diagnosis, the watchdog's tail) moves to it in the same change. The per-attempt `spools/<stem>/<attempt>/` (prompt, output, check output) is untouched by this plan.
@@ -210,7 +210,7 @@ Not recorded: values of environment variables, files the agent read (they are in
 
 ### 7. Redaction
 
-Raw bytes pass through the existing redactor before hashing, through `CliAdapter.invoke`, which replaced the `spools/providers/` writer in row 29. `_scrub_event` (`providers.py:398`) already scrubs decoded strings inside JSON events; the same applies to `args` and blobs in normalized events. The training-data export scrub (`docs/training-data-plan.md` §3) still runs on top. Hashing after redaction means a configured secret never reaches the blob store, not even as a hash of the original text.
+Raw bytes pass through the existing redactor before hashing, through `CliAdapter.invoke`, which replaced the `spools/providers/` writer in row 29. `_scrub_event` (`providers.py:398`) already scrubs decoded strings inside JSON events; the same applies to `args` and blobs in normalized events. The training-data export scrub (`docs/training-data/plan.md` §3) still runs on top. Hashing after redaction means a configured secret never reaches the blob store, not even as a hash of the original text.
 
 ## Where each piece lives
 
@@ -229,7 +229,7 @@ Raw bytes pass through the existing redactor before hashing, through `CliAdapter
 
 ## Ticket breakdown
 
-Each ticket puts its tests in new files (`docs/parallel-tickets-plan.md` §7).
+Each ticket puts its tests in new files (`docs/parallel-tickets/plan.md` §7).
 
 | # | Stem | Kind | P | Depends on | Content |
 |---|---|---|---|---|---|
@@ -237,12 +237,12 @@ Each ticket puts its tests in new files (`docs/parallel-tickets-plan.md` §7).
 | 2 | `evidence-envelope` | feature | P2 | `evidence-store` | `start.json` and `end.json` from `CliAdapter.invoke`, arrival times and rusage through the exec seam, tree ids through `git.py`, CLI version probe, `call_key` on stage events. Move every reader of `spools/providers/` to the new path and delete the old writer (no dual path). Cause fix for the P0. Release 0.3.0. |
 | 3 | `evidence-normalize-codex` | feature | P2 | `evidence-store` | Codex normalizer and golden fixture. The fixture pins whether `input_tokens` includes `cached_input_tokens`. Release 0.3.0. |
 | 4 | `evidence-normalize-claude` | feature | P2 | `evidence-store` | Claude normalizer and golden fixture. qwen uses it, flagged `unverified` until a qwen fixture exists. Release 0.3.0. |
-| 5 | `evidence-normalize-gemini` | feature | P3 | `evidence-store`, `gemini-provider` | Gemini normalizer and fixture, from the agent capture in `docs/gemini-graphics-refactor-plan.md` A0. Release 0.3.0. |
+| 5 | `evidence-normalize-gemini` | feature | P3 | `evidence-store`, `gemini-provider` | Gemini normalizer and fixture, from the agent capture in `docs/gemini-graphics-refactor/plan.md` A0. Release 0.3.0. |
 | 6 | `evidence-verbs` | feature | P3 | `evidence-envelope`, 3, 4 | `show`, `schema`, `renormalize`, `coverage`. Release 0.5.0. |
 | 7 | `spools-onto-evidence-store` | chore | P3 | `evidence-envelope` | The per-attempt `spools/<stem>/<attempt>/` (prompt, output, check output) move into the store as blobs referenced from the call and attempt records; harvest, diagnosis, and every spool reader follow; `spools/` is deleted. One capture path. Release 0.5.0 (decided 2026-11-14). |
 | 8 | `one-parser-per-provider` | chore | P3 | 3, 4, 5 | `CallMeter` (`clutch/watchdog.py`), `Parsed` (`clutch/providers.py`), and `live_call` (`clutch/observe.py`) read the normalized events and the envelope's `provider` block; the adapter `parse` methods and the watchdog's per-provider branches go. Release 0.5.0, after a release of real traffic and a coverage report that maps nearly every event (decided 2026-11-14). |
 
-`Runs before`: `contention-authoring-rules` (roadmap row 13) before every ticket here. Tickets 3 and 4 touch separate files and could run in parallel under `docs/parallel-tickets-plan.md` once it ships.
+`Runs before`: `contention-authoring-rules` (roadmap row 13) before every ticket here. Tickets 3 and 4 touch separate files and could run in parallel under `docs/parallel-tickets/plan.md` once it ships.
 
 ## Risks
 

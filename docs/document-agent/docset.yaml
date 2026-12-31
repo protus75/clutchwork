@@ -1,0 +1,39 @@
+schema: clutch.docset/1.0
+canonical:
+  path: plan.md
+  facets:
+    type: plan
+    audience: developer
+    tone: default
+  sections:
+    document-agent-plan: 0f9cc431ea23053a60a6395ef35043922f795aa07a46181c7dabd33309993a06
+    status: 7bf94fe2873094241936706eaf3ae92f83c93e75eb79cad9fe220e76428acc36
+    roadmap: 7577931ccee0c71d80017a6bfebbdd3a96e2c95bcfe236727b97e5dd209214e6
+    what-it-is-for: bf4b2b3f7bce848afe4f6f809610c3c61f7d55b1a4a8c7e968318d1debf5745e
+    current-state: c39effdf6469a29e3c48484ece84aaf6e35b1686bbd1db5a741c7d4ba86aed55
+    departures-from-the-design-record: 7073214300e9cbbf9eef73dd9532900a6db87be70e983b54dafc7ae782ee1c02
+    target-design: b3164f2dc4c018a07fc28059e69bd48287cc4c102a00491d53490abc82c9696d
+    1-dimensions-triggers-and-tag-named-files: 5157f54ba3192fa99bd88e0622fa690f5d2e9ca197b846d6a62b1ef8f85c1b87
+    11-tag-named-direct-lookup-by-key: 94414d2ebc6a16b0e31e80fbd96831fa97eb4d5e847ef437f77d69a74e9c88c7
+    12-trigger-dimension-separate-from-internal-surfaces: 959bd3cf8520ec0fbaf189066d0f40e30178b6ab25bd8b8f236f690d0126b8d6
+    13-content-and-render-facets: 7d4e8d67bf1474798350edb8bb9ede4578a903d5acf11019cac853543dd6659f
+    2-doc-sets-one-canonical-document-and-its-derived-versions: 2e1c45ac59a8510ec21f8802fc4e190472fa6ea702675066851373cb379c7a66
+    3-surfaces-and-isolation: 9f1050731fe42367e1920a1ced76acbc81444f03a4e1af33faf406c420ec37e4
+    4-review-lenses: 93e687fc0537fd7baad48cf29a7bd7fddf430c83bd3f4afc4a6bb5ac62ddbe32
+    41-lens-catalog-from-the-owners-prompts: b4ba3b546a6c2f520e4543826af90b1e6b00f05bc85bef99a1dafc05090307bf
+    42-lens-facet-format: 2b0c23ebb112d99ffb43db11e013b42b5e182ec167b980c0d90a411760680ba5
+    43-the-ai-automatable-lens-and-how-it-compares-with-buildit: a2ab49560643f1d33d95b7c0b99c7b3a46cf313559c5fcc6e5cb202ad5503634
+    44-later-evidence-lenses: c82b6f0b189c4a1839d90b80b0d7370c63d8e84c69b5d89dc8956e0419d5fdc4
+    5-fold-back-review-dispositions-and-fidelity: 2b0f802006e16d94d2083e37b44947ead14b640ecc28c707b317142dc4f06dd7
+    6-guided-drafting-from-chat-to-a-plan: 9c6e5f004065739f0417a09abd9c093ceeda94ce5765b01a890ef03187fae6fa
+    7-plans-and-seeds-lead-to-tickets: 35dfee3d6b2bcacc97c3c09971939598bdb0e52df23df8b10a6772ab85c3a729
+    8-render: 5b4b40f1b4ac23a3f5851c84f7fe7ea843a15c2da60ea5bb1f2eddf7aa531bfa
+    9-config: b7f3d4f85fdf16a5f1ee21fc5cfd6faae614d5f4c8b5ff08013a8c7c2b72e46d
+    10-plugin-surface-evaluation: 3b9ec0e4992b200ff390f9905fc54174836167bb9e88e0f6b8032ab1cb5ea0bb
+    where-each-piece-lives: 8007bf28ab28e82dc6cf0a2592664776ecb8c581fa11650ee6c795682afb9d7a
+    ticket-breakdown: 95c3514f705d06ca07dbc9812c19ce6a9be09f2f4b57c744791151edfc694497
+    risks: 53331b6d444713f4d6d2c6e0c573586c34002c99ef1f10b81ee5fb5149eedd90
+    open-decisions: 126b7623898c620ac0562445b7d2de5221d0b5686075ccb51b36baf60404de3f
+    appendix-draft-automatablereview-prompt: 5a6ea7594a34bc453fc1f6b881fb42f05afe664cc1b23184f228cf038b4b9ca1
+derived: []
+render_artifacts: []

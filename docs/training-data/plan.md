@@ -4,12 +4,12 @@ kind: plan
 purpose: Training data capture: plan
 relates: [clutch/runner.py]
 owner: clutch/runner.py
-verified: 8e7d48f5
-hash: 04f42933d153fc8702c7ff66fd8024eb894a6f0241408dfaa3201e6ab76424da
+verified: 62c9d789
+hash: 8eb652021cf246ee0f66d50f48a862c8f10e04b43c060f9a8d0939502c16820a
 -->
 # Training data capture: plan
 
-Turn what clutch's model runs produce into training records. The evidence store (`docs/evidence-trail-plan.md`) already keeps every model call; this plan adds the attempt-level record (the full diff before a worktree is deleted), an export verb that turns the journal, git history, and the store into labelled training records, and an eval verb that scores a local model against held-out records. A host that runs clutch on its own project accumulates examples of its own work: tickets, attempts, rejections, review findings, fixes, and the code that finally merged. With those it can train or tune a local model that takes over part of its future work.
+Turn what clutch's model runs produce into training records. The evidence store (`docs/evidence-trail/plan.md`) already keeps every model call; this plan adds the attempt-level record (the full diff before a worktree is deleted), an export verb that turns the journal, git history, and the store into labelled training records, and an eval verb that scores a local model against held-out records. A host that runs clutch on its own project accumulates examples of its own work: tickets, attempts, rejections, review findings, fixes, and the code that finally merged. With those it can train or tune a local model that takes over part of its future work.
 
 The aim is a flywheel, not a replacement model. A few hundred tickets will not train a general coding model. They are enough for retrieval over past work, and for tuning a small model on narrow, high-volume tasks (triage, ticket review, first-pass code review), where the host's own conventions matter more than general skill.
 
@@ -56,7 +56,7 @@ Gaps that matter for training data:
 | Record says | This plan | Why |
 |---|---|---|
 | §18.1 refuses "the AI audit trail layer (trajectories, reward vectors, preference pairs, training exports)" and says it returns "as projections over the journal" | Preference pairs and training exports, built as projections over the journal, git, and the evidence store | The owner chose on 2026-11-13 to build the flywheel. Export is a projection in the §18.1 sense: it is rebuilt from the sources and never becomes an authority. The one new durable thing, the attempt diff, is kept because it cannot be rebuilt once the worktree is gone |
-| §18.1 and D9 refuse a blob store | This plan adds no store; it writes attempt manifests into the evidence store, whose departure is declared in `docs/evidence-trail-plan.md` | One declaration, in the plan that owns the store |
+| §18.1 and D9 refuse a blob store | This plan adds no store; it writes attempt manifests into the evidence store, whose departure is declared in `docs/evidence-trail/plan.md` | One declaration, in the plan that owns the store |
 
 `CLUTCH_PLAN.md` stays frozen. The tickets update `docs/how-clutch-works.md` §10.1 and the config table, and `clutch/docs/host-contract.md`.
 
@@ -72,7 +72,7 @@ training_data:          # experimental; off by default
 
 - A new `TrainingData` model in `clutch/config.py`, added to `Config` with default `TrainingData()`, so existing configs load unchanged.
 - `exclude` adds to a fixed list of globs that are always excluded (`.env*`, `*.pem`, `*.key`, `id_*`). It cannot remove entries from that list (fail closed).
-- Retention is not here. The evidence store's `evidence.max_gb` (`docs/evidence-trail-plan.md` §1) bounds the whole store, attempt manifests included, whether or not training is enabled.
+- Retention is not here. The evidence store's `evidence.max_gb` (`docs/evidence-trail/plan.md` §1) bounds the whole store, attempt manifests included, whether or not training is enabled.
 - What the switch gates (roadmap decision 2): the attempt manifest with its full diff, `training export`, and `training eval`. Call envelopes and raw provider output are captured for every call regardless, because diagnosis and harvest read them. When `enabled` is false, `export` and `eval` refuse with the paved road "set training_data.enabled: true; only attempts after that carry a diff".
 
 ### 2. The attempt manifest
@@ -85,10 +85,10 @@ The evidence store holds one record per model call (`evidence/calls/`). This pla
 ```
 
 - Fields: `stem`, `run_seq`, `attempt`, `base_sha`, `head_sha`, the blob id of the full attempt diff (`git diff <base>..<head>` through `git.py`, with excluded paths removed), blob ids for each Check command output, the call keys the attempt made, the terminal outcome and reason, the review verdict and findings, and the `engine_version` and spec versions carried by the calls.
-- Blobs go into the store's content-addressed `blobs/` (`docs/evidence-trail-plan.md` §1), so a diff shared between retries is stored once. Everything passes the redactor before hashing, as every store write does.
+- Blobs go into the store's content-addressed `blobs/` (`docs/evidence-trail/plan.md` §1), so a diff shared between retries is stored once. Everything passes the redactor before hashing, as every store write does.
 - The manifest is written through the store's strict writer (`clutch.evidence.attempt/1.0`) and read by its tolerant reader; schema rules are the evidence plan's §5.
 - A failed write is logged to the engine log and never fails or blocks the terminal, like harvest.
-- Written on every terminal, including `gate_failed`, `premise_failed`, `rejected`, and the conflict discard-and-rerun from `docs/parallel-tickets-plan.md` §5 step 3, because those are the negative examples.
+- Written on every terminal, including `gate_failed`, `premise_failed`, `rejected`, and the conflict discard-and-rerun from `docs/parallel-tickets/plan.md` §5 step 3, because those are the negative examples.
 
 ### 3. Export: training records
 
@@ -139,7 +139,7 @@ clutch never trains a model and never sends data anywhere. It provides three thi
 
 ## Ticket breakdown
 
-Each ticket puts its tests in new files (`docs/parallel-tickets-plan.md` §7). Release 0.5.0.
+Each ticket puts its tests in new files (`docs/parallel-tickets/plan.md` §7). Release 0.5.0.
 
 | # | Stem | Kind | P | Depends on | Content |
 |---|---|---|---|---|---|

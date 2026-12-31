@@ -1,0 +1,28 @@
+schema: clutch.docset/1.0
+canonical:
+  path: plan.md
+  facets:
+    type: plan
+    audience: developer
+    tone: default
+  sections:
+    parallel-ticket-runs-plan: 04e012addbd0b66b86a1fe96273e42ab27584e0c94ddee1ee34e410f1166e4d6
+    status: 8ac90c02c661561dc4bac57ac02a6f2fec7bf601eea258b32a8c7eb172e4cfc9
+    roadmap: ff1ebd58e8013a1981c8a362a8776d1fe2a0e5c7e2e80d4642c1f5fd3b0a591b
+    current-state: 6b2770ef0ea51866e134c958c33bca489533f22f1204113a0baf9c41f49f758b
+    departures-from-the-design-record: e02a39fad6149511f8eaac73f028abb39b82344b1348889dbaf0f8a7a312d2ef
+    target-design: b3164f2dc4c018a07fc28059e69bd48287cc4c102a00491d53490abc82c9696d
+    1-config-experimental: 9e015c6a727ecfde9337b19c4ed50eedee6441c05e31ae7d4c6982879146a8f4
+    2-overlap-check-at-dispatch: 8c84c14968211554801fcadee1e10cedd3a9a223d998f6a9c3c289d6ba96c429
+    3-ordering-fill-free-slots-by-longest-chain: c5024c9574ccdddd20788c2eef165629fde9367ca44cc505b232659bc5c05caa
+    4-several-runs-at-once-in-serve: bac219bf0a67176ad31ef86c3a7ba8b34d514a022dc3707a6b0e6b7d1066f362
+    5-merge-queue-three-conflict-steps: a54fdc79dc653940ff518b27197273c0979acb3908d5c25a7fd939da55ce11d0
+    6-what-a-discarded-run-passes-on: 96550d3f61c56449f4b8fc5974884d751456d8a330957f3eddf8703ac06eb9d1
+    7-contention-rules-small-tests-small-tickets: aa8fbe88697e806438a7125a4f9908a70371c35e219abbaf889f1120bb6ecb28
+    8-measurement: c0d9fff620986ebadf59140ff3f2f67078a9a0e2a3330dde56e4ecf1fc75524b
+    where-each-rule-lives: 41317c12178fb0ca18973bbfc2b4fac649112317603516354e9ee35c9795f050
+    ticket-breakdown: 667b9dc162e54469efcd81f9e46121f24dac74dcc300e9e8e1683b269f9e3510
+    risks: fb98a19a03f20f0189832c37973e4e32d163400687ce76a68d288b631f9b509a
+    open-decisions: 5cc17e2bf82e250c71c8a943a1c23d92b64aa7b6d16e336baa1c367a7832c387
+derived: []
+render_artifacts: []

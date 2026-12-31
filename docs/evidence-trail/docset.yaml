@@ -1,0 +1,28 @@
+schema: clutch.docset/1.0
+canonical:
+  path: plan.md
+  facets:
+    type: plan
+    audience: developer
+    tone: default
+  sections:
+    cross-provider-evidence-trail-plan: 61ab3ea25e5f20e7de839a3c34d30ac8adeac435b89d67bee4fae00e8ca6d1b0
+    status: c582f4d99e0991b663860768bc278b6eda436e4cd83d09e8ddf28f25f3396d50
+    roadmap: 470d5c5b298fe487b2dbe9d277f060451c3c2d144d18b3b49f250950b6c3c8b5
+    principles: 93e37dc63069e019d84c236c0f8fae254e48a52e986747c283a286c3e90a3f64
+    current-state: 278bb7241e591c28ec3106596965e0657673735d97dc73c042d64813a42c9018
+    departures-from-the-design-record: 16a896f4c136c5d0e4b5f3b72b9204df921db7772de24265d7b3ba01c8c4958a
+    target-design: b3164f2dc4c018a07fc28059e69bd48287cc4c102a00491d53490abc82c9696d
+    1-record-layout: 72f31110c1df44518d0cb55c201cba61fb5c1b4a13a0311453440a7c735a67b6
+    2-envelope-schema-clutchevidencecall-version-10: 0c347b869db0b6803d12cba8b34fb9d50b505634a69320e7ccac105f8acf720a
+    3-normalized-events-clutchevidenceevents-version-10: 481ad3f538f7ffd8789dad7b7343696e6c2a7e47771e90c7ee3526d91f4d7c9d
+    4-tokens-and-cost-across-providers: 992a172e7b3748e705b5a866b254ceb196af542e9a6873ffbbdc611304886de3
+    5-versioning-and-extension: 09c836795471df2fc21fcc44fa784fc91c0bd510c5fb0adcb2cba54425c9e255
+    6-what-is-deliberately-over-recorded: cb9a3a98557c868809cf3a553a840cdecf73d2c649c2474690ad99fe697e309f
+    7-redaction: 30d27e57d35cae5d7a4fb4b10ed43145781a9136a3e2a0a6005da41cc45626ff
+    where-each-piece-lives: 9722033bc7738b84d912959a69fa9c53f0dda9799972971b225f344ce356a10f
+    ticket-breakdown: fc331a14eaea62b8240ce3ace535b6a8b6decbfcb358bb48ff75c5b6ce2aac7c
+    risks: 4c81559b835f8b5c7b1d478d94b9434e026e8a33b9a1f3e76a4ea28f977a5c25
+    open-decisions: 76e046a11ebc3acdf2a07fc3bf8a22cfb6e7f0f087a32c95a2f531ca373fe6c6
+derived: []
+render_artifacts: []

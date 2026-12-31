@@ -1,0 +1,25 @@
+schema: clutch.docset/1.0
+canonical:
+  path: plan.md
+  facets:
+    type: plan
+    audience: developer
+    tone: default
+  sections:
+    upstream-issue-verb-plan: b1f963afaf0ef5dc5cfd9963e64a8f8626f4b6dd658bd022ffd79fcf159b659f
+    status: 2a778b6fff1fba28c4df1fa405d185975abd4c596f9c4415c2a1a22648b0f548
+    roadmap: 6f188270e897c209252796702c4c20ec2a5d8594786d8bcb62e499f5d3d5dfeb
+    not-the-suggestion-box: 31382afcd6bb6c294ee448eecbad82b0b9a6dc420563d06fd099f62f1ddf27a9
+    critical-classes: e0a897cd435acb468448527dadfe9d8ee2ef07a57fefdc428857a1481267a239
+    current-state: ccfdfa0edef2ba8e019854142abe6aa4421e63397ad6a0502a196acf3066b8a6
+    target-design: b3164f2dc4c018a07fc28059e69bd48287cc4c102a00491d53490abc82c9696d
+    the-verb: a2558bc86228ab082b8f874dba3dc598c7fd44fb1373a3b5ba878a30e1ea0c51
+    privacy: 84c30177e54408394d379289eafaa5f759ed2a9660167da3c2a9395feec2c6b2
+    host-shared-rule-core_template: 059bd9d890fc625e05fbf9845aaf741e188d3284ddb953a349bed1d4312172e2
+    documentation: 1e8c6efbac3cc0389647b08fc88bd19db01c3debb580fee4523f5d85c2bf87c3
+    vs-code-extension-not-in-v1: aab760ae96f6461f8a22e3ced4d3762d65345f945401ee8dc7768ca2ce20d29f
+    prerequisite-agent-capture: ad423c8a67ef84be82daadcb2ce8d3f18d93f9718665ec277864717ce26156ac
+    ticket-breakdown: a96e66a9b3a83cb48df238d972ff469512206f05ddcde142602019e24465b8ab
+    open-decisions: 957bd844e8898422a1903687192462825da23bd0b14b6bdf6a63e4185ad06531
+derived: []
+render_artifacts: []
