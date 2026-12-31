@@ -168,6 +168,7 @@ _add(
 
 _add("step", {"doc_draft": "Drafts a canonical Markdown document from declared sources."}, "15. Documents")
 _add("step", {"doc_derive": "Derives a target document from a canonical docset source."}, "15. Documents")
+_add("step", {"doc_fold": "Proposes a canonical patch from a diverged derived document or review report."}, "15. Documents")
 _add("step", {"doc_review": "Runs a document review lens stage."}, "15. Documents")
 
 _add(

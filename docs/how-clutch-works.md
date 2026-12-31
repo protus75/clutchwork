@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: cb7fd595
-hash: 1537c977a16eeddb616aae88901539fa315074fa988bbf92093a7642f14549f7
+verified: 7a8964d2
+hash: 2762b8a5b89c2381681d354a6adf632c85393943acbf77bdee3d6af98083413d
 -->
 # How ClutchWork works
 
@@ -89,6 +89,9 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `doc render INPUT [--format FMT] [--theme NAME] [--out PATH] [--workspace DIR] [--json]` | no | Render HTML, pass through Markdown or run the workspace PDF command. Exits 0 on success or 2 on refusal. |
 | `doc draft --from SOURCE ... --out DIR [--type TYPE] [--audience AUDIENCE] [--tone TONE] [--examples PATH ...] [--canonical NAME] [--overwrite] [--json]` | no | Write a canonical document and manifest. Exits 0 on success or 2 on refusal or model failure. |
 | `prompt doc-plan [files...]` | no | Print the interactive planning prompt for optional source files. |
+| `doc fold PATH [--base PATH] [--json]` | no | Propose a canonical patch from a diverged derivative. Exits 0 on success or 2 on refusal. |
+| `doc apply TARGET [--docset PATH] [--accept] [--reject] [--patch PATH] [--json]` | no | Propose edits from a report or choose one decision for a proposal. Exits 0 on success or 2 on refusal. |
+| `doc derive DOCSET --stale [--discard-edits] [--json]` | no | Rebuild stale derivatives with recorded facets. Exits 0 on success or 2 on refusal. |
 | `doc derive DOCSET --type TYPE --audience AUDIENCE [--tone TONE] [--out PATH] [--examples PATH ...] [--discard-edits] [--json]` | no | Use configured providers to derive and audit Markdown. Exits 0 for an audited draft, 2 on refusal or model failure. |
 | `doc status [PATH ...] [--workspace DIR] [--project SLUG] [--json]` | no | Check document and artifact drift without configuration. Exits 0 even with drift or no sets, 2 on invalid inputs or unreadable documents. |
 | `help [command ...]` | no | Prints command help and examples from each command parser in `clutch/__main__.py`; `--help` or `-h` before a command does the same. Exits 0, or 2 for an unknown command. |
@@ -872,7 +875,7 @@ A record consists of `calls/<escaped key>/start.json` and `end.json`, with the k
 - `id`, `group`, `run_seq`, `surface`, `attempt` and `call` come from the key; `stem` is null for a ticketless call.
 - `engine`: `version` is the installed `clutchwork` package version, and `spec_version` is the prompt spec's frontmatter version.
   `spec` records the path relative to `clutch/specs/` returned by `clutch/specs/__init__.py::spec_relpath`.
-  The default is `<surface>.md`. `SURFACE_SPEC_PATHS` maps `doc_review` to `doc/lens.md` and `doc_derive` to `doc/derive.md`.
+  The default is `<surface>.md`. `SURFACE_SPEC_PATHS` maps `doc_review` to `doc/lens.md`, `doc_derive` to `doc/derive.md` and `doc_fold` to `doc/fold.md`.
 - `route`: `tier`, `effort`, provider-name `candidates` in route order, the `chosen` provider, `reason` (`first`, `spill` or `failover`), and `config_sha`, the SHA-256 of the config snapshot's `repr`.
 - `provider`: `name`, adapter class `adapter`, `kind`, `package`, and `cli_version` read by preflight in this process, or null. `billing` is `local` for a `base_url` provider, `metered` for one with `auth`, otherwise `subscription`.
 - `model.requested`: the requested model.
@@ -1081,6 +1084,25 @@ duplicates. SHA-256 covers the heading and body with normalized line endings.
 A derived file is `stale` when a recorded section changed or disappeared, `diverged`
 when its bytes changed since generation, or `stale+diverged` for both. Otherwise it is
 `current` if present or `missing` if absent. Missing files always report `missing`.
+
+Run `clutch doc fold PATH` on a diverged derivative. Supply `--base PATH` for a
+diff against an earlier snapshot. For a review report use `clutch doc apply REPORT`
+with `--docset DIR` if the manifest is outside the report's ancestor directories.
+The isolated `doc_fold` call sees the canonical document and only the selected
+source and optional diff. It separates meaning from style and explains omissions.
+The driver requests corrections for invalid patches. Refuse-class scope cuts
+become bullets in the canonical refusals list in the proposed patch.
+
+Inspect the dated `.proposal.json` and `.patch` files under the docset's `reviews/`.
+Edit the patch in place or supply `--patch PATH` with `clutch doc apply PROPOSAL --accept`.
+Acceptance checks the original canonical hash before writing the document and
+refreshing section hashes. Use `clutch doc apply PROPOSAL --reject` to discard
+the proposal. Both decisions remove the proposal pair and need no configuration.
+
+Run `clutch doc derive DOCSET --stale` to rebuild affected documents in manifest
+order using their recorded facets. A stale document with local edits blocks the
+whole batch before generation. Fold those edits first and use `--discard-edits`
+only when ready to replace the edited files.
 
 Status checks Stage 0 built HTML, screenshots and mechanical facts against recorded
 SHA-256 hashes without running the producer. Each artifact is `current`, `drifted` or

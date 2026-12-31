@@ -223,6 +223,10 @@ Run `clutch doc draft --from notes.md 'ideas/*.md' --out docs/design` with confi
 to write `plan.md` and `docset.yaml`. You can also pass an indexed topic to `--from`.
 Unanswered questions go under `## Open decisions`.
 
+Use `clutch doc fold docs/design/overview.user.md` to propose canonical edits from a locally edited derivative, or `clutch doc apply docs/design/reviews/scope.md` to propose edits from a report.
+Inspect the proposal JSON and edit the patch under the docset’s `reviews/` directory as needed. Run `clutch doc apply PROPOSAL --accept` to update the canonical document and section hashes or `clutch doc apply PROPOSAL --reject` to discard the proposal.
+Run `clutch doc derive docs/design --stale` to rebuild affected documents with their recorded facets.
+
 Run `uv run clutch doc derive docs/design --type overview --audience user` with configured providers to write an audited draft, a fidelity report and provenance in `docset.yaml`.
 Run `uv run clutch doc status` to check derived documents and render artifacts for drift. Add `--json` for section details.
 

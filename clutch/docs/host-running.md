@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: cb7fd595
-hash: 34c83559af390ebae116a2d07b726026048e079ab41dd2ac9e612323b0b08b4f
+verified: 7a8964d2
+hash: f30d0e58145a184cdbe714bd6efde0ed2db7ff430e0b661214b956934381a85c
 -->
 # Running ClutchWork on a host
 
@@ -46,7 +46,9 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `doc facets` | Yes | List document triggers and facets without configuration or a lock. Filter with `--dimension` or `--trigger` and use `--json` for structured output. |
 | `doc render` | Yes | Render Markdown as HTML (default), PDF with `documents.render.pdf`, or unchanged Markdown. Select `--format`, `--theme` for HTML or PDF, `--out`, `--workspace` or `--json`. |
 | `doc draft` | Yes | Draft canonical Markdown and `docset.yaml` with configured providers and no writer lock. Use `--from` for files, globs or indexed topics and `--out DIR` for the destination. Review both files before using `--overwrite`. |
-| `doc derive` | Yes | Derive Markdown from a docset with configured providers and no writer lock. Choose `--type` and `--audience`, optionally `--tone examples --examples PATH ...`, `--out PATH` or `--json`. Review local edits before using `--discard-edits`. The command records the fidelity verdict and report in `docset.yaml`. |
+| `doc derive` | Yes | Derive Markdown from a docset with configured providers and no writer lock. Use `--stale` to rebuild affected documents with recorded facets or choose `--type` and `--audience`, optionally `--tone examples --examples PATH ...`, `--out PATH` or `--json`. Review local edits before using `--discard-edits`. The command records the fidelity verdict and report in `docset.yaml`. |
+| `doc fold` | Yes | Propose canonical edits from a diverged document with an optional `--base PATH` snapshot. Inspect the patch and JSON under `reviews/`. Requires configured providers and takes no writer lock. |
+| `doc apply` | Yes | Propose edits from a report with configured providers and optional `--docset PATH`. For a proposal JSON, use `--accept` with an optional edited `--patch PATH`, or `--reject`. Decisions require no configuration. No writer lock. |
 | `doc status` | Yes | Check derived documents and render artifacts without configuration or a lock. Pass paths or search a workspace with `--workspace` and optional `--project`. Use `--json` for section details. |
 | `help` | Yes | Print a command's help and examples; `clutch --help <command>` does the same. |
 | `host docs` | Yes | Print the installed host guide paths and their purposes. |

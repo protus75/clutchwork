@@ -14,6 +14,7 @@ from clutch.docs_agent import review
 from clutch.docs_agent.docset import (
     BuiltFrom,
     DerivedDoc,
+    DocsetError,
     FidelityRecord,
     docset_status,
     dump_docset,
@@ -292,3 +293,60 @@ async def derive_document(
         raise
     except (OSError, ValueError, SpecError, RenderOverBound) as exc:
         raise DocDeriveError(f"Check the docset, input files and specifications and retry: {exc}") from exc
+
+
+class StaleDeriveResult(FrozenModel):
+    docset_dir: str
+    manifest_path: str
+    rebuilt: list[DeriveResult] = []
+    skipped_current: list[str] = []
+
+
+async def derive_stale_documents(
+    driver: Driver,
+    manifest_path: Path,
+    *,
+    discard_edits: bool = False,
+    commit: str | None = None,
+    clock: Callable[[], datetime] | None = None,
+    extra_facets: Mapping[str, str] | None = None,
+    specs_dir: Path | None = None,
+    doc_specs_dir: Path | None = None,
+    tier: AgentTier = "high",
+    effort: AgentEffort = "high",
+    stuck_budget: float = 600.0,
+) -> StaleDeriveResult:
+    if manifest_path.is_dir():
+        manifest_path /= "docset.yaml"
+    try:
+        items = docset_status(manifest_path)["derived"]
+        stale = [item for item in items if item["state"] in ("stale", "stale+diverged")]
+        for item in stale:
+            ensure_can_derive(item, discard_edits=discard_edits)
+            if not {"type", "audience"} <= item["facets"].keys():
+                raise DocDeriveError(f"Record type and audience facets for {item['path']} in {manifest_path}")
+    except DocsetError as exc:
+        raise DocDeriveError(str(exc)) from exc
+
+    rebuilt = []
+    for item in stale:
+        tags = item["facets"]
+        result = await derive_document(
+            driver,
+            manifest_path,
+            tags["type"],
+            tags["audience"],
+            tone_tag=tags.get("tone", "default"),
+            out_path=item["path"],
+            discard_edits=discard_edits,
+            commit=commit,
+            clock=clock,
+            extra_facets=extra_facets,
+            specs_dir=specs_dir,
+            doc_specs_dir=doc_specs_dir,
+            tier=tier,
+            effort=effort,
+            stuck_budget=stuck_budget,
+        )
+        rebuilt.append(result)
+    return StaleDeriveResult(docset_dir=str(manifest_path.parent), manifest_path=str(manifest_path), rebuilt=rebuilt, skipped_current=[item["path"] for item in items if item["state"] == "current"])

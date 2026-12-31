@@ -328,8 +328,8 @@ def _parser() -> argparse.ArgumentParser:
     doc = sub.add_parser(
         "doc",
         help="inspect, draft, derive and render documents",
-        description="Inspect document instructions and sets, draft, derive or render Markdown. Subcommands: facets, draft, derive, render, status.",
-        epilog="Examples:\nclutch doc facets\nclutch doc draft --from notes.md --out docs/design\nclutch doc derive docs/design --type spec --audience developer\nclutch doc render docs/plan.md\nclutch doc status",
+        description="Inspect document instructions and sets, draft, derive, revise or render Markdown. Subcommands: facets, draft, derive, fold, apply, render, status.",
+        epilog="Examples:\nclutch doc facets\nclutch doc draft --from notes.md --out docs/design\nclutch doc derive docs/design --type spec --audience developer\nclutch doc fold docs/design/spec.md\nclutch doc apply docs/design/reviews/scope.md\nclutch doc render docs/plan.md\nclutch doc status",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     doc_sub = doc.add_subparsers(dest="doc_verb", required=True)
@@ -357,21 +357,62 @@ def _parser() -> argparse.ArgumentParser:
         doc_sub,
         "derive",
         summary="Derive Markdown and audit fidelity",
-        does="Adapt a canonical document to a target type, audience and tone and audit the result.",
+        does="Adapt a canonical document to a target type, audience and tone and audit the result. Use --stale to rebuild stale files with their recorded facets.",
         reads="Host configuration, docset.yaml, canonical Markdown, target status and optional tone examples.",
         writes="Derived Markdown, a dated fidelity report, docset.yaml and model call records.",
         lock="None.",
         exits="0 for an audited draft, 2 for invalid inputs, local edits or model failure.",
-        examples=["clutch doc derive docs/design --type spec --audience developer", "clutch doc derive docs/design/docset.yaml --type overview --audience user --json"],
+        examples=[
+            "clutch doc derive docs/design --stale",
+            "clutch doc derive docs/design --type spec --audience developer",
+            "clutch doc derive docs/design/docset.yaml --type overview --audience user --json",
+        ],
     )
     derive.add_argument("docset", type=Path, help="Document directory or docset.yaml")
-    derive.add_argument("--type", required=True, help="Target document type")
-    derive.add_argument("--audience", required=True, help="Target audience")
+    derive.add_argument("--type", help="Target document type")
+    derive.add_argument("--audience", help="Target audience")
     derive.add_argument("--tone", default="default", help="Tone facet (default or examples)")
     derive.add_argument("--out", help="Output path relative to the document set")
     derive.add_argument("--examples", nargs="*", type=Path, default=(), help="Tone sample files")
     derive.add_argument("--discard-edits", action="store_true", help="Overwrite local changes in the derived document")
     derive.add_argument("--json", action="store_true", help="Print the full derivation result")
+    derive.add_argument("--stale", action="store_true", help="Rebuild stale documents without --type, --audience or --out")
+    fold = _command(
+        doc_sub,
+        "fold",
+        summary="Propose canonical edits from a diverged document",
+        does="Separate changes in meaning and style for owner review.",
+        reads="Host configuration, docset.yaml, canonical and edited Markdown and optional base snapshot.",
+        writes="A patch and proposal under reviews/ and model call records. Canonical text stays unchanged.",
+        lock="None.",
+        exits="0 for a proposal, 2 on refusal or model failure.",
+        examples=["clutch doc fold docs/design/spec.md", "clutch doc fold docs/design/spec.md --base prior.md --json"],
+    )
+    fold.add_argument("path", type=Path, help="Diverged derived document")
+    fold.add_argument("--base", type=Path, help="Earlier derived snapshot to compare")
+    fold.add_argument("--json", action="store_true", help="Print proposal details")
+    apply = _command(
+        doc_sub,
+        "apply",
+        summary="Propose review edits or decide a proposal",
+        does="Propose a canonical patch from a report or accept or reject an existing proposal.",
+        reads="Canonical Markdown, docset.yaml and a report with host configuration, or a proposal and patch without configuration.",
+        writes="Proposal files under reviews/ and model call records. Decisions remove proposal files. Acceptance updates canonical text and section hashes.",
+        lock="None.",
+        exits="0 on success, 2 on refusal or model failure.",
+        examples=[
+            "clutch doc apply scope.md --docset docs/design",
+            "clutch doc apply reviews/edit.proposal.json --accept --patch edited.patch",
+            "clutch doc apply reviews/edit.proposal.json --reject",
+        ],
+    )
+    apply.add_argument("target", type=Path, help="Report or proposal JSON file")
+    apply.add_argument("--docset", type=Path, help="Document directory or manifest for a report")
+    decision = apply.add_mutually_exclusive_group()
+    decision.add_argument("--accept", action="store_true", help="Apply the reviewed patch")
+    decision.add_argument("--reject", action="store_true", help="Discard the proposal")
+    apply.add_argument("--patch", type=Path, help="Owner-edited patch for --accept")
+    apply.add_argument("--json", action="store_true", help="Print structured results")
     facets = _command(
         doc_sub,
         "facets",
@@ -1531,7 +1572,30 @@ def main(
     if invocation and invocation[0] in ("--help", "-h"):
         invocation = ["help", *invocation[1:]]
     args = parser.parse_args(invocation)
-    if args.verb == "doc" and args.doc_verb not in ("derive", "draft"):
+    if args.verb == "doc" and args.doc_verb == "derive":
+        if args.stale and any(v is not None for v in (args.type, args.audience, args.out)):
+            return _fail("doc derive", "Use --stale without --type, --audience or --out")
+        if not args.stale and not (args.type and args.audience):
+            return _fail("doc derive", "Supply --type and --audience or use --stale")
+    if args.verb == "doc" and args.doc_verb == "apply":
+        if args.patch and not args.accept:
+            return _fail("doc apply", "Use --patch only with --accept")
+        if args.accept or args.reject:
+            from clutch.docs_agent.fold import DocFoldError, accept_proposal, reject_proposal
+
+            repo = Path(cwd) if cwd is not None else Path.cwd()
+            try:
+                if args.accept:
+                    result = accept_proposal(repo / args.target, patch_path=repo / args.patch if args.patch else None)
+                    message = f"accepted {result.canonical_path}"
+                else:
+                    result = reject_proposal(repo / args.target)
+                    message = f"rejected {result.proposal_path}"
+            except DocFoldError as exc:
+                return _fail("doc apply", str(exc))
+            print(result.model_dump_json() if args.json else f"doc apply: {message}")
+            return 0
+    if args.verb == "doc" and args.doc_verb in ("facets", "render", "status"):
         if args.doc_verb == "render":
             from clutch.docs_agent.render import RenderError, render_document
             from clutch.workspace import load_workspace
@@ -2438,19 +2502,36 @@ def main(
         print(result.model_dump_json() if args.json else f"doc draft: {result.docset_dir}/{result.canonical_path} ({len(result.open_questions)} open questions)")
         return 0
 
-    def handle_derive():
-        from clutch.docs_agent.derive import DocDeriveError, derive_document
+    def handle_doc_model():
+        from clutch.docs_agent.derive import DocDeriveError, derive_document, derive_stale_documents
+        from clutch.docs_agent.fold import DocFoldError, apply_review_report, fold_derived
         from clutch.driver import Driver
+        from clutch.llm import CONDUCT_FILE_BASENAMES
 
         async def run():
             session = build_control(checkout).providers
             try:
                 llm = await _preflighted_llm(checkout, session)
                 driver = Driver.from_config(config, journal=checkout.journal, llm=llm, env=env, clock=clock, sleep=checkout.sleep, fs=checkout.fs)
+                if args.doc_verb == "fold":
+                    base_text = None
+                    if args.base:
+                        base = repo / args.base
+                        try:
+                            if any(p.name.lower() in CONDUCT_FILE_BASENAMES or "reviews" in p.as_posix().lower().split("/") for p in (base, base.resolve())):
+                                raise DocFoldError("Choose a derived snapshot outside reviews/ and omit conduct files")
+                            base_text = base.read_bytes().decode()
+                        except (OSError, UnicodeError) as exc:
+                            raise DocFoldError(f"Supply a readable UTF-8 --base file: {exc}") from exc
+                    return await fold_derived(driver, repo / args.path, base_text=base_text, clock=clock)
+                if args.doc_verb == "apply":
+                    return await apply_review_report(driver, repo / args.target, manifest_path=repo / args.docset if args.docset else None, clock=clock)
                 try:
                     commit = await checkout.git.rev_parse(checkout.repo, "HEAD")
                 except GitError:
                     commit = None
+                if args.stale:
+                    return await derive_stale_documents(driver, repo / args.docset, discard_edits=args.discard_edits, commit=commit, clock=clock)
                 return await derive_document(
                     driver,
                     repo / args.docset,
@@ -2468,13 +2549,22 @@ def main(
 
         try:
             result = asyncio.run(run())
-        except DocDeriveError as exc:
-            return _fail("doc derive", str(exc))
-        print(result.model_dump_json() if args.json else f"doc derive: {result.derived_path} ({result.fidelity_verdict})")
+        except (DocDeriveError, DocFoldError) as exc:
+            return _fail(f"doc {args.doc_verb}", str(exc))
+        if args.json:
+            print(result.model_dump_json())
+        elif args.doc_verb != "derive":
+            print(f"doc {args.doc_verb}: {result.proposal_path} (patch: {result.patch_path})")
+        else:
+            drafts = result.rebuilt if args.stale else [result]
+            if not drafts:
+                print("doc derive --stale: none")
+            for draft in drafts:
+                print(f"doc derive: {draft.derived_path} ({draft.fidelity_verdict})")
         return 0
 
     handlers = {
-        "doc": lambda: handle_doc_draft() if args.doc_verb == "draft" else handle_derive(),
+        "doc": lambda: handle_doc_draft() if args.doc_verb == "draft" else handle_doc_model(),
         "context": handle_context,
         "index": handle_index,
         "meta": handle_meta,
