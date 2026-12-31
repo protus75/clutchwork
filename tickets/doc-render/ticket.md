@@ -88,9 +88,9 @@ In:
   - Theme CSS loader:
     - `load_theme_css(theme: str, *, themes_dir: Path | None = None, facets_dir: Path | None = None) -> str`:
       - Validate `theme` matches `^[a-z0-9][a-z0-9_-]*$` (refusing empty names, `..`, `/`, `\`, or NUL bytes with `RenderError`).
-      - When `facets_dir` is provided, look for `<facets_dir>/theme/<theme>.css` first, verifying the resolved path stays inside `(<facets_dir> / "theme").resolve()` (refuse escapes/symlinks outside `theme/` with `RenderError`).
-      - Otherwise look for `<themes_dir>/<theme>.css` (where `themes_dir` defaults to `DEFAULT_THEMES_DIR`) for built-in themes (`FACET_TAGS["theme"]`).
-      - Refuse unknown or unreadable theme files with `RenderError` naming available themes and `documents.facets_dir` as the paved road for custom host themes.
+      - When `facets_dir` is provided, check `<facets_dir>/theme/<theme>.css` first, verifying the resolved path stays inside `(<facets_dir> / "theme").resolve()` (refuse escapes/symlinks outside `theme/` with `RenderError`). If that file exists, read it; if it does not exist, fall through to the built-in lookup below.
+      - Built-in lookup: if `theme` is in `FACET_TAGS["theme"]`, read `<resolved_themes_dir>/<theme>.css` where `resolved_themes_dir` is `DEFAULT_THEMES_DIR` (resolved at call time, not bound at import time) when `themes_dir is None`, else `themes_dir`.
+      - Refuse unknown or unreadable themes only when neither location provides the file, raising `RenderError` naming available themes and `documents.facets_dir` as the paved road for custom host themes.
       - Refuse CSS containing `</style` (case-insensitive) with `RenderError` so embedded `<style>` blocks cannot be broken out of.
   - Pure-Python Markdown-to-HTML converter:
     - `markdown_to_html(markdown_text: str) -> str`:
@@ -134,10 +134,10 @@ In:
 - `tests/unit/test_doc_render.py` (new unit test file; `tmp_path` and in-memory `ProcessExec` fakes only; zero repo file reads, zero subprocesses, zero sockets):
   - Tests `WorkspaceConfig.documents` parsing, defaults, and fail-closed refusals (`panel < 2`, `panel = True`, unknown keys, blank/NUL `facets_dir`, empty/bare-string/blank-executable/NUL `render.pdf`).
   - Tests `slugify_heading`, `markdown_to_html`, and `render_html` (headings + duplicate anchor disambiguation + internal `#anchor` link targets, GFM tables, footnotes + backlinks + undefined footnotes, nested ordered/unordered lists, blockquotes, horizontal rules, inline emphasis/code/links/images + HTML escaping + `javascript:` URL blocking, literal fenced code blocks including `mermaid`, zero external asset links, inline theme CSS + shared stylesheet).
-  - Tests `load_theme_css`: built-in themes from `tmp_path`, host theme override and custom host theme from `facets_dir/theme/`, path traversal / invalid theme name refusal, unknown theme refusal with paved road, `</style` injection refusal.
+  - Tests `load_theme_css`: built-in themes from `tmp_path`, host theme override and custom host theme from `facets_dir/theme/`, fallback to built-in `light.css` when `facets_dir` is set but lacks `theme/light.css`, path traversal / invalid theme name refusal, unknown theme refusal with paved road, `</style` injection refusal.
   - Tests `markdown` passthrough (exact byte preservation including a CRLF source round-tripping byte-for-byte through `--out` and through stdout `content`, refusal on non-UTF-8 input, and refusal when `--theme` is supplied).
   - Tests `render_pdf` and `render_document(..., fmt="pdf")`: missing `documents.render.pdf` refusal naming the config key, `{input}`/`{output}` placeholder substitution and default positional append, `host_command_lock` acquisition, temporary HTML cleanup in `output_path.parent`, and failure handling for non-zero exit, `ExecutableNotFound`, `TimeoutError`, and empty/missing output file.
-  - Tests CLI `main(["doc", "render", ...], cwd=tmp_path, env=..., exec_=fake_exec)` for `html`, `markdown`, `pdf`, `--theme`, `--out`, `--workspace`, `CLUTCH_WORKSPACE`, `--json`, and exit-2 refusals.
+  - Tests CLI `main(["doc", "render", ...], cwd=tmp_path, env=..., exec_=fake_exec)` with `monkeypatch.setattr(clutch.docs_agent.render, "DEFAULT_THEMES_DIR", synthetic_themes_dir)` (under `tmp_path`, so zero repo files are read) for `html`, `markdown`, `pdf`, `--theme`, `--out`, `--workspace`, `CLUTCH_WORKSPACE`, `--json`, and exit-2 refusals.
 - `tests/integration/test_doc_render.py` (new integration test file; reads shipped repo files in memory only; zero disk writes, zero subprocesses, zero sockets):
   - Verifies shipped `clutch/specs/doc/themes/light.css` and `dark.css` exist, define all 5 semantic custom properties (`--doc-page`, `--doc-text`, `--doc-secondary-surface`, `--doc-border`, `--doc-link`), and render into self-contained HTML via `load_theme_css` and `render_html` with distinct theme tokens while preserving identical document structure and text.
 
