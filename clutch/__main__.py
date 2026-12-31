@@ -327,9 +327,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="verb", required=True, metavar="<command>")
     doc = sub.add_parser(
         "doc",
-        help="inspect document instructions and document sets",
-        description="Inspect document instructions and document sets. Subcommands: facets, status.",
-        epilog="Examples:\nclutch doc facets\nclutch doc status",
+        help="inspect and render documents",
+        description="Inspect document instructions and sets or render Markdown. Subcommands: facets, render, status.",
+        epilog="Examples:\nclutch doc facets\nclutch doc render docs/plan.md\nclutch doc status",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     doc_sub = doc.add_subparsers(dest="doc_verb", required=True)
@@ -347,6 +347,23 @@ def _parser() -> argparse.ArgumentParser:
     facets.add_argument("--dimension", help="Show facets in this dimension")
     facets.add_argument("--trigger", help="Show this trigger and applicable facets (draft and fold aliases accepted)")
     facets.add_argument("--json", action="store_true", help="Print JSON")
+    render = _command(
+        doc_sub,
+        "render",
+        summary="Render a Markdown document",
+        does="Render themed HTML or PDF, or pass through Markdown unchanged.",
+        reads="UTF-8 Markdown, theme CSS and optional workspace.yaml. PDF requires documents.render.pdf.",
+        writes="HTML or PDF beside the input by default. Markdown goes to stdout unless --out is set.",
+        lock="None.",
+        exits="0 on success, 2 for invalid inputs, configuration or conversion failure.",
+        examples=["clutch doc render docs/plan.md", "clutch doc render docs/plan.md --format html --theme dark --out plan.html", "clutch doc render docs/plan.md --format pdf --workspace ./workspace"],
+    )
+    render.add_argument("input", type=Path, help="Markdown source")
+    render.add_argument("--format", default="html", help="html (default), markdown or pdf")
+    render.add_argument("--theme", help="HTML or PDF theme (default light)")
+    render.add_argument("--out", type=Path, help="Destination file")
+    render.add_argument("--workspace", type=Path, metavar="DIR", help="Read workspace.yaml here (defaults to CLUTCH_WORKSPACE)")
+    render.add_argument("--json", action="store_true", help="Print the result as JSON")
     status = _command(
         doc_sub,
         "status",
@@ -1473,6 +1490,44 @@ def main(
         invocation = ["help", *invocation[1:]]
     args = parser.parse_args(invocation)
     if args.verb == "doc":
+        if args.doc_verb == "render":
+            from clutch.docs_agent.render import RenderError, render_document
+            from clutch.workspace import load_workspace
+
+            repo = Path(cwd) if cwd is not None else Path.cwd()
+            env = dict(os.environ) if env is None else env
+            workspace = args.workspace or default_workspace_dir(env)
+            documents = None
+            try:
+                if workspace:
+                    workspace = repo / workspace
+                    if args.workspace or (workspace / "workspace.yaml").exists():
+                        documents = load_workspace(workspace).documents
+                result = asyncio.run(
+                    render_document(
+                        repo / args.input,
+                        fmt=args.format,
+                        theme=args.theme,
+                        output_path=repo / args.out if args.out else None,
+                        documents=documents,
+                        workspace_dir=workspace,
+                        exec_=exec_,
+                        cwd=repo,
+                        env={key: env[key] for key in ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT") if key in env},
+                    )
+                )
+            except WorkspaceError as exc:
+                return _fail("doc render", f"{exc}. Check --workspace and workspace.yaml.")
+            except RenderError as exc:
+                return _fail("doc render", str(exc))
+            if args.json:
+                print(json.dumps(result))
+            elif "content" in result:
+                sys.stdout.write(result["content"])
+            else:
+                print(f"doc render: {result['output']}")
+            return 0
+
         if args.doc_verb == "status":
             from clutch.docs_agent.docset import DocsetError, status_report
 

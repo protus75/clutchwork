@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: ae357fce
-hash: 380071a0f15219a2c265707daa683451adb0a02823baf7f21e56cc44216fa6e0
+verified: 150a517e
+hash: 538288b52cc2c19d34f7fa3f66c3f8f0f17339a835e20a3fac00b1d6e32f3690
 -->
 # How ClutchWork works
 
@@ -86,6 +86,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `config update` | no | Lists the model names each declared provider's CLI serves and compares them with `models_by_tier` and routing candidates; exit 0 when every name is current, 1 when a suggestion was printed. Writes nothing. |
 | `config init [--write]` | no | Prints a suggested `config.yaml` built from the provider CLIs found (project or system) and the model names they serve, validated with the real loader; `--write` publishes it when no `config.yaml` exists. Undetermined models are written as `OPERATOR-SETS-THIS`. |
 | `doc facets [--dimension DIM] [--trigger TRIG] [--json]` | no | List shipped triggers and facet summaries without configuration. Exits 0 on success or 2 for invalid filters or specs. |
+| `doc render INPUT [--format FMT] [--theme NAME] [--out PATH] [--workspace DIR] [--json]` | no | Render HTML, pass through Markdown or run the workspace PDF command. Exits 0 on success or 2 on refusal. |
 | `doc status [PATH ...] [--workspace DIR] [--project SLUG] [--json]` | no | Check document and artifact drift without configuration. Exits 0 even with drift or no sets, 2 on invalid inputs or unreadable documents. |
 | `help [command ...]` | no | Prints command help and examples from each command parser in `clutch/__main__.py`; `--help` or `-h` before a command does the same. Exits 0, or 2 for an unknown command. |
 | `host docs` | no | Prints the installed host guide paths and their purposes. |
@@ -961,6 +962,32 @@ The registry in `clutch/docs_agent/facets.py` resolves a selection by reading on
 `triggers/<trigger>.md` and the selected `facets/<dimension>/<tag>.md` files under
 `clutch/specs/doc/`. It checks applicability and dependencies before returning the instructions.
 Use `clutch doc facets --trigger render --dimension format --json` to see format tags and summaries.
+
+`clutch doc render docs/plan.md` writes `docs/plan.html`. The standard-library renderer
+in `clutch/docs_agent/render.py` embeds CSS from `clutch/specs/doc/themes/` (light by
+default, or `--theme dark`). Mermaid stays literal code. Use `--format markdown` without
+a theme for unchanged UTF-8 source on stdout, or `--out PATH` to choose a file for any
+format. `--json` prints the result including content for Markdown without a file.
+
+Select a workspace with `--workspace DIR` or `CLUTCH_WORKSPACE`. The optional
+`documents` block in `<workspace>/workspace.yaml` has these defaults.
+
+```yaml
+documents:
+  facets_dir: null
+  review:
+    panel: 3
+    diverse: false
+  render:
+    pdf: null
+```
+
+Review panels require at least two members. Relative `documents.facets_dir` paths
+start at the workspace. The renderer checks `theme/NAME.css` there before shipped
+themes. For `--format pdf`, set `documents.render.pdf` to a trusted command argument
+list. The renderer substitutes `{input}` with a temporary HTML path and `{output}`
+with the PDF destination (by default beside the source with suffix `.pdf`). With
+neither placeholder it appends both paths in that order.
 
 `clutch doc status` searches `docs/` recursively for `docset.yaml`. With `--workspace DIR`
 or `CLUTCH_WORKSPACE`, it searches the workspace and all active projects under their

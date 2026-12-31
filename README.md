@@ -217,6 +217,7 @@ The host guides ship inside the installed package; `uv run clutch host docs` pri
 - [How clutch works](https://github.com/protus75/clutchwork/blob/main/docs/how-clutch-works.md): how clutch behaves today. Tickets keep it current.
 
 Run `uv run clutch doc facets` to list document triggers and facets. Use `--trigger render --json` to inspect output formats and themes.
+Run `uv run clutch doc render docs/plan.md` for standalone HTML. Add `--theme dark` for dark colors, `--format markdown` for unchanged source, or `--format pdf` with a workspace PDF command.
 Run `uv run clutch doc status` to check derived documents and render artifacts for drift. Add `--json` for section details.
 
 ## Developing clutch

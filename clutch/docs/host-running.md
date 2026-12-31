@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: ae357fce
-hash: 9e67e9d9512fd25371c270e21d1f9a37d11d927a2b95b5b7dfa1e0ae64ba9aac
+verified: 150a517e
+hash: 2668ffdc3755ff2fc00ef8884d21beb2b76ec653cc087fe68624a5d3f5926cfa
 -->
 # Running ClutchWork on a host
 
@@ -44,6 +44,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `config init` | Yes | Print a suggested `config.yaml` from the provider CLIs found and the models they serve; `--write` creates `config.yaml` when none exists. |
 | `config update` | Yes | List the model names each declared provider serves and say which configured names are current, replaced, or not served; reports names as unverified when the listing is empty with a problem; writes nothing. |
 | `doc facets` | Yes | List document triggers and facets without configuration or a lock. Filter with `--dimension` or `--trigger` and use `--json` for structured output. |
+| `doc render` | Yes | Render Markdown as HTML (default), PDF with `documents.render.pdf`, or unchanged Markdown. Select `--format`, `--theme` for HTML or PDF, `--out`, `--workspace` or `--json`. |
 | `doc status` | Yes | Check derived documents and render artifacts without configuration or a lock. Pass paths or search a workspace with `--workspace` and optional `--project`. Use `--json` for section details. |
 | `help` | Yes | Print a command's help and examples; `clutch --help <command>` does the same. |
 | `host docs` | Yes | Print the installed host guide paths and their purposes. |

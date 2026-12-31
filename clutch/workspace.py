@@ -39,9 +39,42 @@ class ProjectEntry(BaseModel):
     check_profile: CheckProfile = Field(default_factory=CheckProfile)
 
 
+class DocumentsReviewConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    panel: int = Field(default=3, strict=True, ge=2)
+    diverse: bool = False
+
+
+class DocumentsRenderConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pdf: list[str] | None = Field(default=None, strict=True)
+
+    @field_validator("pdf")
+    @classmethod
+    def _argv(cls, value):
+        if value is not None and (not value or not value[0].strip() or any("\0" in arg for arg in value)):
+            raise ValueError("provide an argv list with a nonblank executable and no NUL bytes")
+        return value
+
+
+class DocumentsConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    facets_dir: str | None = None
+    review: DocumentsReviewConfig = Field(default_factory=DocumentsReviewConfig)
+    render: DocumentsRenderConfig = Field(default_factory=DocumentsRenderConfig)
+
+    @field_validator("facets_dir")
+    @classmethod
+    def _directory(cls, value):
+        if value is not None and (not value.strip() or "\0" in value):
+            raise ValueError("provide a nonblank directory without NUL bytes")
+        return value
+
+
 class WorkspaceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
     projects: list[ProjectEntry] = []
+    documents: DocumentsConfig = Field(default_factory=DocumentsConfig)
     max_runs: int = 2
     author_ahead: int = 3
     provider_routes: dict[str, str | list[str]] = {}
