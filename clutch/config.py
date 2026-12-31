@@ -310,6 +310,19 @@ class Index(StrictModel):
     implement_hint: bool = False
 
 
+class Backup(StrictModel):
+    remote: NonBlank = "gdrive:clutch-training"
+    project: NonBlank | None = None
+    rclone_config: PathField | None = None
+
+    @field_validator("rclone_config", mode="before")
+    @classmethod
+    def _nonblank_path(cls, value):
+        if isinstance(value, str) and not value.strip():
+            raise ValueError("supply a nonblank rclone config path")
+        return value
+
+
 class TrainingData(StrictModel):
     enabled: bool = False
     exclude: list[Annotated[str, Field(min_length=1)]] = []
@@ -346,6 +359,7 @@ class Config(StrictModel):
     release: Release = Release()
     roadmap: Roadmap = Roadmap()
     evidence: Evidence = Evidence()
+    backup: Backup = Backup()
     training_data: TrainingData = TrainingData()
     meta: Meta = Meta()
     index: Index = Index()
@@ -379,6 +393,8 @@ class Config(StrictModel):
     @model_validator(mode="after")
     def _resolve_paths(self, info: ValidationInfo) -> "Config":
         base: Path = info.context["base"]
+        if self.backup.rclone_config is not None:
+            self.backup.rclone_config = base / self.backup.rclone_config.expanduser()
         self.state_dir = base / self.state_dir
         self.worktree_root = base / self.worktree_root if self.worktree_root else self.state_dir / "worktrees"
         if self.report_inbox is not None:

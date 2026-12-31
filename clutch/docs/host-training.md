@@ -4,8 +4,8 @@ kind: guide
 purpose: Host guide to training data: turning capture on, fixed exclusions, `training export` kinds and flags, how `training eval` scores agreement, provider terms and privacy
 relates: [clutch/config.py, clutch/docs/host-contract.md, clutch/docs/host-running.md, clutch/training.py]
 owner: engine
-verified: e40cd099
-hash: 191249b075ed85649a13247315bce909f8b6c0c5bb7165a179727202c4eaf2b6
+verified: 690cd7b0
+hash: d3c5ad61edbadbc38055e91dbabe56e925f7071bf734db7f5c9d2db8094a178f
 -->
 # Training data export and evaluation
 
@@ -31,10 +31,23 @@ Run `clutch training eval --route medium/review --holdout FILE` with the holdout
 
 A recorded label is negative for logic, acceptance, scope or leak findings, and neutral otherwise. Agreement means the model replies `snag` exactly when the label is negative; `approve` and `rma` agree with neutral labels. Replies without a valid JSON verdict count as unparsed, never as agreement. The agreement fraction is agreements divided by all records (zero for no records, when the run exits 2). Eval also exits 2 when no held-out review record received a parsed verdict. The report prints total, agree, disagree and unparsed counts to stdout only; eval writes no journal, evidence records or engine log.
 
+## Google Drive backup
+
+1. Run `clutch backup install` to install rclone-bin and print its version.
+2. Run `clutch backup setup` in a terminal. Enter your Google Cloud Desktop OAuth client ID and secret and finish sign-in in the browser. The secret and token belong only in the private rclone config (mode 0600), outside the checkout. The default is `$XDG_CONFIG_HOME/clutch/rclone.conf` or `~/.config/clutch/rclone.conf`.
+3. Run `clutch backup probe` to check the version, config and folder access. Both setup and probe accept `--remote` and `--rclone-config`. Set `backup.remote` (default `gdrive:clutch-training`) and `backup.rclone_config` in the host config for persistent overrides.
+4. With training enabled, preview all seven scrubbed record kinds with `clutch backup run --dry-run`. This reads the index without uploading or saving backup state. Run `clutch backup run` to append new records. The data directory defaults to `$XDG_DATA_HOME/clutch` or `~/.local/share/clutch`. Use `--data-dir PATH` to select another directory containing `evidence/`.
+
+Under the remote root, the project folder defaults to the checkout name plus an eight-character origin hash. Without an origin it uses the registered slug and ID prefix when available, otherwise the checkout name. Set `backup.project` to choose a shared folder. Each clone appends JSONL batches to `<project>/clones/<clone-id>/records/` before writing matching key lists to `index/`. Re-exporting with extra fields leaves existing keys unchanged.
+
+The `drive.file` scope limits visibility to files created by the OAuth client. Changing clients requires a full re-upload. After switching clients or destinations, remove the affected local `index-cache.txt` under `<data-dir>/backup/<project>/clones/<checkout-hash>/` to rebuild it from the new remote.
+
+Add `--evidence` only if the entire selected store can be shared. This copies stored blobs to `<project>/evidence/blobs/<sha256>` and call files to `<project>/evidence/clones/<clone-id>/calls/`. Existing files are skipped. Text blobs receive configured secret redaction at capture. Raw evidence bypasses export exclusions and may contain sensitive data.
+
 ## Provider terms
 
 Model outputs come from third-party providers whose terms may restrict training other models on them. Check each provider's terms before training. Export prints the [provider-terms notice](../training.py) every run; clutch does not decide for the host.
 
 ## Privacy
 
-Captured data stays on the host under `state_dir`; exports are written to the directory you choose. clutch never uploads data or trains a model. Redaction beyond configured secrets is best effort. If you handle regulated data, keep `enabled: false` or exclude those paths.
+Exports go to the directory you choose. Only an explicit backup run uploads training data. Clutch does not train a model. Redaction beyond configured secrets is best effort. If you handle regulated data, keep `enabled: false` or exclude those paths.

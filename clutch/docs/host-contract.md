@@ -4,8 +4,8 @@ kind: guide
 purpose: Host-facing contract covering install, a copyable config.yaml with its full field inventory, Python host test setup, onboarding, managed conduct, check and seam interfaces, instance custody, the report-inbox format and cutover
 relates: [clutch/docs/host-qwen.md, clutch/docs/host-running.md, clutch/tickets.py]
 owner: engine
-verified: e6fac1ac
-hash: 09113fc50f6dccde8164d3ca4aaa2c70609bfeed4a52d3b6e86902f44efbdf24
+verified: 690cd7b0
+hash: 14f7f3b412471d28deea8ee2719790b8c3ddf73f079a8800f7545967c710c0c3
 -->
 # Host contract
 
@@ -170,6 +170,7 @@ Config:
     release: {publish: false, pypi_token: UV_PUBLISH_TOKEN, packages: [], pre_build: []}
     roadmap: {ahead: 2}
     evidence: {warn_gb: 20}
+    backup: {remote: gdrive:clutch-training, project: null, rclone_config: null}
     training_data: {enabled: false, exclude: []}
     meta: {paths: []}
     index: {embed: null, implement_hint: false}
@@ -205,6 +206,9 @@ Index:
 MetaPath:
   required: [root, kind]
   defaults: {}
+Backup:
+  required: []
+  defaults: {remote: gdrive:clutch-training, project: unset, rclone_config: unset}
 TrainingData:
   required: []
   defaults: {enabled: false, exclude: []}

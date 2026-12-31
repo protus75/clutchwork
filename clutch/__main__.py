@@ -5,6 +5,7 @@ The composition root: the only place real seams are constructed. Exit 2 is an en
 
 import argparse
 import asyncio
+import getpass
 import json
 import os
 import re
@@ -22,8 +23,9 @@ import duckdb
 
 import clutch
 from clutch import antigravity, ask, context, control, drain, index, issue, observe, requisition, runner, seams, serve, tickets, triage
+from clutch.backup import BackupError
 from clutch.box import BOX_DIR, Box, UnknownBoxId
-from clutch.config import ConfigError, ConfigSnapshot, load_config, load_config_text, migrate_config
+from clutch.config import Backup, ConfigError, ConfigSnapshot, load_config, load_config_text, migrate_config
 from clutch.daemon import DaemonCore, PauseConsumer, StartupBoundary, daemon_core
 from clutch.git import Git, GitError
 from clutch.journal import EventType, Journal, JournalCorruption, last_transition
@@ -44,11 +46,12 @@ from clutch.providers import (
     suggest_config,
     tool_env,
 )
+from clutch.rclone import Rclone, RcloneError
 from clutch.redact import Redactor
 from clutch.restart import Restart
 from clutch.seams import Clock, CommandNotifications, ExecutableNotFound, LocalFileSystem, ProcessExec, SubprocessExec
 from clutch.service import ServiceClient, ServiceError, ServiceUnavailable, StateService, default_socket_path, upgrade_self
-from clutch.statedb import default_db_path
+from clutch.statedb import default_data_dir, default_db_path
 from clutch.status import admission_facts, latest_transitions, lint_admission, order_admission, overdue, project, reject_queue, render, review_admission
 from clutch.storm import StormLedger
 from clutch.tickets import (
@@ -1183,6 +1186,56 @@ def _parser() -> argparse.ArgumentParser:
         examples=["clutch evidence prune --to-gb 1"],
     )
     prune.add_argument("--to-gb", type=int, required=True, metavar="N")
+    backups = sub.add_parser(
+        "backup",
+        help="Back up training data to Google Drive",
+        description="Back up training data to Google Drive. Subcommands: install, setup, probe, run.",
+        epilog="Examples:\nclutch backup setup\nclutch backup run --dry-run",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    backup_sub = backups.add_subparsers(dest="backup_verb", required=True)
+    _command(
+        backup_sub,
+        "install",
+        summary="Install rclone",
+        does="Install rclone-bin with uv and report its version.",
+        reads="Current Python environment.",
+        writes="Installs into that environment.",
+        lock="None.",
+        exits="0 installed, 2 on failure.",
+        examples=["clutch backup install"],
+    )
+    for action, description, writes in (
+        ("setup", "Prompt for OAuth credentials and sign in to Google Drive.", "Private rclone config and remote folder."),
+        ("probe", "Verify rclone version, config and remote access.", "Creates the remote folder if absent."),
+    ):
+        command = _command(
+            backup_sub,
+            action,
+            summary=description,
+            does=description,
+            reads="Optional host config and per-user rclone config.",
+            writes=writes,
+            lock="None.",
+            exits="0 verified, 2 on refusal.",
+            examples=[f"clutch backup {action} --remote gdrive:clutch-training"],
+        )
+        command.add_argument("--remote", help="Override backup.remote for this command")
+        command.add_argument("--rclone-config", type=Path, help="Use a private config outside the checkout")
+    backup_run = _command(
+        backup_sub,
+        "run",
+        summary="Append new training records",
+        does="Back up all seven training kinds and print counts and destination.",
+        reads="Config, evidence, git history, index, Suggestion Box and remote keys.",
+        writes="Remote batches and indexes, optional evidence, local clone ID, cache and marker. Dry runs write none.",
+        lock="None.",
+        exits="0 on success, 2 if disabled or refused.",
+        examples=["clutch backup run --dry-run", "clutch backup run --evidence --data-dir /data/clutch"],
+    )
+    backup_run.add_argument("--evidence", action="store_true", help="Include raw blobs and call records")
+    backup_run.add_argument("--dry-run", action="store_true", help="Preview records without writing backup state or uploading")
+    backup_run.add_argument("--data-dir", type=Path, metavar="PATH", help="Override the per-user data directory")
     training = sub.add_parser(
         "training",
         help="export training data and evaluate review routes",
@@ -2433,6 +2486,66 @@ def main(
         except (OSError, ValueError, KeyError, TypeError, IndexError, ZstdError) as exc:
             raise runner.Refusal(f"cannot read or normalize evidence: {exc}", "check the call key and evidence store permissions and records, then retry clutch evidence") from None
 
+    def handle_backup():
+        from clutch import backup, training
+        from clutch.evidence.store import EvidenceStore
+
+        action = args.backup_verb
+        process = exec_ or SubprocessExec()
+        allowed = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT", "DISPLAY", "WAYLAND_DISPLAY", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS")
+        tools = {key: env[key] for key in allowed if key in env}
+        if action == "install":
+            print(asyncio.run(backup.install_rclone(exec_=process, env=tools, cwd=repo)))
+            return 0
+        if action == "run":
+            try:
+                config.training_data.require_enabled()
+            except ValueError as exc:
+                raise BackupError("training data is off", str(exc)) from None
+            settings = config.backup
+            remote = settings.remote
+            path = settings.rclone_config
+        else:
+            settings = load_config(args.config, cwd=repo).backup if (args.config or repo / "config.yaml").is_file() else Backup()
+            remote = args.remote if args.remote is not None else settings.remote
+            path = args.rclone_config or settings.rclone_config
+        path = (repo / (path or backup.default_rclone_config(env)).expanduser()).resolve()
+        if path.is_relative_to(repo.resolve()):
+            raise BackupError("rclone config inside checkout", "choose a private path outside the checkout")
+        client = Rclone(process, config_path=path, env=tools, cwd=repo)
+        if action == "setup":
+            if terminal is None and not sys.stdin.isatty():
+                raise BackupError("interactive terminal required", "run clutch backup setup in a terminal")
+            client_id = (terminal[1] if terminal else input)("OAuth client ID: ")
+            secret = (terminal[1] if terminal else getpass.getpass)("OAuth client secret: ")
+            result = asyncio.run(backup.setup_backup(client, remote_spec=remote, client_id=client_id, client_secret=secret, fs=LocalFileSystem()))
+        elif action == "probe":
+            result = asyncio.run(backup.probe_backup(client, remote_spec=remote))
+        else:
+            data_dir = args.data_dir if args.data_dir is not None else default_data_dir(env)
+            fs = checkout.fs
+            redactor = Redactor.from_config(config, env)
+            store = EvidenceStore(data_dir, fs, fs.read_bytes, fs.size, redactor.scrub)
+            result = asyncio.run(
+                backup.run_backup(
+                    store=store,
+                    git=checkout.git,
+                    repo=repo,
+                    redactor=redactor,
+                    config=config,
+                    rclone=client,
+                    fs=fs,
+                    data_dir=data_dir,
+                    clock=clock,
+                    evidence=args.evidence,
+                    dry_run=args.dry_run,
+                    index=training.index_files(index.index_dir(repo, env=env), fs.size),
+                    box_messages=Box(config.state_dir / BOX_DIR, fs).messages(),
+                )
+            )
+        print(json.dumps(result))
+        return 0
+
     def handle_training():
         from clutch import training
         from clutch.evidence.store import EvidenceStore
@@ -2605,6 +2718,7 @@ def main(
         "context": handle_context,
         "index": handle_index,
         "meta": handle_meta,
+        "backup": handle_backup,
         "training": handle_training,
         "evidence": handle_evidence,
         "host": lambda: {"docs": handle_docs, "doctor": handle_doctor, "antigravity": handle_antigravity}[args.host_verb](),
@@ -2637,6 +2751,7 @@ def main(
                 raise runner.Refusal("verdict requires an interactive terminal", "a human runs this in a terminal: `clutch ticket confirm|reject <stem>`")
         if (
             (args.verb == "coverage" and args.coverage_verb == "gate")
+            or (args.verb == "backup" and args.backup_verb in {"install", "setup", "probe"})
             or args.verb == "host"
             or (args.verb == "provider" and args.provider_verb == "install")
             or (args.verb == "config" and args.config_verb in {"init", "migrate"})
@@ -2649,7 +2764,7 @@ def main(
             return handle_detach()
         if args.verb in {"config", "provider", "prompt"}:
             return handlers[args.verb]()
-        exec_ = SubprocessExec()
+        exec_ = exec_ if args.verb == "backup" and exec_ is not None else SubprocessExec()
         checkout = runner.Checkout(
             repo=repo,
             config=config,
@@ -2668,11 +2783,19 @@ def main(
             clock=clock,
         )
         return handlers[args.verb]()
+    except BackupError as exc:
+        return _fail("backup", f"{exc.message} -- {exc.paved_road}")
+    except RcloneError as exc:
+        return _fail("backup", f"{exc} -- check rclone installation and remote configuration, then retry clutch backup")
+    except (OSError, EOFError, GitError) as exc:
+        if args.verb != "backup":
+            raise
+        return _fail("backup", f"{type(exc).__name__} -- check local files and remote access, then retry clutch backup")
     except UnknownBoxId as e:
         return _fail(args.verb, f"{e} -- name ids that clutch view status lists")
     except (ConfigError, runner.Refusal, LockHeld, JournalCorruption, ProviderSetupError, ExecutableNotFound) as e:
         path = "engine retro" if args.verb == "engine" and args.engine_verb == "retro" else "coverage map" if args.verb == "coverage" and args.coverage_verb == "map" else args.verb
-        road = f" -- repair the selected config and retry {path}" if path in {"engine retro", "coverage map"} and isinstance(e, ConfigError) else ""
+        road = f" -- repair the selected config and retry {path}" if path in {"engine retro", "coverage map", "backup"} and isinstance(e, ConfigError) else ""
         return _fail(args.verb, f"{e}{road}")
 
 

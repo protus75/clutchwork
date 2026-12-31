@@ -17,6 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+backup = ["rclone-bin"]
 images = ["pillow", "numpy", "scikit-image", "imagehash", "opencv-python-headless"]
 images-embed = ["open-clip-torch", "torch"]
 

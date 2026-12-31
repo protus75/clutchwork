@@ -58,6 +58,10 @@ class Git:
             raise GitError(argv, rc, out, err)
         return out
 
+    async def remote_url(self, dir: Path, name: str = "origin") -> str | None:
+        _, rc, out, _ = await self._call(dir, "remote", "get-url", name)
+        return (out.strip() or None) if rc == 0 else None
+
     async def init(self, dir: Path, *, branch: str) -> None:
         await self._run(dir, "init", "-b", _ref(branch))
 

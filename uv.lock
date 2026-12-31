@@ -147,6 +147,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+backup = [
+    { name = "rclone-bin" },
+]
 images = [
     { name = "imagehash" },
     { name = "numpy" },
@@ -184,10 +187,11 @@ requires-dist = [
     { name = "pillow", marker = "extra == 'images'" },
     { name = "pydantic", specifier = ">=2.13.5" },
     { name = "pyyaml", specifier = ">=6.0.3" },
+    { name = "rclone-bin", marker = "extra == 'backup'" },
     { name = "scikit-image", marker = "extra == 'images'" },
     { name = "torch", marker = "extra == 'images-embed'" },
 ]
-provides-extras = ["images", "images-embed"]
+provides-extras = ["backup", "images", "images-embed"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1190,6 +1194,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/da/92/1446574745d74df0c92e6aa4a7b0b3130706a4142b2d1a5869f2eaa423c6/pyyaml-6.0.3-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:16249ee61e95f858e83976573de0f5b2893b3677ba71c9dd36b9cf8be9ac6d65", size = 829923, upload-time = "2025-09-25T21:32:54.537Z" },
     { url = "https://files.pythonhosted.org/packages/f0/7a/1c7270340330e575b92f397352af856a8c06f230aa3e76f86b39d01b416a/pyyaml-6.0.3-cp314-cp314t-win_amd64.whl", hash = "sha256:4ad1906908f2f5ae4e5a8ddfce73c320c2a1429ec52eafd27138b7f1cbe341c9", size = 174062, upload-time = "2025-09-25T21:32:55.767Z" },
     { url = "https://files.pythonhosted.org/packages/f1/12/de94a39c2ef588c7e6455cfbe7343d3b2dc9d6b6b2f40c4c6565744c873d/pyyaml-6.0.3-cp314-cp314t-win_arm64.whl", hash = "sha256:ebc55a14a21cb14062aa4162f906cd962b28e2e9ea38f9b4391244cd8de4ae0b", size = 149341, upload-time = "2025-09-25T21:32:56.828Z" },
+]
+
+[[package]]
+name = "rclone-bin"
+version = "1.76.1"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ed/fb/c8484deba75530a61381a0dfd10b117e7493c799a5daa8e0fc0cb0736aca/rclone_bin-1.76.1-py3-none-macosx_10_9_x86_64.whl", hash = "sha256:b0926771e1adf51fe838537bfc3c55bb41820a3b8855be63dc49ca9f213e76ad", size = 32804386, upload-time = "2026-12-30T23:47:27.302Z" },
+    { url = "https://files.pythonhosted.org/packages/c2/81/be3a474031f03b3c21e470973ba8d67b7acf011c905f3f487ce3caa45069/rclone_bin-1.76.1-py3-none-macosx_11_0_arm64.whl", hash = "sha256:9d9bbc6e565d2ead6c74c73ecd9d407e1afbda78c729a860558a2f9052f6aabd", size = 30195547, upload-time = "2026-12-30T23:47:32.137Z" },
+    { url = "https://files.pythonhosted.org/packages/f3/bd/bcf20b8e15265233045f53e65fd65c7fe8ca0dffceb578e6369654682072/rclone_bin-1.76.1-py3-none-manylinux2014_aarch64.musllinux_1_1_aarch64.whl", hash = "sha256:8724f70c6c7918e1ba3cbf17545abad0e50ca873f09094ca9dbe53db023c01d5", size = 26216208, upload-time = "2026-12-30T23:47:44.833Z" },
+    { url = "https://files.pythonhosted.org/packages/93/ea/d0a1f8b7f400bd45d45b4be3f2d1013172ed7aaf4802aa71308d71609526/rclone_bin-1.76.1-py3-none-manylinux2014_x86_64.musllinux_1_1_x86_64.whl", hash = "sha256:639236ca1c8954d51c553ac93496857ca7c9679c99eb75b44c8ff31702f0ad2a", size = 29229937, upload-time = "2026-12-30T23:47:36.44Z" },
+    { url = "https://files.pythonhosted.org/packages/8b/9f/d27e4f8caa21b779c2ec094c83c36ace35fe09f7aa40536c1ebca00a2e0e/rclone_bin-1.76.1-py3-none-win_amd64.whl", hash = "sha256:ff86be7d79f1ea4c381d12116b66f098013a0826791791aef7350d4471fced75", size = 29166912, upload-time = "2026-12-30T23:47:40.827Z" },
 ]
 
 [[package]]

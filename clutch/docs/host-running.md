@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: e40cd099
-hash: 95f2d3f393ad829f3f2d9f8334e002ccca6863f89a3d140de1f1d90048d181f4
+verified: 690cd7b0
+hash: 2a5714746a8c0d8a422a134e1fc162e032861e437db836973e65e832d54024b6
 -->
 # Running ClutchWork on a host
 
@@ -79,6 +79,10 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `evidence prune` | No | Take the writer lock and prune oldest eligible blobs to the target, printing sizes before and after. |
 | `evidence coverage` | Yes | Print known-event percentages and unknown native types by provider and CLI version, and unknown-major-version skip counts. |
 | `evidence captures` | Yes | List ticket captures or print one by attempt and name. |
+| `backup install` | Yes | Install rclone-bin and print its version. |
+| `backup setup` | Yes | Sign in interactively and verify the Google Drive folder. |
+| `backup probe` | Yes | Check rclone, its config and remote folder access. |
+| `backup run` | Yes | Append new training records. Use `--dry-run` to preview, `--data-dir PATH` to select the store and `--evidence` to include raw blobs and calls. |
 | `training export` | Yes | With `--require-records`, exit 2 after export if any requested kind has no records. With `--kinds` choose implement, preference, review, diagnosis, ticket, conflict, or triage; `--since DATE` filters by call date. Triage labels reflect operator overrides. For an `author` verdict resolved as `ticket`, export follows the resolution link in the project's `state.duckdb` records. A merged ticket gets `merged`, a rejected ticket gets `negative`, and all other states get `neutral`. If the state is unavailable, the label is `neutral` unless first-parent Git history shows the ticket merged. Ticket records include an `authored_by` filter; human tickets without a linked author call are omitted. Exports labelled training records from evidence and merged commits; implement records include a tool-call trajectory unless `--no-trajectory` is set, and `file_purposes` for changed paths found in the index. |
 | `training eval` | Yes | Replay held-out review records through the selected route and print agreement to stdout only; exit 2 if no held-out review record was scored; no journal, evidence records or engine log. |
 | `coverage map` | Yes | Runs `review.coverage_map.argv` and writes `<state_dir>/coverage-map.json`; exits 0 on success or 2 on refusal. |

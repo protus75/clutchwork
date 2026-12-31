@@ -231,6 +231,18 @@ Run `clutch doc derive docs/design --stale` to rebuild affected documents with t
 Run `uv run clutch doc derive docs/design --type overview --audience user` with configured providers to write an audited draft, a fidelity report and provenance in `docset.yaml`.
 Run `uv run clutch doc status` to check derived documents and render artifacts for drift. Add `--json` for section details.
 
+## Back up training records to Google Drive
+
+Enable training data and follow the [training guide](https://github.com/protus75/clutchwork/blob/main/clutch/docs/host-training.md#google-drive-backup) to prepare your OAuth client.
+
+```sh
+uv run clutch backup install
+uv run clutch backup setup
+uv run clutch backup probe
+uv run clutch backup run --dry-run
+uv run clutch backup run
+```
+
 ## Developing clutch
 
 This section is for working on clutch's own repository, where every clutch verb runs from the checkout as `uv run clutch <verb>`, as in a host:
