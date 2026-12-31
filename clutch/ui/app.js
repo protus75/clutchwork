@@ -5,8 +5,27 @@ import { createTicketsView } from "../../vscode-clutchwork/media/view.js";
 import { createDetailView } from "../../vscode-clutchwork/media/detail.js";
 import { createBoxView } from "../../vscode-clutchwork/media/box.js";
 
+export function createHttpAppAdapter(fetchFn = globalThis.fetch) {
+  return {
+    readOnly: true,
+    async connect() {},
+    getHostContext: () => ({}),
+    getHostCapabilities: () => ({}),
+    async callServerTool({ name, arguments: args }) {
+      if (name !== "clutch_app_snapshot") throw new Error("Read-only viewer");
+      const query = args?.project ? "?project=" + encodeURIComponent(args.project) : "";
+      const response = await fetchFn("/api/snapshot" + query, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return { structuredContent: await response.json() };
+    }
+  };
+}
+
 export async function createDashboardApp(options = {}) {
-  const app = options.app || new App({ name: "ClutchWork", version: "1.0.0" });
+  const http = Boolean(options.http) || (typeof window !== "undefined" && typeof window.location !== "undefined" &&
+    (window.location.protocol === "http:" || window.location.protocol === "https:") && window.self === window.top);
+  const app = options.app || (http ? createHttpAppAdapter() : new App({ name: "ClutchWork", version: "1.0.0" }));
+  const readOnly = () => app.readOnly || snap?.readOnly;
   const root = options.root || document.getElementById("dashboard");
   let snap, focus, explicitRepo = "", fileOpen = true, inFlight = 0, connected = false;
   let selectedProject = "";
@@ -100,12 +119,12 @@ export async function createDashboardApp(options = {}) {
     summary.append(el("span", name, "section-title"), el("span", "", "section-count"), controls); section.append(summary, body, resizer); sections[key] = section; bodies[key] = body;
   }
   function persist() {
-    if (!hydrated) return;
+    if (!hydrated || readOnly()) return;
     const state = { order: Array.from(root.children).filter(n => n.dataset.section).map(n => n.dataset.section), open: {}, heights: {}, refreshSeconds, statsWindow: windowSelect.value, playAction, historyLimits: { ...historyLimits } };
     for (const [key, section] of Object.entries(sections)) { state.open[key] = section.open; if (bodies[key].style.height) state.heights[key] = parseFloat(bodies[key].style.height); }
     callTool("clutch_app_ui_state", { action: "set", state }, { auto: true }).catch(showError);
   }
-  function schedule() { if (timer) clearInterval(timer); timer = refreshSeconds ? setInterval(() => refresh({ poll: true }), refreshSeconds * 1000) : undefined; }
+  function schedule() { if (timer) clearInterval(timer); timer = refreshSeconds ? setInterval(() => (!readOnly() || !document.hidden) && refresh({ poll: true }), refreshSeconds * 1000) : undefined; }
   const settings = el("div", undefined, "settings-group"), configInputs = {}, dirtyConfig = new Set();
   function control(label, type, value, change) { const row = el("label", undefined, "settings-row"), input = el(type === "select" ? "select" : "input"); row.append(el("span", label), input); if (type === "select") for (const v of value) { const option = el("option", v); option.value = v; input.append(option); } else input.type = type; if (change) input.addEventListener("change", () => change(input)); settings.append(row); return input; }
   const refreshInput = control("Refresh seconds", "number", null, n => { refreshSeconds = Math.max(0, Math.round(Number(n.value)) || 0); n.value = refreshSeconds; schedule(); persist(); });
@@ -300,7 +319,8 @@ export async function createDashboardApp(options = {}) {
       }
       focus = undefined;
     }
-    detailView.render(snap, focus);
+    if (readOnly()) detail.textContent = "Select a queue row or ticket for details.";
+    else detailView.render(snap, focus);
   }
   const menu = el("div", undefined, "context-menu"); menu.hidden = true; root.append(menu);
   function closeMenu() { menu.hidden = true; menu.replaceChildren(); }
@@ -347,7 +367,7 @@ export async function createDashboardApp(options = {}) {
   const detailView = createDetailView({ detail, host });
   const boxView = createBoxView({ header: boxHeader, list: boxList, host: { ...host, onFocus: id => select("box", id), onRowContext: boxContext } });
   function renderActions() {
-    if (!snap) return;
+    if (!snap || readOnly()) return;
     const row = focus?.kind === "ticket" ? snap.rows.find(r => r.stem === focus.id) : undefined;
     actions.replaceChildren(); boxActions.replaceChildren();
     if (row) {
@@ -383,12 +403,32 @@ export async function createDashboardApp(options = {}) {
     row.append(svgIcon(...(known || [iconPaths.warning, "warning"])), el("span", step.timeDisplay, "step-time")); if (step.stem) row.append(el("span", step.stem, "step-stem"));
     row.append(el("span", known ? step.text : `cannot draw the clutch snapshot: unknown step kind ${step.kind}`, "step-text")); return row;
   }
+  let remoteMounted = false;
+  function remoteToolbar() {
+    if (!remoteMounted) {
+      root.replaceChildren(toolbar, notice, workspacePanel, sections.details);
+      remoteMounted = true;
+    }
+    toolbar.replaceChildren(el("strong", "Remote viewer (read-only)"),
+      el("span", snap ? "Last updated " + snap.at : "Waiting for snapshot"),
+      button("Refresh", () => refresh({ force: true })));
+    actions.replaceChildren();
+  }
   async function refresh({ poll = false, force = false, loading: isLoading = false } = {}) {
     if (refreshing && !force) return;
     if (!poll && !isLoading) clearNotice();
     const generation = ++refreshGen; refreshing = true;
     try {
       const data = await callTool("clutch_app_snapshot", { ...(selectedProject ? { project: selectedProject } : {}), merged_limit: historyLimits.merged, resolved_box_limit: historyLimits.resolvedBox, steps_limit: historyLimits.steps }, { auto: true });
+      if (generation !== refreshGen) return;
+      if (app.readOnly || data.readOnly) {
+        snap = data;
+        clearNotice();
+        remoteToolbar();
+        renderWorkspace();
+        renderDetail();
+        return;
+      }
       const ping = data.root ? await callTool("clutch_engine_control", { action: "ping" }, { auto: true }) : { engine: false };
       if (generation !== refreshGen) return; const changedRoot = snap?.root && snap.root !== data.root; if (changedRoot) ticketsView.setPinned(undefined); snap = data;
       if (notice.className === "notice notice-loading" || noticeTransient) clearNotice();
@@ -443,7 +483,14 @@ export async function createDashboardApp(options = {}) {
         for (const [path, input] of Object.entries(configInputs)) { if (dirtyConfig.has(path)) continue; const value = path.split(".").reduce((v, k) => v?.[k], config); if (input.type === "checkbox") input.checked = !!value; else input.value = value; }
       }
       if (sections.stats.open) await loadStats();
-    } catch (error) { if (generation === refreshGen && (error.code !== "invalid_repo" || explicitRepo || snap || isLoading)) showError(error, { transient: poll }); } finally { if (generation === refreshGen) refreshing = false; }
+    } catch (error) {
+      if (generation !== refreshGen) return;
+      if (readOnly()) {
+        notice.hidden = false;
+        notice.setAttribute("role", "alert");
+        notice.textContent = "Stale — unable to refresh. Retrying automatically.";
+      } else if (error.code !== "invalid_repo" || explicitRepo || snap || isLoading) showError(error, { transient: poll });
+    } finally { if (generation === refreshGen) refreshing = false; }
   }
   function renderPrompts() {
     promptBar.replaceChildren(); promptBar.hidden = !app.getHostCapabilities()?.message; if (promptBar.hidden) return;
@@ -460,6 +507,7 @@ export async function createDashboardApp(options = {}) {
     if (typeof params?.arguments?.repo === "string") { const changed = explicitRepo !== params.arguments.repo; explicitRepo = params.arguments.repo; repoInput.value = explicitRepo; if (connected) { if (changed) loading(explicitRepo); refresh({ force: true, loading: changed }); } } options.ontoolinput?.(params); };
   app.ontoolresult = result => { if (result?.structuredContent?.repo) { repoInput.value = result.structuredContent.repo; if (connected) refresh({ force: true }); } options.ontoolresult?.(result); };
   app.onhostcontextchanged = context => { applyContext(context); renderPrompts(); options.onhostcontextchanged?.(context); };
+  if (app.readOnly) remoteToolbar();
   await app.connect(); connected = true; applyContext(app.getHostContext()); renderPrompts();
   async function hydrateUiState() {
     const state = await callTool("clutch_app_ui_state", { action: "get" }, { auto: true });
@@ -470,7 +518,9 @@ export async function createDashboardApp(options = {}) {
     for (const [key, section] of Object.entries(sections)) { if (typeof state.open?.[key] === "boolean") section.open = state.open[key]; if (state.heights?.[key] != null) bodies[key].style.height = `${state.heights[key]}px`; }
     boxInitialized = state.saved?.includes("box") || false; refreshSeconds = state.refreshSeconds ?? 15; playAction = state.playAction || "drain"; windowSelect.value = state.statsWindow || "7d"; refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction; hydrated = true;
   }
-  try { await hydrateUiState(); } catch (error) { showError(error, { transient: true }); }
+  if (!app.readOnly) {
+    try { await hydrateUiState(); } catch (error) { showError(error, { transient: true }); }
+  }
   refreshInput.value = refreshSeconds; statsInput.value = windowSelect.value; playInput.value = playAction;
   schedule();
   window.addEventListener("focus", () => refresh({ poll: true }));

@@ -92,6 +92,7 @@ For example, ask your chat agent:
 
 uv run clutch mcp serve  # run the stdio MCP server
 uv run clutch service ping --start  # Check the per-user service and start it with --start
+uv run clutch service serve --http 127.0.0.1:8787  # Run the service with a read-only loopback dashboard
 uv run clutch service status --project demo  # Show service, projects and tickets
 uv run clutch service stop  # Stop the per-user service if running
 uv run clutch self upgrade --from <path-or-version>  # Drain, upgrade the global tool and restart the service

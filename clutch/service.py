@@ -110,11 +110,19 @@ class ServiceLock:
 
 
 class ServiceDispatcher:
-    def __init__(self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None, workspace_dir=None, fold_synthesizer=None):
+    def __init__(self, db, *, pid=None, db_path=None, socket_path=None, clock=lambda: datetime.now(UTC), recovery=None, on_shutdown=None, workspace_dir=None, fold_synthesizer=None, http_url=None):
         self.fold_synthesizer = fold_synthesizer
         self.workspace_dir = workspace_dir
         self.db = db
-        self.info = dict(status="ok", pid=pid or os.getpid(), db_path=str(db_path or db.path), socket_path=str(socket_path) if socket_path else None, started_at=render_ts(clock()), recovery=recovery)
+        self.info = dict(
+            status="ok",
+            http_url=http_url,
+            pid=pid or os.getpid(),
+            db_path=str(db_path or db.path),
+            socket_path=str(socket_path) if socket_path else None,
+            started_at=render_ts(clock()),
+            recovery=recovery,
+        )
         self.on_shutdown = on_shutdown
         self.methods = {
             "project.register": db.register_project,
@@ -300,6 +308,10 @@ class StateService:
         server_factory=partial(asyncio.start_unix_server, cleanup_socket=False),
         chmod=os.chmod,
         workspace_dir=None,
+        http_addr=None,
+        http_server_factory=asyncio.start_server,
+        ui_html_path=None,
+        help_data=None,
         on_drain: Callable[[], Awaitable[None]] | None = None,
     ):
         self.on_drain = on_drain
@@ -307,6 +319,12 @@ class StateService:
         self.socket_path = Path(socket_path)
         self.lock = ServiceLock(lock_path or default_lock_path(Path(db_path)), clock=clock, socket_path=socket_path, db_path=db_path)
         self.db = StateDB(db_path, clock=clock)
+        self.http_viewer = None
+        if http_addr is not None:
+            from clutch.httpviewer import HttpViewerServer, parse_loopback_http
+
+            host, port = parse_loopback_http(http_addr)
+            self.http_viewer = HttpViewerServer(self.db, host=host, port=port, clock=clock, server_factory=http_server_factory, ui_html_path=ui_html_path, help_data=help_data)
         self.server_factory = server_factory
         self.chmod = chmod
         self.server = None
@@ -324,6 +342,9 @@ class StateService:
             self.socket_path.unlink(missing_ok=True)
             self.server = await self.server_factory(self._handle_client, str(self.socket_path))
             self.chmod(self.socket_path, 0o600)
+            if self.http_viewer:
+                await self.http_viewer.start()
+                self.dispatcher.info["http_url"] = self.http_viewer.url
         except BaseException:
             await self.stop()
             raise
@@ -347,6 +368,8 @@ class StateService:
                 for writer in self.clients:
                     writer.close()
                 await self.server.wait_closed()
+            if self.http_viewer:
+                await self.http_viewer.stop()
             if self.on_drain is not None:
                 await self.on_drain()
         finally:
@@ -492,10 +515,20 @@ def main(argv=None, *, run_service=None):
     parser.add_argument("--db", type=Path, default=default_db_path())
     parser.add_argument("--socket", type=Path, default=default_socket_path())
     parser.add_argument("--workspace", type=Path, default=default_workspace_dir())
+    parser.add_argument("--http", metavar="HOST:PORT", help="Serve the read-only dashboard on loopback")
     args = parser.parse_args(argv)
-    if run_service:
+    if args.http is not None:
+        from clutch.httpviewer import parse_loopback_http
+
+        try:
+            parse_loopback_http(args.http)
+        except ValueError as exc:
+            parser.error(str(exc))
+        if run_service:
+            return run_service(args.db, args.socket, http_addr=args.http)
+    elif run_service:
         return run_service(args.db, args.socket)
-    asyncio.run(StateService(args.db, args.socket, workspace_dir=args.workspace).run())
+    asyncio.run(StateService(args.db, args.socket, workspace_dir=args.workspace, http_addr=args.http).run())
 
 
 if __name__ == "__main__":

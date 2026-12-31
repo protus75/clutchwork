@@ -47,7 +47,7 @@ from clutch.providers import (
 from clutch.redact import Redactor
 from clutch.restart import Restart
 from clutch.seams import Clock, CommandNotifications, ExecutableNotFound, LocalFileSystem, ProcessExec, SubprocessExec
-from clutch.service import ServiceClient, ServiceError, ServiceUnavailable, default_socket_path, upgrade_self
+from clutch.service import ServiceClient, ServiceError, ServiceUnavailable, StateService, default_socket_path, upgrade_self
 from clutch.statedb import default_db_path
 from clutch.status import admission_facts, latest_transitions, lint_admission, order_admission, overdue, project, reject_queue, render, review_admission
 from clutch.storm import StormLedger
@@ -462,7 +462,7 @@ def _parser() -> argparse.ArgumentParser:
     service = sub.add_parser(
         "service",
         help="Inspect and control the per-user service",
-        description="Inspect and control the per-user service. Subcommands: ping, status, stop.",
+        description="Inspect and control the per-user service. Subcommands: ping, serve, status, stop.",
         epilog="Examples:\nclutch service ping",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -478,6 +478,19 @@ def _parser() -> argparse.ArgumentParser:
         exits="0 on success; 2 on service error.",
         examples=["clutch service ping --start"],
     )
+    service_serve = _command(
+        service_sub,
+        "serve",
+        summary="run the per-user service in the foreground",
+        does="Run until service stop or Ctrl-C. Enable the read-only loopback dashboard with --http.",
+        reads="Per-user database and dashboard bundle.",
+        writes="Database, service socket and workspace queue views on request.",
+        lock="Per-user service lock.",
+        exits="0 on shutdown or Ctrl-C, 2 on invalid address, bind or service error.",
+        examples=["clutch service serve --http 127.0.0.1:8787"],
+    )
+    service_serve.add_argument("--http", metavar="HOST:PORT", help="Loopback HTTP address")
+    service_serve.add_argument("--workspace", type=Path, metavar="DIR", help="Workspace directory (defaults to CLUTCH_WORKSPACE)")
     status = _command(
         service_sub,
         "status",
@@ -1564,6 +1577,7 @@ def main(
     reexec: ProcessExec | None = None,
     spawn: Callable = seams.spawn_detached,
     service_client=None,
+    service_runner=StateService.run,
     exec_: ProcessExec | None = None,
     terminal: tuple[Callable[[], bool], Callable[[str], str]] | None = None,
 ) -> int:
@@ -1683,6 +1697,16 @@ def main(
         return 0
     repo = Path(cwd) if cwd is not None else Path.cwd()
     env = dict(os.environ) if env is None else env
+
+    if args.verb == "service" and args.service_verb == "serve":
+        try:
+            service = StateService(default_db_path(env), default_socket_path(env), workspace_dir=args.workspace or default_workspace_dir(env), http_addr=args.http)
+            asyncio.run(service_runner(service))
+        except (ValueError, ServiceError, OSError) as exc:
+            return _fail("service serve", str(exc))
+        except KeyboardInterrupt:
+            pass
+        return 0
 
     if args.verb in {"service", "project", "self"} or (args.verb == "roadmap" and args.roadmap_verb == "fold"):
         if service_client is None:

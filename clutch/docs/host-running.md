@@ -4,8 +4,8 @@ kind: guide
 purpose: Operator guide to running ClutchWork on a host: which verbs work while serve runs, writer-lock rules, and the channels and classes for reporting clutch problems upstream
 relates: [clutch/docs/host-contract.md]
 owner: clutch/docs/host-contract.md
-verified: f0701a6d
-hash: 2d62160e86185d880968972f4c0c8f29757eca342caa00165efe46f36e91230b
+verified: 3a651bf0
+hash: 1341c48f5a31827945be005e8f99a580788e84e2428dc819184a1b649e4a91aa
 -->
 # Running ClutchWork on a host
 
@@ -22,6 +22,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 |---|---|---|
 | `view watch` | Yes | Show the live text view; `--once` prints one view. |
 | `service ping` | Yes | Check the per-user service and start it with --start. |
+| `service serve` | Yes | Run the per-user service in the foreground with optional `--workspace DIR` and read-only loopback dashboard `--http HOST:PORT`. |
 | `service status` | Yes | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | Yes | Stop the per-user service if running. |
 | `self upgrade` | Yes | Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service. |
@@ -91,6 +92,10 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 | `engine serve` | No | Run the continuous daemon. `--detach` runs in its own session, surviving terminal or editor closing, appends output to `<state_dir>/serve.out`, and briefly checks startup or reports an immediate refusal. |
 
 Stop serve before `evidence prune`, `index build`, `roadmap author`, `box dismiss`, `release bump`, `release publish`, `release ship`, `engine run`, `engine drain`, or another `engine serve`: each takes the writer lock outright and refuses while it is held. `host doctor` also needs the lock available to pass its probe. There is one writer per host; the kernel releases its lock when the holder exits. Never delete `clutch.lock`—wait for or stop the holder instead.
+
+## Private dashboard
+
+If the service is already running, use `clutch service stop` first. Run `clutch service serve --http 127.0.0.1:8787` and open the loopback URL or use [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) for private HTTPS with `tailscale serve 8787` (`tailscale serve https / http://127.0.0.1:8787` on older clients). Restrict tailnet access to trusted readers. Do not enable Funnel. `engine stop` does not stop the viewer. Stopping the viewer with Ctrl-C or `service stop` does not stop the engine.
 
 ## Reporting a clutch problem upstream
 

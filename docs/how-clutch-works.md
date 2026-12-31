@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: f0701a6d
-hash: ae6cee1382b8c33418e9d0d928ff6b9431cce2c383901d3f54671ceb369d2ff9
+verified: 3a651bf0
+hash: 0093d681fb3d6698254999112989f64f1323d560182c4fe3b3b14c85eeb4ce6a
 -->
 # How ClutchWork works
 
@@ -56,6 +56,7 @@ prints `clutch <verb>: <message> -- <what to do instead>`.
 | `meta fill [paths]` | yes | Fill metadata using a read-only model; refuse a named path selecting no tracked file under a configured root. |
 | `view watch [--once]` | no | Prints a live text view of the configured host state, refreshing every three seconds unless `--once` is supplied. |
 | `service ping` | no | Check the per-user service and start it with --start. |
+| `service serve` | no | Run the per-user service in the foreground with optional `--workspace DIR` and read-only loopback dashboard `--http HOST:PORT`. |
 | `service status` | no | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | no | Stop the per-user service if running. |
 | `self upgrade` | no | Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service. |

@@ -1305,3 +1305,43 @@ def workspace_only_snapshot(workspace: dict, *, now: datetime | None = None, hel
         **({"docsets": docsets} if docsets is not None else {}),
         **({"commitLock": ""} if "lock.commit" in help else {}),
     )
+
+
+def remote_workspace_snapshot(workspace: dict, *, now: datetime | None = None, help_data: tuple[dict, list] | None = None) -> dict:
+    """Expose display data only. Raw stage payloads may include local commands and paths."""
+
+    def fields(row, keys):
+        return {k: row[k] for k in keys if k in row}
+
+    def display(value):
+        if isinstance(value, list):
+            return [display(item) for item in value]
+        if isinstance(value, dict):
+            return {k: display(v) for k, v in value.items()}
+        if isinstance(value, str):
+            # Free text includes formatted verification output and JSON findings.
+            return re.sub(r"""(?<![\w/])(?:[A-Za-z]:\\|/)[^\s"',\]]+""", "[local path]", value)
+        return value
+
+    public = fields(workspace, ("selectedProject", "queueOrder", "counts", "help"))
+    public["queues"] = {
+        key: [fields(row, ("id", "rowId", "project", "stem", "label", "priority", "state", "ticketId", "help", "detail")) for row in workspace["queues"][key]] for key in workspace["queueOrder"]
+    }
+    public["projects"] = [fields(p, ("id", "slug", "default_branch", "active")) for p in workspace["projects"]]
+    public["projectChoices"] = [fields(p, ("value", "label", "active")) for p in workspace["projectChoices"]]
+    public["tickets"] = []
+    for ticket in workspace["tickets"]:
+        item = fields(ticket, ("ticketId", "project", "stem", "sourceKind", "priority", "state", "label", "detail"))
+        item["artifacts"] = [fields(a, ("attempt", "stage", "status", "branchSha", "evidenceCallId", "createdAt", "summary")) for a in ticket["artifacts"]]
+        public["tickets"].append(item)
+    snap = workspace_only_snapshot(display(public), now=now, help_data=help_data)
+    snap["readOnly"] = True
+    topics = {}
+    for key, entry in snap["help"].items():
+        topics[key] = fields(entry, ("what", "text"))
+        link = entry.get("link", {})
+        if link.get("url", "").startswith(("https://", "http://")):
+            topics[key]["link"] = fields(link, ("url", "label"))
+    snap["help"] = topics
+    snap["helpPick"] = [fields(item, ("label", "kind", "description", "detail", "topic")) for item in snap["helpPick"] if "command" not in item]
+    return snap
