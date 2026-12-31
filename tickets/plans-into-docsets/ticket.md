@@ -56,7 +56,7 @@ Running the `scope` and `buildability` review lenses on each migrated docset can
   - `docs/evidence-trail-plan.md` -> `docs/evidence-trail/plan.md`
   - `docs/upstream-issue-plan.md` -> `docs/upstream-issue/plan.md`
   - `docs/gemini-graphics-refactor-plan.md` -> `docs/gemini-graphics-refactor/plan.md`
-- Keep `docs/document-agent/plan.md` in place and update its relative links (`../evidence-trail-plan.md` -> `../evidence-trail/plan.md`, `../training-data-plan.md` -> `../training-data/plan.md`) and `docs/<name>-plan.md` citations for the five moved plans.
+- Keep `docs/document-agent/plan.md` in place and update its markdown body relative links (`../evidence-trail-plan.md` -> `../evidence-trail/plan.md`, `../training-data-plan.md` -> `../training-data/plan.md`) and `docs/<name>-plan.md` citations for the five moved plans (markdown body text only; never edit engine-managed `<!-- clutch:meta ... -->` headers).
 - Write a `clutch.docset/1.0` manifest (`docset.yaml`) in each of the six directories using `clutch.docs_agent.docset.write_docset` and `hash_markdown_sections` over each directory's final `plan.md`:
   - `docs/document-agent/docset.yaml`
   - `docs/parallel-tickets/docset.yaml`
@@ -65,7 +65,8 @@ Running the `scope` and `buildability` review lenses on each migrated docset can
   - `docs/upstream-issue/docset.yaml`
   - `docs/gemini-graphics-refactor/docset.yaml`
   Each manifest sets `schema: clutch.docset/1.0`, `canonical: {path: plan.md, facets: {type: plan, audience: developer, tone: default}, sections: <hash_markdown_sections(plan.md)>}`, and `derived: []`.
-- Update path citations to the five moved plan files in `docs/roadmap.md`, `CLAUDE.md` (the `Keep new tests out of the hot test files` rationale line), and `AGENTS.md` (matching edit in both conduct files per `AGENTS.md`).
+- Update markdown body path citations to the five moved plan files in `docs/roadmap.md`, `CLAUDE.md` (the `Keep new tests out of the hot test files` rationale line), and `AGENTS.md` (matching edit in both conduct files per `AGENTS.md`), never touching engine-managed `<!-- clutch:meta ... -->` headers.
+- Note for retries: the existing branch already completed all six docset migrations, `docset.yaml` manifests, roadmap row 254, `CLAUDE.md`/`AGENTS.md` updates, and passed all four verification commands; a retry only verifies that everything passes cleanly without hand-editing any `<!-- clutch:meta ... -->` header.
 - In `docs/roadmap.md` under `### 0.9.0`, add follow-up row `254`:
   - Stem: `` `plans-docsets-lens-reviews` ``
   - Owner: `document plan (decision 14)`
@@ -79,6 +80,7 @@ Running the `scope` and `buildability` review lenses on each migrated docset can
 - Running the `scope` and `buildability` review lenses on the migrated docsets (tracked by new follow-up roadmap row 254 `plans-docsets-lens-reviews`, depending on `doc-lenses-from-owner-prompts`).
 - Migrating plans written outside the 2026-11-13 batch (all other flat plan files under `docs/` remain untouched).
 - Editing `clutch/` engine code, historical changelog entries, or prose references inside unmigrated plan documents.
+- Hand-editing `<!-- clutch:meta ... -->` comment headers (including their `relates:`, `verified:`, and `hash:` fields in `docs/document-agent/plan.md` and the moved plan files); these headers are engine-owned by Check's metadata refresh (`clutch/meta.py`) and must not be hand-edited by Implement or flagged by Review.
 - Adding any standing test that pins exact plan prose, exact `canonical.sections` hashes (which change when plans are revised), or exact roadmap row text.
 
 ## Scope fence
@@ -109,7 +111,7 @@ Running the `scope` and `buildability` review lenses on each migrated docset can
 2. `discover_docsets(cwd=ROOT)` finds all six migrated docsets, every discovered `docset.yaml` loads via `load_docset` with `schema == "clutch.docset/1.0"`, its `canonical.facets` resolve via `resolve_selection("create", ...)` with `type=plan`, `audience=developer`, `tone=default`, and `canonical.sections` is non-empty, checked by `./dev.py test tests/integration/test_plans_into_docsets.py` (which fails on an invalid schema, unregistered facet, or empty sections map rather than passing silently).
 3. `clutch doc status --json` exits 0 and reports all six migrated docsets with `canonical.section_count > 0` and zero missing derived docs or render artifacts, checked by `uv run clutch doc status --json` and `./dev.py test tests/integration/test_plans_into_docsets.py` (which fails if `main(["doc", "status", "--json"], cwd=ROOT)` returns non-zero or omits any of the six docsets).
 4. `docs/roadmap.md` parses cleanly and `clutch.roadmap.plan_path` uniquely resolves `parallel plan`, `evidence plan`, `upstream plan`, `gemini plan`, and `document plan` against the repository's `docs/` files to their `docs/<name>/plan.md` paths (not `None` or the removed flat paths), checked by `./dev.py test tests/integration/test_plans_into_docsets.py` and `./dev.py test tests/integration/test_roadmap_table.py`.
-5. `docs/roadmap.md` includes follow-up row 254 (`plans-docsets-lens-reviews`, depending on `plans-into-docsets` and `doc-lenses-from-owner-prompts`) under `### 0.9.0`, and `docs/document-agent/plan.md`, `CLAUDE.md`, and `AGENTS.md` point to the moved `docs/<name>/plan.md` paths rather than the removed flat paths, verified in review of `git diff main...HEAD` (no standing test pins roadmap row text or plan prose).
+5. `docs/roadmap.md` includes follow-up row 254 (`plans-docsets-lens-reviews`, depending on `plans-into-docsets` and `doc-lenses-from-owner-prompts`) under `### 0.9.0`, and markdown body text in `docs/document-agent/plan.md`, `docs/roadmap.md`, `CLAUDE.md`, and `AGENTS.md` points to the moved `docs/<name>/plan.md` paths rather than the removed flat paths (excluding engine-managed `<!-- clutch:meta ... -->` headers, which are owned by Check's `clutch/meta.py` refresh), verified in review of `git diff main...HEAD` (no standing test pins roadmap row text or plan prose).
 6. Existing help registry links and roadmap table checks continue to pass, checked by `./dev.py test tests/integration/test_help.py` and `./dev.py test tests/integration/test_roadmap_table.py`.
 
 ## Verification
