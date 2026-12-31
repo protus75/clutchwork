@@ -327,9 +327,9 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="verb", required=True, metavar="<command>")
     doc = sub.add_parser(
         "doc",
-        help="inspect and work with document-agent facets and triggers",
-        description="Inspect document instructions. Subcommands: facets.",
-        epilog="Examples:\nclutch doc facets",
+        help="inspect document instructions and document sets",
+        description="Inspect document instructions and document sets. Subcommands: facets, status.",
+        epilog="Examples:\nclutch doc facets\nclutch doc status",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     doc_sub = doc.add_subparsers(dest="doc_verb", required=True)
@@ -347,6 +347,21 @@ def _parser() -> argparse.ArgumentParser:
     facets.add_argument("--dimension", help="Show facets in this dimension")
     facets.add_argument("--trigger", help="Show this trigger and applicable facets (draft and fold aliases accepted)")
     facets.add_argument("--json", action="store_true", help="Print JSON")
+    status = _command(
+        doc_sub,
+        "status",
+        summary="Check document and render artifact drift",
+        does="Compare derived documents and Stage 0 artifacts with their recorded hashes.",
+        reads="Explicit paths or docs/ under the current directory or workspace and its active projects. No config required.",
+        writes="Standard output only.",
+        lock="None.",
+        exits="0 on success including drift or no sets, 2 for invalid inputs or unreadable documents.",
+        examples=["clutch doc status", "clutch doc status --json", "clutch doc status --workspace ./workspace --project demo"],
+    )
+    status.add_argument("paths", nargs="*", type=Path, metavar="PATH", help="Search these directories or docset.yaml files instead of default roots")
+    status.add_argument("--workspace", type=Path, metavar="DIR", help="Use this workspace (defaults to CLUTCH_WORKSPACE)")
+    status.add_argument("--project", metavar="SLUG", help="Limit workspace discovery to one active project")
+    status.add_argument("--json", action="store_true", help="Print JSON")
     service = sub.add_parser(
         "service",
         help="Inspect and control the per-user service",
@@ -1458,6 +1473,27 @@ def main(
         invocation = ["help", *invocation[1:]]
     args = parser.parse_args(invocation)
     if args.verb == "doc":
+        if args.doc_verb == "status":
+            from clutch.docs_agent.docset import DocsetError, status_report
+
+            repo = (cwd or Path.cwd()).resolve()
+            workspace = args.workspace or default_workspace_dir(env)
+            try:
+                report = status_report(cwd=repo, paths=args.paths, workspace_dir=repo / workspace if workspace else None, project=args.project)
+            except (DocsetError, WorkspaceError) as exc:
+                return _fail("doc status", f"{exc}. Check the selected paths and workspace registration.")
+            if args.json:
+                print(json.dumps(report))
+            elif not report["docsets"]:
+                print("doc status: none")
+            else:
+                for item in report["docsets"]:
+                    prefix = f"{item['scope']}: " if item["scope"] else ""
+                    print(f"{prefix}{item['docset_dir']}/{item['canonical']['path']}")
+                    for row in item["derived"] + item["render_artifacts"]:
+                        print(f"  {row['path']}: {row['state']}")
+            return 0
+
         from clutch.docs_agent.facets import FacetError, list_facets
 
         try:
