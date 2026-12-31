@@ -17,7 +17,7 @@ FACET_TAGS = {
     "type": ("ai-rule", "api", "architecture", "blog", "overview", "plan", "release-notes", "roadmap", "seed", "spec", "whitepaper"),
     "audience": ("ai", "developer", "non-technical", "student", "technical", "user"),
     "tone": ("default", "examples"),
-    "review": ("buildability", "compression", "rules", "scope", "viability", "web-page", "web-set"),
+    "review": ("automatable", "buildability", "compression", "rules", "scope", "viability", "web-page", "web-set"),
     "format": ("html", "markdown", "pdf"),
     "theme": ("dark", "light"),
 }
@@ -131,7 +131,8 @@ def load_trigger(key, *, specs_dir=None):
 def _stage(stage):
     return (
         isinstance(stage, dict)
-        and stage.keys() == {"role", "count", "isolated", "sees"}
+        and stage.keys() - {"kind"} == {"role", "count", "isolated", "sees"}
+        and stage.get("kind", "llm") in ("llm", "mechanical")
         and _string(stage["role"])
         and type(stage["count"]) is int
         and stage["count"] >= 1
@@ -148,7 +149,7 @@ def _lens(data, error):
         raise FacetError(f"{error}: map params from strings to strings")
     stages = data.get("stages")
     if not isinstance(stages, list) or not stages or not all(map(_stage, stages)):
-        raise FacetError(f"{error}: supply stages with role, integer count >= 1, boolean isolated and sees list")
+        raise FacetError(f"{error}: supply stages with role, integer count >= 1, boolean isolated, sees list and optional kind llm or mechanical")
     if not data.get("verdicts") or not _strings(data["verdicts"]):
         raise FacetError(f"{error}: supply verdicts as a non-empty list of strings")
 

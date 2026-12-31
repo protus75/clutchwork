@@ -1,11 +1,13 @@
 """Isolated document lens execution and review reports."""
 
+import inspect
 import json
 import re
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import yaml
 from pydantic import Field, field_validator
@@ -16,6 +18,7 @@ from clutch.driver import Driver, LlmStage
 from clutch.gates import GateReport
 from clutch.llm import AgentEffort, AgentTier, IsolatedInput
 from clutch.panel import PanelFacts, PanelMember, findings_union
+from clutch.seams import FileSystem, LocalFileSystem
 from clutch.specs import load_spec, render, spec_relpath
 
 
@@ -95,6 +98,9 @@ class DocReviewReport(SynthesisReply):
     document_name: NonBlank
     verdict: NonBlank
     stages: list[StageTrace]
+    guide_sha256: str | None = None
+    automation_ratio: float | None = None
+    mechanical_facts: dict[str, object] | None = None
     draft_text: str | None = None
     mechanical_findings: list[Finding] = []
     findings: list[DocFinding] = []
@@ -180,7 +186,7 @@ def parse_lens_sections(facet: FacetSpec) -> tuple[dict[str, str], dict[str, str
         if kind in ("Role", "Schema"):
             (roles if kind == "Role" else schemas)[role.strip()] = body.strip()
     for stage in facet.stages:
-        if not roles.get(stage["role"]):
+        if stage.get("kind") != "mechanical" and not roles.get(stage["role"]):
             raise DocReviewError(f"Add a nonempty ## Role: {stage['role']} section to {facet.key}")
     return roles, schemas
 
@@ -261,6 +267,11 @@ class _StageRecord:
     panel: PanelFacts | None
 
 
+def _panel_replies(replies):
+    # findings_union constructs a combined reply from just these shared fields.
+    return [PanelistReply(summary=r.summary, verdict=r.verdict, findings=r.findings) for r in replies]
+
+
 def _outputs(record, multi):
     index = record.index
     prefix = f"s{index}:" if multi else ""
@@ -292,7 +303,15 @@ async def run_doc_review(
     effort: AgentEffort = "high",
     stuck_budget: float = 600.0,
     subject: str | None = None,
+    guide_text: str | None = None,
+    repo: Path | None = None,
+    deep: bool = False,
+    mechanical_stages: Mapping[str, Callable[..., Any]] | None = None,
+    scratch_root: Path | None = None,
+    fs: FileSystem | None = None,
 ) -> DocReviewReport:
+    from clutch.docs_agent.automatable import AutomatableAuthorReply, build_authoring_contract, run_ticket_lint_stage
+
     if panel_count is not None and panel_count < 2:
         raise DocReviewError("Set panel_count to at least 2 or omit it")
     if any(a.kind != "render_artifact" or a.sha256 != a.digest for a in render_artifacts):
@@ -302,10 +321,18 @@ async def run_doc_review(
         raise DocReviewError("Omit reviews/ reports and supply only the document and its renders")
     _, [facet] = resolve_selection("review", {"review": lens}, specs_dir=doc_specs_dir, extra_facets=extra_facets)
     roles, schemas = parse_lens_sections(facet)
+    handlers = {"ticket_lint": run_ticket_lint_stage, **(mechanical_stages or {})}
+    guide_sha256 = automation_ratio = mechanical_facts = None
+    outputs = {"document": (document, [])}
+    if "guide" in facet.params.values() or any("guide" in stage["sees"] for stage in facet.stages):
+        guide, guide_sha256 = build_authoring_contract(guide_text=guide_text)
+        outputs["guide"] = ([guide], [])
     values = dict(params or {})
     for name, kind in facet.params.items():
         if kind == "document":
             values[name] = document_name
+        elif kind == "guide":
+            values[name] = guide.rel_path
         elif kind == "optional":
             values.setdefault(name, "none")
         elif kind == "generated":
@@ -319,7 +346,7 @@ async def run_doc_review(
         document.append(IsolatedInput("mechanical-precheck.json", json.dumps(facts).encode()))
     traces, records = [], {}
     draft_text, mechanical_findings = None, []
-    compressor_outputs = {}
+    replies_by_stage = {}
     sequence = len(driver.journal.read()) + 1
     for index, declaration in enumerate(facet.stages):
         role = declaration["role"]
@@ -334,24 +361,56 @@ async def run_doc_review(
         panels = [records[source] for source in sources if source in records]
         multi = final and len(panels) > 1
         for source in sources:
-            if source == "document":
-                inputs.extend(document)
-            elif source in compressor_outputs:
-                inputs.extend(compressor_outputs[source])
+            if source in outputs:
+                files, keys = outputs[source]
             elif source in records:
                 files, keys = _outputs(records[source], multi)
-                inputs.extend(files)
-                ids.extend(keys)
             else:
-                raise DocReviewError(f"Replace {source} with document or an earlier stage.<k>")
+                raise DocReviewError(f"Replace {source} with document, guide or an earlier stage.<k>")
+            inputs.extend(files)
+            ids.extend(keys)
+        key = f"stage.{index}"
+        if declaration.get("kind") == "mechanical":
+            if role not in handlers:
+                raise DocReviewError(f"Register a handler for {role} in mechanical_stages")
+            if final:
+                raise DocReviewError(f"Add a final model stage after {role} to supply the verdict")
+            stage_replies = {s: replies_by_stage[s] for s in sources if s in replies_by_stage}
+            result = handlers[role](
+                index=index,
+                role=role,
+                inputs=inputs,
+                prior_replies=stage_replies,
+                document_name=document_name,
+                document_text=document_text,
+                repo=repo,
+                scratch_root=scratch_root,
+                fs=fs or LocalFileSystem(),
+                deep=deep,
+                driver=driver,
+                specs_dir=root,
+                tier=tier,
+                run_seq=sequence,
+                guide_sha256=guide_sha256,
+            )
+            files, facts, ratio = await result if inspect.isawaitable(result) else result
+            outputs[key] = (list(files), [])
+            replies_by_stage[key] = []
+            mechanical_facts = {**(mechanical_facts or {}), **facts}
+            if ratio is not None:
+                automation_ratio = ratio
+            traces.append(StageTrace(role=role, members=[], panel=None, verdict=None))
+            continue
         if multi:
             replies = [reply for record in panels for reply in record.replies]
             members = [member for record in panels for member in record.members]
-            _, union = findings_union(replies, members, dropped=[], verdict_order=facet.verdicts, rma_code=None)
+            _, union = findings_union(_panel_replies(replies), members, dropped=[], verdict_order=facet.verdicts, rma_code=None)
             inputs.append(IsolatedInput("panel-union.json", union.model_dump_json().encode()))
         synthesis = final and bool(panels)
         emits = SynthesisReply if synthesis else PanelistReply
-        if role == "compressor" and count == 1:
+        if role == "dry_run_author":
+            emits = AutomatableAuthorReply
+        elif role == "compressor" and count == 1:
             emits = CompressorReply
         if synthesis and (count != 1 or len(ids) != len(set(ids))):
             raise DocReviewError("Use one synthesis role and distinct input finding ids")
@@ -381,33 +440,51 @@ async def run_doc_review(
             if member.outcome != "ok":
                 raise DocReviewError(f"{role} failed ({member.outcome}). Check stage inputs and retry. " + " ".join(f.paved_road for f in member.findings))
         replies = [member.artifact for member in results]
+        replies_by_stage[key] = replies
         members = [PanelMember(provider=m.cost.provider, model=m.cost.model, verdict=m.artifact.verdict) for m in results]
         combined, panel = replies[0], None
         if count > 1:
-            combined, panel = findings_union(replies, members, result.dropped, verdict_order=facet.verdicts, rma_code=None)
+            combined, panel = findings_union(_panel_replies(replies), members, result.dropped, verdict_order=facet.verdicts, rma_code=None)
         traces.append(StageTrace(role=role, members=members, panel=panel, verdict=combined.verdict))
         if isinstance(combined, CompressorReply):
             draft_text = combined.draft_text
             mechanical_findings = check_protected_regions(document_text, draft_text)
             ledger = combined.model_dump_json(exclude={"draft_text", "summary", "verdict", "findings"})
-            compressor_outputs[f"stage.{index}"] = [
-                IsolatedInput("draft-spec.md", draft_text.encode()),
-                IsolatedInput(f"stage-{index}/compressor-ledger.json", ledger.encode()),
-                IsolatedInput(f"stage-{index}/protected-regions-diff.json", json.dumps([f.model_dump() for f in mechanical_findings]).encode()),
-            ]
+            outputs[key] = (
+                [
+                    IsolatedInput("draft-spec.md", draft_text.encode()),
+                    IsolatedInput(f"stage-{index}/compressor-ledger.json", ledger.encode()),
+                    IsolatedInput(f"stage-{index}/protected-regions-diff.json", json.dumps([f.model_dump() for f in mechanical_findings]).encode()),
+                ],
+                [],
+            )
         elif not final:
-            records[f"stage.{index}"] = _StageRecord(index, replies, members, panel)
+            records[key] = _StageRecord(index, replies, members, panel)
 
     data = combined.model_dump()
     if isinstance(combined, SynthesisReply):
         data["clusters"] = sorted(combined.clusters, key=lambda c: (not c.blocking, -c.agreement))
     else:
         data["clusters"] = []
-    return DocReviewReport(lens=facet.tag, document_name=document_name, stages=traces, draft_text=draft_text, mechanical_findings=mechanical_findings, **data)
+    return DocReviewReport(
+        lens=facet.tag,
+        document_name=document_name,
+        stages=traces,
+        guide_sha256=guide_sha256,
+        automation_ratio=automation_ratio,
+        mechanical_facts=mechanical_facts,
+        draft_text=draft_text,
+        mechanical_findings=mechanical_findings,
+        **data,
+    )
 
 
 def render_report_markdown(report: DocReviewReport) -> str:
     lines = [f"# {report.lens} review of {report.document_name}", "", f"Verdict: {report.verdict}", "", report.summary]
+    if report.guide_sha256 is not None:
+        lines.extend(["", f"Guide SHA-256: {report.guide_sha256}"])
+    if report.automation_ratio is not None:
+        lines.extend(["", f"Automation ratio: {report.automation_ratio:.2f}"])
     for trace in report.stages:
         lines.extend(["", f"## {trace.role}", ""])
         if trace.panel:

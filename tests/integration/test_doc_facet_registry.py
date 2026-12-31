@@ -5,8 +5,8 @@
 # purpose: Checks that the shipped doc trigger and facet spec files under clutch/specs/doc match the registry, resolve selections, enforce theme format requirements, and appear in the full `clutch doc facets --json` listing.
 # relates: [clutch/__main__.py, clutch/docs_agent/facets.py]
 # owner: engine
-# verified: 1b281053
-# hash: 4e57b70196eb88ba8af30537d3e16af8e678a36d747be0f196e80f2cc6c8b444
+# verified: 08c7ea4c
+# hash: 7b9f035c8e4e1f8dd133b21564988116f7d9020de11ee2cc5a702c2a30b7074f
 
 import json
 from pathlib import Path
@@ -53,4 +53,4 @@ def test_complete_listing(tmp_path, capsys):
     assert main(["doc", "facets", "--json"], cwd=tmp_path) == 0
     listing = json.loads(capsys.readouterr().out)
     assert list(listing["triggers"]) == ["create", "derive", "review", "revise", "render"]
-    assert {dim: len(tags) for dim, tags in listing["facets"].items()} == {"type": 11, "audience": 6, "tone": 2, "review": 7, "format": 3, "theme": 2}
+    assert {dim: len(tags) for dim, tags in listing["facets"].items()} == {"type": 11, "audience": 6, "tone": 2, "review": 8, "format": 3, "theme": 2}

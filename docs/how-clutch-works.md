@@ -4,8 +4,8 @@ kind: plan
 purpose: Maintained description of how ClutchWork behaves today: commands, tickets, intake, stages, gates, failure handling, drain and serve, providers, the Suggestion Box, state on disk, config and the project index
 relates: [clutch/docs/host-authoring.md, clutch/docs/host-contract.md, clutch/docs/host-running.md]
 owner: engine
-verified: 7a8964d2
-hash: 2762b8a5b89c2381681d354a6adf632c85393943acbf77bdee3d6af98083413d
+verified: 08c7ea4c
+hash: b8f7abe1b411383873a4b74383a8e155cb4181cb55a7ee70476c0c108be93810
 -->
 # How ClutchWork works
 
@@ -986,7 +986,7 @@ dimension. `revise` (alias `fold`) takes no facets.
 `render` uses format and theme. Themes require HTML or PDF.
 
 The built-in review lenses are `scope` (alias `cut`), `viability` (`kill`),
-`buildability` (`build-it`, requires `PHASE_SCOPE`), `rules` (`ai-rules`),
+`buildability` (`build-it`, requires `PHASE_SCOPE`), `automatable` (also requires `PHASE_SCOPE`), `rules` (`ai-rules`),
 `compression`, `web-page` and `web-set`. The rules pre-check supplies line and UTF-8
 byte counts, flags at 200 lines or 8,192 bytes, annotation fields and extraction
 marker ranges. Compression passes a draft, structured ledgers and a byte comparison
@@ -994,6 +994,21 @@ of fenced and extraction-marked blocks (including duplicates) to an isolated fid
 auditor. The report retains the draft and mechanical findings. Web-page reviews the
 attached renders in one call. Web-set combines four independent specialists in a
 single union and prefixes member finding IDs with the stage for synthesis.
+
+A lens can declare `kind: "mechanical"` at Stage 0 or between model calls. The
+runner invokes the registered handler and stages its JSON facts only for stages
+that request that output. Model stages default to `kind: "llm"`.
+
+In `review/automatable`, three isolated authors read the plan and the authoring
+guide with ticket skeletons. The report records the bundle hash as `guide_sha256`.
+The intermediate `ticket_lint` stage checks each set in memory with `lint_memory`,
+including ordering cycles, and estimates contention with `fences_overlap`.
+Supply a repository for context checks or a scratch root to stage just the plan.
+Only `deep=True` adds a requisition review for each lint-clean ticket.
+Synthesis receives the drafts, ledgers and mechanical facts. The `automation_ratio`
+is the fraction of distinct proposed deliverables covered in at least two author
+sets (one if only one survives). Every ticket for that deliverable in a qualifying
+set must pass lint and have at least one oracle entry and no `none` entries.
 
 The registry in `clutch/docs_agent/facets.py` resolves a selection by reading only
 `triggers/<trigger>.md` and the selected `facets/<dimension>/<tag>.md` files under
@@ -1011,7 +1026,7 @@ unanswered questions. The command writes `plan.md` (or `--canonical NAME`) and
 `docset.yaml`. Use `--overwrite` only to replace them and reset derived entries.
 
 The `doc_review` surface uses `clutch/specs/doc/lens.md`. For each lens stage,
-`clutch/docs_agent/review.py` gives the driver only the declared document and render
+`clutch/docs_agent/review.py` gives the driver only the declared document, authoring contract, render
 artifacts or selected outputs from earlier stages of this run. Each call runs in isolation.
 The driver asks for a correction if a location misses a heading or line range, a verdict
 falls outside the lens vocabulary, or synthesis fails to account for each input finding ID

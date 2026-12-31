@@ -5,8 +5,8 @@
 # purpose: Unit tests that use synthetic lens specs and a scripted driver to test review lens aliases, protected-region checks, rule budgets, and multi-stage review and compression call sequences.
 # relates: [clutch/docs_agent/facets.py, clutch/docs_agent/review.py, clutch/llm.py, tests/unit/test_doc_review_runner.py]
 # owner: engine
-# verified: 1b281053
-# hash: 2c61c6545589f4bb5c75fea87d90fc9c3302696522aab41ce871230f58a8cca5
+# verified: 08c7ea4c
+# hash: 785284cdc561a91ed979b2c3be60df2c71dd43658cf9603a7c5ca9045fb39ea3
 
 import json
 from pathlib import Path
@@ -26,6 +26,7 @@ CASES = {
     "scope": (["cut", "synthesis"], {}, "TRIMMABLE"),
     "viability": (["kill", "synthesis"], {}, "VIABLE"),
     "buildability": (["dry_run", "synthesis"], {"PHASE_SCOPE": "required"}, "GAPS-FIXABLE"),
+    "automatable": (["dry_run_author", "synthesis"], {"PHASE_SCOPE": "required"}, "AUTOMATABLE"),
     "rules": (["rule_review", "synthesis"], {"PEER_PATHS": "optional"}, "LEAN"),
     "compression": (["compressor", "fidelity"], {"SPEC_PATH": "generated"}, "LOSSY"),
     "web-page": (["page_review"], {}, "REVISE"),
