@@ -378,7 +378,7 @@ async def author(checkout: Checkout, driver: Driver, box: Box, message: Message,
         if roadmap.plan not in tracked:
             return await failure_declined(checkout, driver, box, message, f"Untracked plan {roadmap.plan} for roadmap row {roadmap.number} ({roadmap.stem})")
         plan = plan_excerpt((checkout.repo / roadmap.plan).read_text())
-    files = "\n".join(tracked)
+    files = "\n".join(path for path in tracked if not path.startswith("tickets/"))
     spec: Spec = load_spec((SPECS_DIR / "author.md").read_text())
     try:
         report = report_data(message.report, box.root) if message.report else None
