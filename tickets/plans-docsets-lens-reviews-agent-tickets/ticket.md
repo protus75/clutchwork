@@ -88,6 +88,6 @@ uv run clutch doc status --json
 - Any file outside `## Scope fence` is modified.
 
 ## Time budget
-- expected: 30m
-- stuck: 60m
-- reason: Runs 4 live 3-member `run_doc_review` panels sequentially under `stuck_budget=1800.0`.
+- expected: 60m
+- stuck: 120m
+- reason: Runs 4 live 3-member `run_doc_review` panels sequentially under `stuck_budget=1800.0` (~30m per docset empirically).
