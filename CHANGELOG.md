@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.11.0 - 2027-01-02
+
 ## 0.10.0 - 2026-12-31
 - observe-prune-removed-ask-menu: Commit `45b1df091` removed the duplicate prompt-launcher commands (`clutch.ticket.askDiagnose`, `clutch.ticket.askDrafts`, `clutch.ticket.askReview`, `clutch.askDrainLoop`, and `clutch.box.discuss`) from `vscode-clutchwork/package.json`, `vscode-clutchwork/extension.js`, and `clutch/help.py::COMMANDS`, but left their corresponding entries in `clutch/observe.py::MENU` (`clutchAskDiagnose`, `clutchAskDrafts`, `clutchAskReview`) and `clutch/observe.py::extension_fields` (`askDiagnose`, `askReview`, `askDrafts`, `askDrainLoop`, `askBox`).
 
