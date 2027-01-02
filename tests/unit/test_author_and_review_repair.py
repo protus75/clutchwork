@@ -11,6 +11,7 @@ from clutch import unified_serve as unified
 from clutch.llm import TIERS, FakeLLM
 from clutch.statedb import StateDB
 from clutch.unified_serve import UnifiedServe, build_unified_serve
+from tests.git_fake import GitFake
 
 pytestmark = pytest.mark.asyncio
 
@@ -49,11 +50,6 @@ Missing project name.
 LINT_BAD_DRAFT = VALID_DRAFT.replace("Change `app.py` only.", "Change `app.py` and mention `docs/roadmap.md`.")
 
 
-class FakeGit:
-    async def rev_parse(self, repo, ref):
-        return "base-sha"
-
-
 def _make_project(db: StateDB, tmp_path: Path) -> dict:
     repo = tmp_path / "repo"
     repo.mkdir(exist_ok=True)
@@ -79,7 +75,7 @@ async def test_author_and_review_repairs_lint_snag_automatically(tmp_path):
 
         ticket = await p.author_and_review(
             db=db,
-            git=FakeGit(),
+            git=GitFake(rev_parse="base-sha"),
             project_id=project["id"],
             stem="fix-one",
             author_fn=author_fn,
@@ -119,7 +115,7 @@ async def test_author_and_review_repairs_requisition_snag_automatically(tmp_path
 
         ticket = await p.author_and_review(
             db=db,
-            git=FakeGit(),
+            git=GitFake(rev_parse="base-sha"),
             project_id=project["id"],
             stem="fix-req",
             author_fn=author_fn,
@@ -146,7 +142,7 @@ async def test_author_and_review_escalates_model_after_retries_exhausted(tmp_pat
 
         ticket = await p.author_and_review(
             db=db,
-            git=FakeGit(),
+            git=GitFake(rev_parse="base-sha"),
             project_id=project["id"],
             stem="fix-esc",
             author_fn=author_fn,
@@ -181,7 +177,7 @@ async def test_author_and_review_splits_via_rework_after_escalation_fails(tmp_pa
 
         ticket = await p.author_and_review(
             db=db,
-            git=FakeGit(),
+            git=GitFake(rev_parse="base-sha"),
             project_id=project["id"],
             stem="oversized",
             author_fn=author_fn,
@@ -237,7 +233,7 @@ async def test_unified_serve_recovers_existing_snag_ticket(tmp_path):
 
         serve = UnifiedServe(
             db=db,
-            git=FakeGit(),
+            git=GitFake(rev_parse="base-sha"),
             exec_=Mock(),
             worktrees_root=tmp_path / "trees",
             author_fn=author_fn,
@@ -298,8 +294,21 @@ async def test_run_check_captures_failed_command_output(tmp_path):
             rung="default",
             payload={"outcome": "ok", "summary": "done"},
         )
-        git = Mock(rev_parse=AsyncMock(return_value="head"), diff_names=AsyncMock(return_value=["app.py"]))
+        git = GitFake(rev_parse="head", diff_names=["app.py"])
         exec_ = Mock(run=AsyncMock(return_value=(1, "FAILED tests/unit/test_foo.py::test_bar", "AssertionError: boom")))
         checks = await p.run_check(db=db, git=git, exec_=exec_, ticket_id=ticket["ticket_id"], attempt_no=1, worktree=repo)
         assert checks["passed"] is False
         assert checks["commands"] == [{"argv": ["pytest"], "rc": 1, "stdout": "FAILED tests/unit/test_foo.py::test_bar", "stderr": "AssertionError: boom"}]
+
+
+async def test_requisition_render_over_bound_returns_snag_instead_of_crashing(tmp_path):
+    with StateDB(tmp_path / "state.duckdb") as db:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "app.py").write_text("x" * 450_000)
+        project = db.register_project(slug="demo", root_path=str(repo), default_branch="main", check_profile={})
+        loop = build_unified_serve(db, state_dir=tmp_path, llm_factory=lambda **kwargs: FakeLLM([]))
+        result = await loop.req_review_fn(project=project, stem="big-ctx", ticket_text=VALID_DRAFT)
+        assert result.verdict == "snag"
+        assert result.findings[0]["code"] == "render_bound"
+        assert "400000" in result.summary

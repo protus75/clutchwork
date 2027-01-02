@@ -25,7 +25,7 @@ from clutch.requisition import FIRST_REVIEW, RequisitionReply
 from clutch.rework import ReworkReply
 from clutch.runner import SPECS_DIR, call_timeout
 from clutch.seams import LocalFileSystem, ProcessExec, SubprocessExec
-from clutch.specs import load_spec, render
+from clutch.specs import RenderOverBound, load_spec, render
 from clutch.stages import ImplementReply
 from clutch.statedb import StateDB
 from clutch.workspace import WorkspaceConfig, load_workspace, select_review_provider, write_view
@@ -411,7 +411,7 @@ class UnifiedServe:
                     initial_findings=prev_findings,
                     initial_reply=prev_spec.get("markdown"),
                 )
-            except pipeline.PipelineError:
+            except pipeline.PipelineError, RenderOverBound:
                 self.failed_authors.add(key)
                 continue
             tid = repaired["ticket_id"]
@@ -447,7 +447,7 @@ class UnifiedServe:
                     max_repairs=self.max_author_repairs,
                     rework_fn=self.author_rework_fn,
                 )
-            except pipeline.PipelineError:
+            except pipeline.PipelineError, RenderOverBound:
                 self.failed_authors.add(key)
                 continue
             existing.add(key)
@@ -663,7 +663,20 @@ def build_unified_serve(
         repo = Path(project["root_path"])
         draft, _ = tickets.lint_memory(stem, ticket_text, repo, **pipeline._inventory(db, project["id"]))
         context = "\n\n".join(f"### {entry}\n{tickets.render_context(repo, entry)}" for entry in draft.context)
-        reply, result = await call("requisition_review", RequisitionReply, stem, project=project, ticket=ticket_text, context=context, prior_review=FIRST_REVIEW)
+        try:
+            reply, result = await call("requisition_review", RequisitionReply, stem, project=project, ticket=ticket_text, context=context, prior_review=FIRST_REVIEW)
+        except RenderOverBound as exc:
+            return pipeline.RequisitionResult(
+                verdict="snag",
+                summary=str(exc),
+                findings=[
+                    {
+                        "code": "render_bound",
+                        "message": str(exc),
+                        "paved_road": "Slice large files in Context with line ranges or move them to On-demand so the rendered prompt stays under the bound",
+                    }
+                ],
+            )
         return pipeline.RequisitionResult(**reply.model_dump(exclude={"dependents"}), **provenance(result))
 
     async def implement(*, ticket, revision, worktree, context, lessons, **kwargs):
