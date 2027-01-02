@@ -325,7 +325,7 @@ class StateService:
         http_server_factory=asyncio.start_server,
         ui_html_path=None,
         help_data=None,
-        serve_active: bool = False,
+        serve_active: bool = True,
         serve_factory=None,
         env=None,
         on_drain: Callable[[], Awaitable[None]] | None = None,
@@ -575,9 +575,8 @@ def main(argv=None, *, run_service=None):
     parser.add_argument("--socket", type=Path, default=default_socket_path())
     parser.add_argument("--workspace", type=Path, default=default_workspace_dir())
     parser.add_argument("--http", metavar="HOST:PORT", help="Serve the read-only dashboard on loopback")
-    parser.add_argument("--serve", action="store_true", help="Run the registered workspace queues")
     args = parser.parse_args(argv)
-    options = {"serve_active": True} if args.serve else {}
+    options = {}
     if args.http is not None:
         from clutch.httpviewer import parse_loopback_http
 

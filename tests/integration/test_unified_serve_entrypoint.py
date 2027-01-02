@@ -56,7 +56,7 @@ def test_workspace_serve(tmp_path, entry):
         (repo / "app.py").write_text("original\n")
         await git.add(repo, ["app.py"])
         base = await git.commit(repo, "initial")
-        state = service.StateService(client.db_path, client.socket_path, env=env)
+        state = service.StateService(client.db_path, client.socket_path, env=env, serve_active=False)
         await state.start()
         try:
             await tool("project_register", slug="demo", root_path=str(repo))
@@ -120,10 +120,8 @@ def test_workspace_serve(tmp_path, entry):
             await state.stop()
 
     if entry == "mcp":
-        asyncio.run(exercise(service.StateService(client.db_path, client.socket_path, env=env)))
+        asyncio.run(exercise(service.StateService(client.db_path, client.socket_path, env=env, serve_active=False)))
     else:
         args = [entry, "serve", "--workspace", str(workspace)]
-        if entry == "service":
-            args.append("--serve")
         # Reject CLI refusal before entering the service runner.
         assert main(args, env=env, cwd=tmp_path, service_runner=exercise) == 0

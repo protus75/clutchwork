@@ -1,5 +1,6 @@
 """Fileless ticket stages backed by the workspace state database."""
 
+import inspect
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -84,6 +85,13 @@ class DiagnosisResult(_Result):
 class ReworkResult(_Result):
     ticket_text: str
     summary: str
+    raw_output: bytes = b""
+
+
+class AuthorReworkResult(_Result):
+    action: Literal["update", "split", "escalate"]
+    proposals: list[tuple[str, str]] = []
+    summary: str = ""
     raw_output: bytes = b""
 
 
@@ -202,21 +210,142 @@ def _inventory(db, project_id):
     return dict(known_stems=known_stems, graphs=(depends, before), project_slug=current_slug)
 
 
+def _format_retry_findings(findings: Sequence[Finding | Mapping[str, Any]]) -> str:
+    lines = []
+    for item in findings:
+        data = item.model_dump() if isinstance(item, Finding) else dict(item)
+        code = data.get("code") or "finding"
+        path = data.get("path")
+        message = data.get("message") or ""
+        road = data.get("paved_road")
+        prefix = f"[{code}] {path}: " if path else f"[{code}] "
+        suffix = f" (paved road: {road})" if road else ""
+        lines.append(f"- {prefix}{message}{suffix}")
+    return "\n".join(lines) if lines else "none"
+
+
+def _accepts_kwarg(fn, name: str) -> bool:
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except TypeError, ValueError:
+        return False
+    return any(p.kind is inspect.Parameter.VAR_KEYWORD or p.name == name for p in params)
+
+
+async def _call_author(author_fn, base_kwargs: dict[str, Any], *, retry_findings: str, previous_reply: str | None, escalated: bool) -> str:
+    kwargs = dict(base_kwargs)
+    if _accepts_kwarg(author_fn, "retry_findings"):
+        kwargs["retry_findings"] = retry_findings
+    if _accepts_kwarg(author_fn, "previous_reply"):
+        kwargs["previous_reply"] = previous_reply if previous_reply is not None else "none"
+    if _accepts_kwarg(author_fn, "escalated"):
+        kwargs["escalated"] = escalated
+    return _expect(await author_fn(**kwargs), str)
+
+
 async def author_and_review(
-    *, db: StateDB, git: Git, project_id, stem, source_kind="impromptu", source_row_id=None, author_fn, review_fn, state: str | None = None, evidence: EvidenceStore | None = None
+    *,
+    db: StateDB,
+    git: Git,
+    project_id,
+    stem,
+    source_kind="impromptu",
+    source_row_id=None,
+    author_fn,
+    review_fn,
+    state: str | None = None,
+    evidence: EvidenceStore | None = None,
+    max_repairs: int = 3,
+    escalated_author_fn=None,
+    rework_fn=None,
+    initial_findings: Sequence[Finding | Mapping[str, Any]] = (),
+    initial_reply: str | None = None,
 ) -> dict:
     project = db.get_project(project_id=project_id)
     repo = Path(project["root_path"])
     base_sha = await git.rev_parse(repo, project["default_branch"])
     inventory = _inventory(db, project_id)
     args = dict(project=project, stem=stem, base_sha=base_sha)
-    text = _expect(await author_fn(**args, source_kind=source_kind, source_row_id=source_row_id, sibling_stems=[s for s in inventory["known_stems"] if ":" not in s]), str)
-    draft, findings = tickets.lint_memory(stem, text, repo, **inventory)
+    author_kwargs = dict(**args, source_kind=source_kind, source_row_id=source_row_id, sibling_stems=[s for s in inventory["known_stems"] if ":" not in s])
+
+    async def evaluate(candidate_stem: str, candidate_text: str):
+        candidate_draft, candidate_findings = tickets.lint_memory(candidate_stem, candidate_text, repo, **inventory)
+        candidate_req = None
+        if candidate_draft is not None and not candidate_findings:
+            candidate_req = _payload(_expect(await review_fn(project=project, stem=candidate_stem, base_sha=base_sha, ticket_text=candidate_text), RequisitionResult), evidence)
+        return candidate_draft, candidate_findings, candidate_req
+
+    retry_text = _format_retry_findings(initial_findings)
+    previous_reply = initial_reply
+    last_findings: list[dict[str, Any]] = [f.model_dump() if isinstance(f, Finding) else dict(f) for f in initial_findings]
+    text = ""
+    draft = None
+    findings: list[Finding] = []
+    requisition: dict[str, Any] | None = None
+
+    for _ in range(1 + max(0, max_repairs)):
+        text = await _call_author(author_fn, author_kwargs, retry_findings=retry_text, previous_reply=previous_reply, escalated=False)
+        draft, findings, requisition = await evaluate(stem, text)
+        if draft is not None and not findings and requisition is not None and requisition["verdict"] in ("approve", "rma"):
+            break
+        raw = [f.model_dump() for f in findings] if findings else list(requisition["findings"]) if requisition else []
+        last_findings = raw
+        retry_text = _format_retry_findings(raw)
+        previous_reply = text
+
+    needs_recovery = draft is None or bool(findings) or (requisition is not None and requisition["verdict"] == "snag")
+    if needs_recovery and (escalated_author_fn is not None or _accepts_kwarg(author_fn, "escalated")):
+        fn = escalated_author_fn or author_fn
+        esc_text = await _call_author(fn, author_kwargs, retry_findings=retry_text, previous_reply=previous_reply, escalated=True)
+        esc_draft, esc_findings, esc_req = await evaluate(stem, esc_text)
+        if esc_draft is not None or draft is None:
+            text, draft, findings, requisition = esc_text, esc_draft, esc_findings, esc_req
+            raw = [f.model_dump() for f in findings] if findings else list(requisition["findings"]) if requisition else []
+            if raw:
+                last_findings = raw
+            needs_recovery = draft is None or bool(findings) or (requisition is not None and requisition["verdict"] == "snag")
+
+    if needs_recovery and draft is not None and rework_fn is not None:
+        rework_result = await rework_fn(**args, ticket_text=text, findings=last_findings)
+        if isinstance(rework_result, ReworkResult):
+            rw_draft, rw_findings, rw_req = await evaluate(stem, rework_result.ticket_text)
+            if rw_draft is not None:
+                text, draft, findings, requisition = rework_result.ticket_text, rw_draft, rw_findings, rw_req
+        elif isinstance(rework_result, AuthorReworkResult):
+            if rework_result.action == "update" and rework_result.proposals:
+                _, rw_text = rework_result.proposals[0]
+                rw_draft, rw_findings, rw_req = await evaluate(stem, rw_text)
+                if rw_draft is not None:
+                    text, draft, findings, requisition = rw_text, rw_draft, rw_findings, rw_req
+            elif rework_result.action == "split" and len(rework_result.proposals) >= 2:
+                children = []
+                for child_stem, child_text in rework_result.proposals:
+                    child_draft, child_findings, child_req = await evaluate(child_stem, child_text)
+                    if child_draft is None:
+                        continue
+                    child_spec, child_fence, child_boundary = revision_spec(child_text, child_draft, child_findings, child_req)
+                    child_review = child_req["verdict"] if (child_req and not child_findings) else "snag"
+                    children.append(
+                        db.upsert_ticket(
+                            project_id=project_id,
+                            stem=child_stem,
+                            source_kind=source_kind,
+                            source_row_id=source_row_id,
+                            base_sha=base_sha,
+                            kind=child_draft.frontmatter.kind,
+                            priority=child_draft.frontmatter.priority,
+                            state=state or child_draft.frontmatter.state,
+                            spec=child_spec,
+                            fence=child_fence,
+                            boundary=child_boundary,
+                            review_status=child_review,
+                        )
+                    )
+                if children:
+                    return children[0]
+
     if draft is None:
         raise PipelineError("Malformed draft", [f.model_dump() for f in findings])
-    requisition = None
-    if not findings:
-        requisition = _payload(_expect(await review_fn(**args, ticket_text=text), RequisitionResult), evidence)
     spec, fence, boundary = revision_spec(text, draft, findings, requisition)
     return db.upsert_ticket(
         project_id=project_id,
@@ -230,7 +359,7 @@ async def author_and_review(
         spec=spec,
         fence=fence,
         boundary=boundary,
-        review_status=requisition["verdict"] if requisition else "snag",
+        review_status=requisition["verdict"] if (requisition and not findings) else "snag",
     )
 
 

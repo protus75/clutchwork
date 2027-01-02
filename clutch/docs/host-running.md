@@ -22,7 +22,7 @@ Use the same prefix for the other verbs below; for example, `clutch provider ins
 |---|---|---|
 | `view watch` | Yes | Show the live text view; `--once` prints one view. |
 | `service ping` | Yes | Check the per-user service and start it with --start. |
-| `service serve` | Yes | Run the per-user service in the foreground. Add `--serve` to process registered projects’ impromptu and roadmap queues with UnifiedServe. Use `--workspace DIR` for settings and queue views and `--http HOST:PORT` for the read-only loopback dashboard. |
+| `service serve` | Yes | Run the per-user service in the foreground, serving registered projects’ impromptu and roadmap queues with UnifiedServe by default. Use `--workspace DIR` (or `CLUTCH_WORKSPACE`) for settings and queue views and `--http HOST:PORT` for the read-only loopback dashboard. |
 | `service status` | Yes | Show service, projects and tickets. Filter projects with --active-only and tickets with --project SLUG. |
 | `service stop` | Yes | Stop the per-user service if running. |
 | `self upgrade` | Yes | Drain the per-user service, close DuckDB, upgrade the global Clutch tool environment from --from PATH_OR_VERSION, and restart the service. |

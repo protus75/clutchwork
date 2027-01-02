@@ -158,8 +158,8 @@ async def test_author_and_review_parseable_lint_failure_stores_snag(rig):
     args = await rig.prepare()
     ticket = rig.db.get_ticket(ticket_id=args["ticket_id"])
     rev = rig.db.get_ticket_revision(ticket_id=args["ticket_id"])
-    # Reject default metadata or review of a lint snag.
-    assert (ticket["priority"], ticket["kind"], rev["review_status"], rev["spec"]["requisition"], rig.calls) == ("P0", "chore", "snag", None, [("author", ["earlier", "later"])])
+    # Reject default metadata or review of a lint snag after exhausting repair retries.
+    assert (ticket["priority"], ticket["kind"], rev["review_status"], rev["spec"]["requisition"], rig.calls) == ("P0", "chore", "snag", None, [("author", ["earlier", "later"])] * 4)
     assert "not twice" in rev["spec"]["lint_findings"][0]["message"]
 
 
@@ -167,8 +167,8 @@ async def test_author_and_review_malformed_draft_raises_and_writes_nothing(rig):
     rig.text = "bad"
     with pytest.raises(p.PipelineError) as caught:
         await rig.run()
-    # No placeholder revision, lost findings or premature review.
-    assert caught.value.findings and rig.calls == [("author", ["earlier", "later"])]
+    # No placeholder revision, lost findings or premature review after exhausting repair retries.
+    assert caught.value.findings and rig.calls == [("author", ["earlier", "later"])] * 4
     assert [t["stem"] for t in rig.db.list_tickets()] == ["earlier", "later"]
 
 

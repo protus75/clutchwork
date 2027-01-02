@@ -18,7 +18,7 @@ from clutch.config import Candidate, ConfigError, Route, load_config
 from clutch.driver import unwrap_fence
 from clutch.evidence.store import EvidenceStore
 from clutch.git import Git
-from clutch.llm import LLMRequest
+from clutch.llm import AgentTier, LLMRequest
 from clutch.providers import ENGINE_ENV_VARS, ProviderLLM, ProviderSession, ProviderSetupError
 from clutch.redact import Redactor, secret_names
 from clutch.requisition import FIRST_REVIEW, RequisitionReply
@@ -208,10 +208,12 @@ class UnifiedServe:
         diagnose_fn=None,
         rework_fn=None,
         refresh_rework_fn=None,
+        author_rework_fn=None,
         evidence: EvidenceStore | None = None,
         env: Mapping[str, str] | None = None,
         max_runs: int = 2,
         author_ahead: int = 3,
+        max_author_repairs: int = 3,
         shared_paths: SharedPaths = (),
         tier0_fn: Callable[[], Collection[Key]] = lambda: (),
         target_paths_fn: Callable[[Row], Sequence[str]] | None = None,
@@ -225,6 +227,8 @@ class UnifiedServe:
         self.author_fn = author_fn
         self.req_review_fn = req_review_fn
         self.refresh_rework_fn = refresh_rework_fn
+        self.author_rework_fn = author_rework_fn
+        self.max_author_repairs = max_author_repairs
         self.evidence = evidence
         self.execution = dict(
             db=db,
@@ -248,6 +252,7 @@ class UnifiedServe:
         self.poll_interval = poll_interval
         self.drift_backoff = False
         self.failed_authors: set[Key] = set()
+        self.recovered_snags: set[Key] = set()
         self.flying: dict[str, asyncio.Task[pipeline.PipelineOutcome]] = {}
         self.active: dict[str, DispatchCandidate] = {}
 
@@ -329,6 +334,8 @@ class UnifiedServe:
         verdict = result.verdict if result else "snag"
         self.db.set_revision_review_status(ticket_id=ticket_id, rev=ticket["current_rev"], review_status=verdict)
         self.db.set_ticket_state(ticket_id=ticket_id, state=verdict)
+        if verdict == "snag":
+            self.recovered_snags.add((project["slug"], ticket["stem"]))
         return False
 
     def _frontier(self):
@@ -372,6 +379,52 @@ class UnifiedServe:
             ticket = self.db.get_ticket(ticket_id=revision["ticket_id"])
             occupied[ticket["project_id"]].extend(revision["fence"])
         authored = []
+        # Attempt one automated repair/recovery pass on previously parked snag tickets.
+        projects = {p["id"]: p for p in self.db.list_projects()}
+        for ticket in self.db.list_tickets():
+            if slots <= 0:
+                break
+            project = projects.get(ticket["project_id"])
+            if not project or not project["active"] or ticket["state"] != "snag":
+                continue
+            key = project["slug"], ticket["stem"]
+            if key in self.recovered_snags or key in self.failed_authors:
+                continue
+            self.recovered_snags.add(key)
+            prev_rev = self.db.get_ticket_revision(ticket_id=ticket["ticket_id"])
+            prev_spec = prev_rev["spec"]
+            prev_findings = prev_spec.get("lint_findings") or (prev_spec.get("requisition") or {}).get("findings") or []
+            try:
+                repaired = await pipeline.author_and_review(
+                    db=self.db,
+                    git=self.git,
+                    project_id=ticket["project_id"],
+                    stem=ticket["stem"],
+                    source_kind=ticket["source_kind"],
+                    source_row_id=ticket["source_row_id"],
+                    author_fn=self.author_fn,
+                    review_fn=self.req_review_fn,
+                    evidence=self.evidence,
+                    state="confirmed",
+                    max_repairs=self.max_author_repairs,
+                    rework_fn=self.author_rework_fn,
+                    initial_findings=prev_findings,
+                    initial_reply=prev_spec.get("markdown"),
+                )
+            except pipeline.PipelineError:
+                self.failed_authors.add(key)
+                continue
+            tid = repaired["ticket_id"]
+            revision = self.db.get_ticket_revision(ticket_id=tid)
+            if revision["review_status"] in ("snag", "rma"):
+                self.db.set_ticket_state(ticket_id=tid, state=revision["review_status"])
+                if revision["review_status"] == "snag":
+                    self.recovered_snags.add(key)
+            else:
+                authored.append(tid)
+                occupied[repaired["project_id"]].extend(revision["fence"])
+                slots -= 1
+
         for item in items:
             if slots <= 0:
                 break
@@ -391,6 +444,8 @@ class UnifiedServe:
                     review_fn=self.req_review_fn,
                     evidence=self.evidence,
                     state="confirmed",
+                    max_repairs=self.max_author_repairs,
+                    rework_fn=self.author_rework_fn,
                 )
             except pipeline.PipelineError:
                 self.failed_authors.add(key)
@@ -401,6 +456,8 @@ class UnifiedServe:
             revision = self.db.get_ticket_revision(ticket_id=tid)
             if revision["review_status"] in ("snag", "rma"):
                 self.db.set_ticket_state(ticket_id=tid, state=revision["review_status"])
+                if revision["review_status"] == "snag":
+                    self.recovered_snags.add(key)
             else:
                 occupied[pid].extend(revision["fence"])
                 slots -= 1
@@ -550,24 +607,25 @@ def build_unified_serve(
         session = ProviderSession(config, journal=None, clock=db.clock, sleep=asyncio.sleep, timers=None)
         return ProviderLLM(config, exec_=exec_, fs=fs, env=env, cwd=repo, timeout=call_timeout(config), session=session)
 
-    async def call(surface, model, stem, *, project=None, record=None, worktree=None, implement_provider=None, **inputs):
+    async def call(surface, model, stem, *, project=None, record=None, worktree=None, implement_provider=None, tier_override=None, **inputs):
         if project is None:
             project = db.get_project(project_id=record["project_id"])
         spec = load_spec((SPECS_DIR / f"{surface}.md").read_text())
+        tier = tier_override or spec.meta.tier
         route = workspace.provider_routes.get(surface, ())
         names = (route,) if isinstance(route, str) else tuple(route)
         if surface == "review":
             names = select_review_provider(workspace, implement_provider=implement_provider).ordered
-        llm = (llm_factory or provider)(project=project, surface=surface, tier=spec.meta.tier, providers=names)
+        llm = (llm_factory or provider)(project=project, surface=surface, tier=tier, providers=names)
         prompt = render(spec, {key: inputs.get(key, "none") for key in spec.inputs})
-        req = LLMRequest(surface=surface, rendered=prompt, tier=spec.meta.tier, effort=spec.meta.effort, subject=stem, worktree=worktree)
+        req = LLMRequest(surface=surface, rendered=prompt, tier=tier, effort=spec.meta.effort, subject=stem, worktree=worktree)
         result = await llm.call(req)
         return model.model_validate_json(unwrap_fence(result.text)), result
 
     def provenance(result):
         return dict(provider=result.provider, model=result.model, raw_output=result.text.encode())
 
-    async def author(*, project, stem, source_kind, source_row_id, sibling_stems, **kwargs):
+    async def author(*, project, stem, source_kind, source_row_id, sibling_stems, retry_findings="none", previous_reply="none", escalated=False, **kwargs):
         rows = db.list_roadmap_rows if source_kind == "roadmap" else db.list_impromptu_rows
         row = next(r for r in rows(project=project["slug"]) if r["row_id"] == source_row_id)
         request = json.dumps(row, default=str)
@@ -576,15 +634,30 @@ def build_unified_serve(
             AuthorReply,
             stem,
             project=project,
+            tier_override=AgentTier.HEAVY if escalated else None,
             request=request,
             roadmap_row=request if source_kind == "roadmap" else "none",
             guide=(SPECS_DIR.parent / "docs" / "host-authoring.md").read_text(),
             skeletons="\n".join(f"{kind}:\n{tickets.template(kind)}" for kind in tickets.KINDS),
             open_tickets="\n".join(sibling_stems) or "none",
+            retry_findings=retry_findings,
+            previous_reply=previous_reply,
         )
         if reply.stem != stem or tickets.split_frontmatter(reply.ticket) is None:
             raise pipeline.PipelineError(f"Expected a ticket with frontmatter for {stem}")
         return tickets.stamp(tickets.stamp(reply.ticket, "source", "human"), "state", "confirmed")
+
+    async def author_rework(*, project, stem, ticket_text, findings, **kwargs):
+        reply, result = await call(
+            "rework",
+            ReworkReply,
+            stem,
+            project=project,
+            ticket=ticket_text,
+            findings=json.dumps(findings, default=str),
+            supervise="none",
+        )
+        return pipeline.AuthorReworkResult(action=reply.action, proposals=[(p.stem, p.ticket) for p in reply.tickets], summary=reply.action, raw_output=result.text.encode())
 
     async def requisition(*, project, stem, ticket_text, **kwargs):
         repo = Path(project["root_path"])
@@ -645,6 +718,7 @@ def build_unified_serve(
         diagnose_fn=diagnose_fn or diagnose,
         rework_fn=rework_fn or rework,
         refresh_rework_fn=refresh_rework_fn or rework,
+        author_rework_fn=author_rework,
     )
     loop.workspace_dir = workspace_dir
     loop.execution["review_candidates"] = select_review_provider(workspace).ordered

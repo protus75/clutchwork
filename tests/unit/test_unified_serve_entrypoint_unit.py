@@ -203,18 +203,17 @@ def test_module_cli(monkeypatch):
         states.append(state.serve_active)
 
     monkeypatch.setattr(service.StateService, "run", capture)
-    service.main(["--serve"])
-    # Reject dropping the flag when the module constructs its own service.
+    service.main([])
+    # Reject constructing the service with serving disabled by default.
     assert states == [True]
-    # Reject passing serve_active unconditionally or dropping it with HTTP.
-    assert [service.main(args, run_service=lambda *a, **kw: kw) for args in ([], ["--serve"], ["--http", "localhost:81", "--serve"])] == [
+    # Reject passing unexpected options or dropping HTTP.
+    assert [service.main(args, run_service=lambda *a, **kw: kw) for args in ([], ["--http", "localhost:81"])] == [
         {},
-        {"serve_active": True},
-        {"http_addr": "localhost:81", "serve_active": True},
+        {"http_addr": "localhost:81"},
     ]
 
 
-@pytest.mark.parametrize("args", [["service", "serve", "--serve", "--workspace", "explicit"], ["engine", "serve", "--workspace", "explicit"], ["engine", "serve"]])
+@pytest.mark.parametrize("args", [["service", "serve", "--workspace", "explicit"], ["engine", "serve", "--workspace", "explicit"], ["engine", "serve"]])
 def test_foreground(args, tmp_path):
     runner = AsyncMock()
     env = {"CLUTCH_WORKSPACE": "env", "PATH": "tools", "XDG_DATA_HOME": str(tmp_path)}

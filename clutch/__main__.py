@@ -485,14 +485,13 @@ def _parser() -> argparse.ArgumentParser:
         service_sub,
         "serve",
         summary="run the per-user service in the foreground",
-        does="Run until service stop or Ctrl-C. Use --serve to process registered projects and --http for the read-only loopback dashboard.",
+        does="Run until service stop or Ctrl-C, serving registered projects' impromptu and roadmap queues by default. Use --http for the read-only loopback dashboard.",
         reads="Per-user database, dashboard bundle and workspace settings.",
-        writes="Database, service socket and workspace queue views. With --serve, worktrees, evidence and merged commits.",
+        writes="Database, service socket, workspace queue views, worktrees, evidence and merged commits.",
         lock="Per-user service lock.",
         exits="0 on shutdown or Ctrl-C, 2 on invalid address, bind or service error.",
-        examples=["clutch service serve --http 127.0.0.1:8787", "clutch service serve --serve --workspace ~/work"],
+        examples=["clutch service serve --http 127.0.0.1:8787", "clutch service serve --workspace ~/work"],
     )
-    service_serve.add_argument("--serve", action="store_true", help="Run the impromptu and roadmap queues")
     service_serve.add_argument("--http", metavar="HOST:PORT", help="Loopback HTTP address")
     service_serve.add_argument("--workspace", type=Path, metavar="DIR", help="Workspace directory (defaults to CLUTCH_WORKSPACE)")
     status = _command(
@@ -1773,7 +1772,7 @@ def main(
                     default_socket_path(env),
                     workspace_dir=workspace,
                     http_addr=None if engine_workspace else args.http,
-                    serve_active=bool(engine_workspace) or args.serve,
+                    serve_active=True,
                     env=env,
                 )
                 asyncio.run(service_runner(service))
