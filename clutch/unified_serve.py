@@ -18,7 +18,7 @@ from clutch.config import Candidate, ConfigError, Route, load_config
 from clutch.driver import unwrap_fence
 from clutch.evidence.store import EvidenceStore
 from clutch.git import Git
-from clutch.llm import AgentTier, LLMRequest
+from clutch.llm import TIERS, LLMRequest
 from clutch.providers import ENGINE_ENV_VARS, ProviderLLM, ProviderSession, ProviderSetupError
 from clutch.redact import Redactor, secret_names
 from clutch.requisition import FIRST_REVIEW, RequisitionReply
@@ -607,11 +607,11 @@ def build_unified_serve(
         session = ProviderSession(config, journal=None, clock=db.clock, sleep=asyncio.sleep, timers=None)
         return ProviderLLM(config, exec_=exec_, fs=fs, env=env, cwd=repo, timeout=call_timeout(config), session=session)
 
-    async def call(surface, model, stem, *, project=None, record=None, worktree=None, implement_provider=None, tier_override=None, **inputs):
+    async def call(surface, model, stem, *, project=None, record=None, worktree=None, implement_provider=None, escalated=False, **inputs):
         if project is None:
             project = db.get_project(project_id=record["project_id"])
         spec = load_spec((SPECS_DIR / f"{surface}.md").read_text())
-        tier = tier_override or spec.meta.tier
+        tier = TIERS[min(TIERS.index(spec.meta.tier) + 1, len(TIERS) - 1)] if escalated else spec.meta.tier
         route = workspace.provider_routes.get(surface, ())
         names = (route,) if isinstance(route, str) else tuple(route)
         if surface == "review":
@@ -634,7 +634,7 @@ def build_unified_serve(
             AuthorReply,
             stem,
             project=project,
-            tier_override=AgentTier.HEAVY if escalated else None,
+            escalated=escalated,
             request=request,
             roadmap_row=request if source_kind == "roadmap" else "none",
             guide=(SPECS_DIR.parent / "docs" / "host-authoring.md").read_text(),

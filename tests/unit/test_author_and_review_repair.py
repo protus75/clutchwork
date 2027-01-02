@@ -1,13 +1,16 @@
 """Tests for automatic authoring repair retries, escalation, rework split, and snag recovery."""
 
+import json
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from clutch import pipeline as p
+from clutch import unified_serve as unified
+from clutch.llm import TIERS, FakeLLM
 from clutch.statedb import StateDB
-from clutch.unified_serve import UnifiedServe
+from clutch.unified_serve import UnifiedServe, build_unified_serve
 
 pytestmark = pytest.mark.asyncio
 
@@ -250,3 +253,53 @@ async def test_unified_serve_recovers_existing_snag_ticket(tmp_path):
         rev = db.get_ticket_revision(ticket_id=bad_ticket["ticket_id"])
         assert refreshed["state"] == "confirmed"
         assert rev["review_status"] == "approve"
+
+
+async def test_build_unified_serve_escalates_author_tier_validly(tmp_path):
+    with StateDB(tmp_path / "state.duckdb") as db:
+        project = _make_project(db, tmp_path)
+        row = db.add_impromptu_row(project="demo", stem="esc-tier", kind="bug", priority="P0", content="Fix app.py")
+        llm = FakeLLM([json.dumps(dict(stem="esc-tier", ticket=VALID_DRAFT)), json.dumps(dict(stem="esc-tier", ticket=VALID_DRAFT))])
+        loop = build_unified_serve(db, state_dir=tmp_path, llm_factory=lambda **kwargs: llm)
+        await loop.author_fn(project=project, stem="esc-tier", source_kind="impromptu", source_row_id=row["row_id"], sibling_stems=[], escalated=False)
+        await loop.author_fn(project=project, stem="esc-tier", source_kind="impromptu", source_row_id=row["row_id"], sibling_stems=[], escalated=True)
+        normal_tier, escalated_tier = [req.tier for req in llm.requests]
+        assert normal_tier in TIERS and escalated_tier in TIERS
+        assert TIERS.index(escalated_tier) == min(TIERS.index(normal_tier) + 1, len(TIERS) - 1)
+
+
+async def test_run_check_captures_failed_command_output(tmp_path):
+    with StateDB(tmp_path / "state.duckdb") as db:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        (repo / "app.py").write_text("print('ok')\n")
+        project = db.register_project(slug="demo", root_path=str(repo), default_branch="main", check_profile={"test_argv": ["pytest"]})
+        ticket = db.upsert_ticket(
+            project_id=project["id"],
+            stem="check-out",
+            source_kind="impromptu",
+            base_sha="base",
+            kind="bug",
+            priority="P0",
+            state="confirmed",
+            spec={"markdown": VALID_DRAFT, "goal": "g", "depends": [], "runs_before": [], "context": ["app.py"], "on_demand": [], "verification": [], "lint_findings": [], "requisition": None},
+            fence=["app.py"],
+            boundary={"markdown": "none"},
+            review_status="approve",
+        )
+        db.record_handoff(
+            ticket_id=ticket["ticket_id"],
+            attempt_no=1,
+            rev=1,
+            worktree_path=str(repo),
+            branch_sha="head",
+            stage="run_record",
+            status="completed",
+            rung="default",
+            payload={"outcome": "ok", "summary": "done"},
+        )
+        git = Mock(rev_parse=AsyncMock(return_value="head"), diff_names=AsyncMock(return_value=["app.py"]))
+        exec_ = Mock(run=AsyncMock(return_value=(1, "FAILED tests/unit/test_foo.py::test_bar", "AssertionError: boom")))
+        checks = await p.run_check(db=db, git=git, exec_=exec_, ticket_id=ticket["ticket_id"], attempt_no=1, worktree=repo)
+        assert checks["passed"] is False
+        assert checks["commands"] == [{"argv": ["pytest"], "rc": 1, "stdout": "FAILED tests/unit/test_foo.py::test_bar", "stderr": "AssertionError: boom"}]

@@ -416,6 +416,9 @@ async def run_implement(*, db: StateDB, git: Git, worktrees_root, ticket_id, att
     return _record(db, ticket, attempt_no, worktree, sha, stage, status, payload)
 
 
+CHECK_OUTPUT_TAIL_CHARS = 8000
+
+
 async def _host_commands(profile, exec_, worktree, env, host_command_lock):
     commands = []
     # Workspace CheckProfile supplies one argv. Direct registrations can group multiple gates.
@@ -425,8 +428,14 @@ async def _host_commands(profile, exec_, worktree, env, host_command_lock):
     async with host_command_lock or nullcontext():
         for argv in [profile.get("test_argv"), *gates]:
             if argv:
-                rc, _, _ = await exec_.run(argv, cwd=worktree, env=target_env(env or {}, profile), timeout=None)
-                commands.append(dict(argv=argv, rc=rc))
+                rc, out, err = await exec_.run(argv, cwd=worktree, env=target_env(env or {}, profile), timeout=None)
+                entry = dict(argv=argv, rc=rc)
+                if rc != 0:
+                    if out:
+                        entry["stdout"] = out[-CHECK_OUTPUT_TAIL_CHARS:]
+                    if err:
+                        entry["stderr"] = err[-CHECK_OUTPUT_TAIL_CHARS:]
+                commands.append(entry)
     return commands
 
 
